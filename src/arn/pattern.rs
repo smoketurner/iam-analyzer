@@ -152,9 +152,140 @@ impl std::str::FromStr for ArnPattern {
 /// Uses an iterative two-pointer algorithm to avoid the O(2^n) blowup of
 /// naive recursive backtracking on adversarial patterns like `*a*a*a*...*X`.
 pub fn glob_match(pattern: &str, text: &str) -> bool {
-    let pattern: Vec<char> = pattern.chars().collect();
-    let text: Vec<char> = text.chars().collect();
-    glob_match_iterative(&pattern, &text)
+    Glob::new(pattern).matches(text)
+}
+
+/// One element of a compiled [`Glob`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GlobToken {
+    /// A character that must match exactly, even if it is `*` or `?`.
+    Char(char),
+    /// `*`: zero or more characters.
+    AnyMany,
+    /// `?`: exactly one character.
+    AnyOne,
+}
+
+/// A compiled glob pattern that can mix wildcards with literal `*` and `?`.
+///
+/// Policy text compiles with [`Glob::new`], where `*` and `?` are wildcards.
+/// The IAM policy variables `${*}` and `${?}` stand for a literal `*` and `?`,
+/// which [`Glob::push_literal`] adds without wildcard meaning.
+///
+/// # Examples
+///
+/// ```
+/// use iam_analyzer::arn::pattern::Glob;
+///
+/// let mut glob = Glob::new("file-");
+/// glob.push_literal("*");
+/// assert!(glob.matches("file-*"));
+/// assert!(!glob.matches("file-abc"));
+/// assert!(Glob::new("file-*").matches("file-abc"));
+/// ```
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Glob {
+    tokens: Vec<GlobToken>,
+}
+
+impl Glob {
+    /// Compile pattern text, treating `*` and `?` as wildcards.
+    pub fn new(pattern: &str) -> Self {
+        let mut glob = Self::default();
+        glob.push_pattern(pattern);
+        glob
+    }
+
+    /// Append pattern text, treating `*` and `?` as wildcards.
+    pub fn push_pattern(&mut self, pattern: &str) {
+        self.tokens.extend(pattern.chars().map(|c| match c {
+            '*' => GlobToken::AnyMany,
+            '?' => GlobToken::AnyOne,
+            c => GlobToken::Char(c),
+        }));
+    }
+
+    /// Append text that must match exactly, including any `*` or `?`.
+    pub fn push_literal(&mut self, literal: &str) {
+        self.tokens.extend(literal.chars().map(GlobToken::Char));
+    }
+
+    /// The compiled tokens.
+    pub fn tokens(&self) -> &[GlobToken] {
+        &self.tokens
+    }
+
+    /// True if this pattern is a lone `*` wildcard, which matches anything.
+    pub fn is_match_all(&self) -> bool {
+        self.tokens == [GlobToken::AnyMany]
+    }
+
+    /// Check whether `text` matches this pattern.
+    pub fn matches(&self, text: &str) -> bool {
+        let text: Vec<char> = text.chars().collect();
+        glob_match_tokens(&self.tokens, &text)
+    }
+
+    /// Split on literal `:` characters into at most `n` parts; the last part
+    /// keeps the remainder, like [`str::splitn`].
+    fn splitn_colon(&self, n: usize) -> Vec<&[GlobToken]> {
+        let mut parts = Vec::with_capacity(n);
+        let mut rest = self.tokens.as_slice();
+        while parts.len() + 1 < n {
+            match rest.iter().position(|t| *t == GlobToken::Char(':')) {
+                Some(i) => {
+                    parts.push(&rest[..i]);
+                    rest = &rest[i + 1..];
+                }
+                None => break,
+            }
+        }
+        parts.push(rest);
+        parts
+    }
+
+    /// True if this is a lone `*` or has the shape of an ARN pattern: six
+    /// colon-separated parts, the first being `arn`. This is when
+    /// [`ArnPattern::parse`] would succeed.
+    pub fn is_arn_pattern(&self) -> bool {
+        if self.is_match_all() {
+            return true;
+        }
+        let parts = self.splitn_colon(6);
+        let arn_prefix = [
+            GlobToken::Char('a'),
+            GlobToken::Char('r'),
+            GlobToken::Char('n'),
+        ];
+        parts.len() == 6 && parts[0] == arn_prefix
+    }
+
+    /// Match this pattern against an ARN segment by segment, as
+    /// [`ArnPattern::matches`] does.
+    ///
+    /// Returns `None` if the pattern is not an ARN pattern (fewer than six
+    /// colon-separated parts, or not starting with `arn:`), which mirrors
+    /// [`ArnPattern::parse`] failing. A lone `*` matches every ARN.
+    pub fn matches_arn(&self, arn: &super::Arn) -> Option<bool> {
+        if self.is_match_all() {
+            return Some(true);
+        }
+        if !self.is_arn_pattern() {
+            return None;
+        }
+        let parts = self.splitn_colon(6);
+        let fields = [
+            &arn.partition,
+            &arn.service,
+            &arn.region,
+            &arn.account,
+            &arn.resource,
+        ];
+        Some(parts[1..].iter().zip(fields).all(|(pattern, field)| {
+            let text: Vec<char> = field.chars().collect();
+            glob_match_tokens(pattern, &text)
+        }))
+    }
 }
 
 /// Iterative two-pointer glob matcher.
@@ -165,36 +296,44 @@ pub fn glob_match(pattern: &str, text: &str) -> bool {
 /// `star_txt` by one — equivalent to letting the last `*` absorb one more
 /// character.  This gives O(|pattern| * |text|) worst-case (two-pass) rather
 /// than O(2^n) for pathological inputs.
-fn glob_match_iterative(pattern: &[char], text: &[char]) -> bool {
+fn glob_match_tokens(pattern: &[GlobToken], text: &[char]) -> bool {
     let mut pi = 0usize; // pattern index
     let mut ti = 0usize; // text index
     let mut star_pat: Option<usize> = None; // index of last '*' in pattern
     let mut star_txt = 0usize; // text index when '*' was seen
 
     while ti < text.len() {
-        if pi < pattern.len() && (pattern[pi] == '?' || pattern[pi] == text[ti]) {
-            // Direct match or '?' wildcard: advance both pointers.
-            pi += 1;
-            ti += 1;
-        } else if pi < pattern.len() && pattern[pi] == '*' {
-            // '*' can match zero or more characters; record this position and
-            // try matching zero characters first (do not advance ti yet).
-            star_pat = Some(pi);
-            star_txt = ti;
-            pi += 1;
-        } else if let Some(sp) = star_pat {
-            // Mismatch — backtrack: let the previously seen '*' consume one
-            // more text character and retry from just after that '*'.
-            star_txt += 1;
-            ti = star_txt;
-            pi = sp + 1;
-        } else {
-            return false;
+        match pattern.get(pi) {
+            Some(GlobToken::AnyOne) => {
+                pi += 1;
+                ti += 1;
+            }
+            Some(GlobToken::Char(c)) if *c == text[ti] => {
+                pi += 1;
+                ti += 1;
+            }
+            Some(GlobToken::AnyMany) => {
+                // '*' can match zero or more characters; record this position and
+                // try matching zero characters first (do not advance ti yet).
+                star_pat = Some(pi);
+                star_txt = ti;
+                pi += 1;
+            }
+            _ => match star_pat {
+                Some(sp) => {
+                    // Mismatch — backtrack: let the previously seen '*' consume one
+                    // more text character and retry from just after that '*'.
+                    star_txt += 1;
+                    ti = star_txt;
+                    pi = sp + 1;
+                }
+                None => return false,
+            },
         }
     }
 
     // Consume any trailing '*'s in the pattern (they match the empty suffix).
-    while pi < pattern.len() && pattern[pi] == '*' {
+    while pattern.get(pi) == Some(&GlobToken::AnyMany) {
         pi += 1;
     }
 
@@ -506,5 +645,67 @@ mod tests {
 
         let wildcard = ArnPattern::parse("*").unwrap();
         assert_eq!(wildcard.to_string(), "*");
+    }
+
+    // ===================
+    // Glob tests
+    // ===================
+
+    #[test]
+    fn test_glob_literal_wildcards() {
+        let mut glob = Glob::new("a");
+        glob.push_literal("*?");
+        glob.push_pattern("*");
+        assert!(glob.matches("a*?"));
+        assert!(glob.matches("a*?xyz"));
+        assert!(!glob.matches("abc"));
+        assert!(!glob.matches("a*x"));
+    }
+
+    #[test]
+    fn test_glob_is_match_all() {
+        assert!(Glob::new("*").is_match_all());
+        assert!(!Glob::new("**").is_match_all());
+        let mut literal = Glob::default();
+        literal.push_literal("*");
+        assert!(!literal.is_match_all());
+    }
+
+    #[test]
+    fn test_glob_matches_arn_like_arn_pattern() {
+        let arn = Arn::parse("arn:aws:s3:::my-bucket/a:b").unwrap();
+        for pattern in [
+            "*",
+            "arn:aws:s3:::my-bucket/*",
+            "arn:aws:s3:::my-bucket/a:b",
+            "arn:*:s3:::*",
+            "arn:aws:ec2:::*",
+            "arn:aws:s3:::other/*",
+        ] {
+            let expected = ArnPattern::parse(pattern).unwrap().matches(&arn);
+            assert_eq!(
+                Glob::new(pattern).matches_arn(&arn),
+                Some(expected),
+                "{pattern}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_glob_matches_arn_rejects_non_arn_patterns() {
+        let arn = Arn::parse("arn:aws:s3:::my-bucket").unwrap();
+        assert_eq!(Glob::new("arn:aws:s3").matches_arn(&arn), None);
+        assert_eq!(Glob::new("*:aws:s3:::my-bucket").matches_arn(&arn), None);
+        assert!(!Glob::new("my-bucket").is_arn_pattern());
+    }
+
+    #[test]
+    fn test_glob_matches_arn_literal_asterisk() {
+        let mut glob = Glob::new("arn:aws:s3:::my-bucket/");
+        glob.push_literal("*");
+        let literal = Arn::parse("arn:aws:s3:::my-bucket/*").unwrap();
+        let other = Arn::parse("arn:aws:s3:::my-bucket/key").unwrap();
+        assert_eq!(glob.matches_arn(&literal), Some(true));
+        assert_eq!(glob.matches_arn(&other), Some(false));
     }
 }

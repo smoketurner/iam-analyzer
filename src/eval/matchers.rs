@@ -6,10 +6,10 @@
 //! - Principal matching
 //! - Condition evaluation
 
-use super::condition_eval::ConditionEvaluator;
+use super::condition_eval::{ConditionEvaluator, PolicyValue};
 use super::context::RequestContext;
-use super::variables::resolve_variables;
-use crate::arn::ArnPattern;
+use super::variables::{resolve_variables, resolve_variables_glob};
+use crate::arn::Arn;
 use crate::arn::pattern::glob_match;
 use crate::error::Result;
 use crate::policy::action::ActionPattern;
@@ -383,24 +383,28 @@ fn resource_matches(
     let patterns = resource_block.to_vec();
 
     for pattern_str in patterns {
-        // Resolve any policy variables in the pattern
-        let resolved = resolve_variables(pattern_str, context);
+        // Resolve any policy variables in the pattern. `${*}` and `${?}`
+        // resolve to a literal `*` and `?`, not wildcards.
+        let resolved = resolve_variables_glob(pattern_str, context);
 
         // Handle "*" wildcard
-        if resolved == "*" {
+        if resolved.is_match_all() {
             return Ok(true);
         }
 
-        // Parse and match as ARN pattern
-        if let Ok(pattern) = ArnPattern::parse(&resolved) {
-            if pattern.matches_str(request_resource) {
-                return Ok(true);
-            }
+        // Match segment by segment as an ARN pattern (a request resource that
+        // isn't an ARN never matches one); if the pattern isn't an ARN pattern,
+        // fall back to a simple glob match.
+        let matched = if resolved.is_arn_pattern() {
+            Arn::parse(request_resource)
+                .ok()
+                .and_then(|arn| resolved.matches_arn(&arn))
+                .unwrap_or(false)
         } else {
-            // If not a valid ARN pattern, try simple glob match
-            if glob_match(&resolved, request_resource) {
-                return Ok(true);
-            }
+            resolved.matches(request_resource)
+        };
+        if matched {
+            return Ok(true);
         }
     }
 
@@ -558,14 +562,21 @@ fn conditions_match_with_details(
             };
 
             // Resolve variables in policy values
-            let resolved_values: Vec<String> = policy_values
+            let resolved: Vec<PolicyValue> = policy_values
                 .iter()
-                .map(|v| resolve_variables(v, context))
+                .map(|v| {
+                    PolicyValue::with_glob(
+                        resolve_variables(v, context),
+                        resolve_variables_glob(v, context),
+                    )
+                })
                 .collect();
 
             // Evaluate the condition
             let matched =
-                ConditionEvaluator::evaluate(operator, context_values.as_ref(), &resolved_values)?;
+                ConditionEvaluator::evaluate_values(operator, context_values.as_ref(), &resolved)?;
+            let resolved_values: Vec<String> =
+                resolved.iter().map(|v| v.text().to_string()).collect();
 
             // Record the detail
             details.push(ConditionMatchDetail::new(

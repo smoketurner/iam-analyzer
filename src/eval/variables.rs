@@ -16,11 +16,135 @@
 //! - `${aws:SecureTransport}` - Whether HTTPS was used
 //! - `${s3:prefix}` - S3-specific prefix variable
 //! - And other context keys
+//!
+//! Special characters, for where a literal character would otherwise be read
+//! as a wildcard or as the start of a variable:
+//! - `${*}` - a literal `*`
+//! - `${?}` - a literal `?`
+//! - `${$}` - a literal `$`
+//!
+//! A variable can carry a default value, used when its key has no value in the
+//! request: `${aws:PrincipalTag/team, 'company-wide'}`.
 
 use super::context::RequestContext;
+use crate::arn::pattern::Glob;
 use chrono::Utc;
 
+/// One piece of a policy string, as split by [`parse`].
+#[derive(Debug, PartialEq, Eq)]
+enum Segment<'a> {
+    /// Plain policy text.
+    Text(&'a str),
+    /// A `${...}` variable. `raw` is the whole `${...}` as written.
+    Variable {
+        name: &'a str,
+        default: Option<&'a str>,
+        raw: &'a str,
+    },
+}
+
+/// What a segment resolves to.
+enum Resolved<'a> {
+    /// Policy text: `*` and `?` keep their wildcard meaning.
+    Pattern(std::borrow::Cow<'a, str>),
+    /// A special character from `${*}`, `${?}` or `${$}`: never a wildcard.
+    Literal(&'static str),
+    /// A variable with no value and no default, kept as written.
+    Unresolved(&'a str),
+}
+
+/// Split a policy string into text and `${...}` variables.
+///
+/// A `}` inside a quoted default value does not end the variable. A `${` with
+/// no closing `}` is plain text.
+fn parse(input: &str) -> Vec<Segment<'_>> {
+    let mut segments = Vec::new();
+    let mut rest = input;
+    while let Some(start) = rest.find("${") {
+        let body_start = start + 2;
+        let Some(body_len) = find_variable_end(&rest[body_start..]) else {
+            break;
+        };
+        if start > 0 {
+            segments.push(Segment::Text(&rest[..start]));
+        }
+        let body = &rest[body_start..body_start + body_len];
+        let (name, default) = split_default(body);
+        segments.push(Segment::Variable {
+            name,
+            default,
+            raw: &rest[start..body_start + body_len + 1],
+        });
+        rest = &rest[body_start + body_len + 1..];
+    }
+    if !rest.is_empty() {
+        segments.push(Segment::Text(rest));
+    }
+    segments
+}
+
+/// Find the `}` that closes a variable body, skipping over a quoted default.
+fn find_variable_end(body: &str) -> Option<usize> {
+    let mut in_quote = false;
+    let mut after_comma = false;
+    for (i, c) in body.char_indices() {
+        match c {
+            ',' if !in_quote => after_comma = true,
+            '\'' if after_comma => in_quote = !in_quote,
+            '}' if !in_quote => return Some(i),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Split `name, 'default'` into the name and the default value.
+///
+/// AWS documents the separator as a comma and a space, with the default in
+/// single quotes; spacing around the comma is tolerated here. A body whose
+/// part after the comma is not a quoted string has no default, and the whole
+/// body is the name (which then resolves to nothing).
+fn split_default(body: &str) -> (&str, Option<&str>) {
+    if let Some((name, default)) = body.split_once(',') {
+        let default = default.trim();
+        if default.len() >= 2 && default.starts_with('\'') && default.ends_with('\'') {
+            return (name.trim(), Some(&default[1..default.len() - 1]));
+        }
+    }
+    (body, None)
+}
+
+/// Resolve each segment of a policy string.
+fn resolve_segments<'a>(input: &'a str, context: &RequestContext) -> Vec<Resolved<'a>> {
+    parse(input)
+        .into_iter()
+        .map(|segment| match segment {
+            Segment::Text(text) => Resolved::Pattern(text.into()),
+            Segment::Variable { name, default, raw } => match name {
+                "*" => Resolved::Literal("*"),
+                "?" => Resolved::Literal("?"),
+                "$" => Resolved::Literal("$"),
+                _ => match resolve_variable(name, context) {
+                    Some(value) => Resolved::Pattern(value.into()),
+                    None => match default {
+                        Some(default) => Resolved::Pattern(default.into()),
+                        None => Resolved::Unresolved(raw),
+                    },
+                },
+            },
+        })
+        .collect()
+}
+
 /// Resolve policy variables in a string.
+///
+/// The special variables `${*}`, `${?}` and `${$}` become `*`, `?` and `$`.
+/// Use this result for exact comparisons and for display. Where the string is
+/// a pattern (`Resource`, `StringLike`, `ArnLike`), use
+/// [`resolve_variables_glob`] so that `${*}` and `${?}` are not wildcards.
+///
+/// Variables whose key has no value use their default if one is given, and
+/// are otherwise kept as written.
 ///
 /// # Examples
 ///
@@ -37,46 +161,51 @@ use chrono::Utc;
 ///
 /// let resolved = resolve_variables("arn:aws:s3:::bucket-${aws:PrincipalAccount}/*", &ctx);
 /// assert_eq!(resolved, "arn:aws:s3:::bucket-123456789012/*");
+///
+/// let resolved = resolve_variables("${aws:PrincipalTag/team, 'company-wide'}", &ctx);
+/// assert_eq!(resolved, "company-wide");
 /// ```
 pub fn resolve_variables(input: &str, context: &RequestContext) -> String {
     let mut result = String::with_capacity(input.len());
-    let mut chars = input.chars().peekable();
-
-    while let Some(c) = chars.next() {
-        if c == '$' && chars.peek() == Some(&'{') {
-            chars.next(); // consume '{'
-
-            // Collect variable name until '}'
-            let mut var_name = String::new();
-            let mut found_close = false;
-            while let Some(&c) = chars.peek() {
-                if c == '}' {
-                    chars.next(); // consume '}'
-                    found_close = true;
-                    break;
-                }
-                var_name.push(chars.next().unwrap());
-            }
-
-            if !found_close {
-                // Unclosed variable - keep as-is
-                result.push_str("${");
-                result.push_str(&var_name);
-            } else if let Some(value) = resolve_variable(&var_name, context) {
-                // Resolve the variable
-                result.push_str(&value);
-            } else {
-                // Keep the original variable if not resolved
-                result.push_str("${");
-                result.push_str(&var_name);
-                result.push('}');
-            }
-        } else {
-            result.push(c);
+    for resolved in resolve_segments(input, context) {
+        match resolved {
+            Resolved::Pattern(text) => result.push_str(&text),
+            Resolved::Literal(text) | Resolved::Unresolved(text) => result.push_str(text),
         }
     }
-
     result
+}
+
+/// Resolve policy variables in a pattern string into a [`Glob`].
+///
+/// Like [`resolve_variables`], except that `${*}` and `${?}` match only a
+/// literal `*` and `?`, while `*` and `?` elsewhere stay wildcards.
+///
+/// # Examples
+///
+/// ```
+/// use iam_analyzer::eval::variables::resolve_variables_glob;
+/// use iam_analyzer::RequestContext;
+///
+/// let ctx = RequestContext::builder()
+///     .action("s3:GetObject")
+///     .resource("arn:aws:s3:::bucket/key")
+///     .build()
+///     .unwrap();
+///
+/// let glob = resolve_variables_glob("reports/${*}", &ctx);
+/// assert!(glob.matches("reports/*"));
+/// assert!(!glob.matches("reports/2026"));
+/// ```
+pub fn resolve_variables_glob(input: &str, context: &RequestContext) -> Glob {
+    let mut glob = Glob::default();
+    for resolved in resolve_segments(input, context) {
+        match resolved {
+            Resolved::Pattern(text) => glob.push_pattern(&text),
+            Resolved::Literal(text) | Resolved::Unresolved(text) => glob.push_literal(text),
+        }
+    }
+    glob
 }
 
 /// Resolve a single variable name to its value.
@@ -403,5 +532,107 @@ mod tests {
         // But the condition key prefix (aws:PrincipalTag) IS case-insensitive
         let result = resolve_variables("${AWS:PRINCIPALTAG/Department}", &ctx);
         assert_eq!(result, "Engineering");
+    }
+
+    #[test]
+    fn test_special_characters() {
+        let ctx = make_context();
+        assert_eq!(resolve_variables("${*}", &ctx), "*");
+        assert_eq!(resolve_variables("${?}", &ctx), "?");
+        assert_eq!(resolve_variables("${$}", &ctx), "$");
+        assert_eq!(resolve_variables("a${*}b${?}c${$}d", &ctx), "a*b?c$d");
+        // ${$} followed by braces yields literal text, not a variable
+        assert_eq!(
+            resolve_variables("${$}{aws:username}", &ctx),
+            "${aws:username}"
+        );
+    }
+
+    #[test]
+    fn test_special_characters_are_literal_in_glob() {
+        let ctx = make_context();
+        let glob = resolve_variables_glob("file${*}", &ctx);
+        assert!(glob.matches("file*"));
+        assert!(!glob.matches("file1"));
+
+        let glob = resolve_variables_glob("file${?}", &ctx);
+        assert!(glob.matches("file?"));
+        assert!(!glob.matches("file1"));
+
+        // Wildcards outside the special variables still work
+        let glob = resolve_variables_glob("${*}*", &ctx);
+        assert!(glob.matches("*anything"));
+        assert!(!glob.matches("anything"));
+        let glob = resolve_variables_glob("?${?}", &ctx);
+        assert!(glob.matches("x?"));
+        assert!(!glob.matches("xy"));
+    }
+
+    #[test]
+    fn test_default_used_when_unresolved() {
+        let ctx = make_context();
+        assert_eq!(
+            resolve_variables("bucket-${aws:PrincipalTag/team, 'company-wide'}", &ctx),
+            "bucket-company-wide"
+        );
+    }
+
+    #[test]
+    fn test_default_ignored_when_resolved() {
+        let ctx = make_context();
+        assert_eq!(
+            resolve_variables("${aws:PrincipalTag/Department, 'none'}", &ctx),
+            "Engineering"
+        );
+    }
+
+    #[test]
+    fn test_default_spacing_and_empty() {
+        let ctx = make_context();
+        // AWS documents ", " as the separator; other spacing is tolerated
+        assert_eq!(resolve_variables("${aws:PrincipalTag/team,'x'}", &ctx), "x");
+        assert_eq!(
+            resolve_variables("${aws:PrincipalTag/team ,  'x'}", &ctx),
+            "x"
+        );
+        assert_eq!(
+            resolve_variables("a${aws:PrincipalTag/team, ''}b", &ctx),
+            "ab"
+        );
+    }
+
+    #[test]
+    fn test_default_containing_special_characters() {
+        let ctx = make_context();
+        // A '}' or ',' inside the quoted default does not end the variable
+        assert_eq!(
+            resolve_variables("${aws:PrincipalTag/team, 'a}b,c'}-end", &ctx),
+            "a}b,c-end"
+        );
+    }
+
+    #[test]
+    fn test_default_wildcards_are_patterns() {
+        let ctx = make_context();
+        let glob = resolve_variables_glob("${aws:PrincipalTag/team, 'team-*'}", &ctx);
+        assert!(glob.matches("team-anything"));
+    }
+
+    #[test]
+    fn test_unquoted_default_is_not_a_default() {
+        let ctx = make_context();
+        // Without quotes there is no default; the variable stays unresolved
+        assert_eq!(
+            resolve_variables("${aws:PrincipalTag/team, company-wide}", &ctx),
+            "${aws:PrincipalTag/team, company-wide}"
+        );
+    }
+
+    #[test]
+    fn test_unresolved_variable_is_literal_in_glob() {
+        let ctx = make_context();
+        let glob = resolve_variables_glob("${unknown:variable}", &ctx);
+        assert!(glob.matches("${unknown:variable}"));
+        assert!(!glob.matches("anything"));
     }
 }

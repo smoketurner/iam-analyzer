@@ -11,12 +11,52 @@
 //! - Set operators (ForAllValues, ForAnyValue)
 //! - IfExists modifier
 
-use crate::arn::pattern::glob_match;
+use crate::arn::pattern::Glob;
 use crate::error::{Error, Result};
 use crate::policy::ConditionOperator;
 use chrono::{DateTime, FixedOffset, NaiveDateTime, TimeZone, Utc};
 use ipnet::IpNet;
 use std::net::IpAddr;
+
+/// A condition value from a policy, after policy variables are resolved.
+///
+/// Holds the value as text, for exact comparisons, and as a [`Glob`], for the
+/// `*Like` operators. The two differ only where the policy used `${*}` or
+/// `${?}`: in the text these are plain `*` and `?`, and in the glob they match
+/// only a literal `*` or `?`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PolicyValue {
+    text: String,
+    glob: Glob,
+}
+
+impl PolicyValue {
+    /// A value whose `*` and `?` are wildcards in pattern operators.
+    pub fn new(text: impl Into<String>) -> Self {
+        let text = text.into();
+        let glob = Glob::new(&text);
+        Self { text, glob }
+    }
+
+    /// A value with a separately built pattern, as from
+    /// [`resolve_variables_glob`](super::variables::resolve_variables_glob).
+    pub fn with_glob(text: impl Into<String>, glob: Glob) -> Self {
+        Self {
+            text: text.into(),
+            glob,
+        }
+    }
+
+    /// The value as text.
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// The value as a pattern.
+    pub fn glob(&self) -> &Glob {
+        &self.glob
+    }
+}
 
 /// Evaluate a condition block against the request context.
 pub struct ConditionEvaluator;
@@ -37,6 +77,22 @@ impl ConditionEvaluator {
         operator: &str,
         context_values: Option<&Vec<String>>,
         policy_values: &[String],
+    ) -> Result<bool> {
+        let policy_values: Vec<PolicyValue> = policy_values
+            .iter()
+            .map(|v| PolicyValue::new(v.as_str()))
+            .collect();
+        Self::evaluate_values(operator, context_values, &policy_values)
+    }
+
+    /// Evaluate a single condition against resolved policy values.
+    ///
+    /// Same as [`evaluate`](Self::evaluate), but takes [`PolicyValue`]s, so a
+    /// literal `*` or `?` from `${*}` or `${?}` is not read as a wildcard.
+    pub fn evaluate_values(
+        operator: &str,
+        context_values: Option<&Vec<String>>,
+        policy_values: &[PolicyValue],
     ) -> Result<bool> {
         let parsed = ConditionOperator::parse(operator);
 
@@ -79,7 +135,7 @@ impl ConditionEvaluator {
     fn evaluate_for_all_values(
         base_operator: &str,
         context_values: &[String],
-        policy_values: &[String],
+        policy_values: &[PolicyValue],
     ) -> Result<bool> {
         // Empty context values satisfy ForAllValues
         if context_values.is_empty() {
@@ -124,7 +180,7 @@ impl ConditionEvaluator {
     fn evaluate_for_any_value(
         base_operator: &str,
         context_values: &[String],
-        policy_values: &[String],
+        policy_values: &[PolicyValue],
     ) -> Result<bool> {
         // For negated operators, apply NOR semantics: true iff there exists a context
         // value that does not match ANY policy value via the positive counterpart.
@@ -159,7 +215,7 @@ impl ConditionEvaluator {
     fn evaluate_any_match(
         base_operator: &str,
         context_values: &[String],
-        policy_values: &[String],
+        policy_values: &[PolicyValue],
     ) -> Result<bool> {
         for ctx_val in context_values {
             for policy_val in policy_values {
@@ -210,7 +266,7 @@ impl ConditionEvaluator {
     fn evaluate_negated_match(
         base_operator: &str,
         context_values: &[String],
-        policy_values: &[String],
+        policy_values: &[PolicyValue],
     ) -> Result<bool> {
         // Special case: no policy values means nothing to compare against
         if policy_values.is_empty() {
@@ -237,11 +293,11 @@ impl ConditionEvaluator {
     /// Evaluate Null operator: checks if the key exists.
     fn evaluate_null(
         context_values: Option<&Vec<String>>,
-        policy_values: &[String],
+        policy_values: &[PolicyValue],
     ) -> Result<bool> {
         let expect_null = policy_values
             .first()
-            .map(|v| v.eq_ignore_ascii_case("true"))
+            .map(|v| v.text().eq_ignore_ascii_case("true"))
             .unwrap_or(true);
 
         let key_exists = context_values.is_some() && !context_values.unwrap().is_empty();
@@ -252,15 +308,16 @@ impl ConditionEvaluator {
     }
 
     /// Compare a single context value against a single policy value.
-    fn compare_single(operator: &str, context_val: &str, policy_val: &str) -> Result<bool> {
+    fn compare_single(operator: &str, context_val: &str, policy: &PolicyValue) -> Result<bool> {
+        let policy_val = policy.text();
         match operator {
             // String operators
             "StringEquals" => Ok(context_val == policy_val),
             "StringNotEquals" => Ok(context_val != policy_val),
             "StringEqualsIgnoreCase" => Ok(context_val.eq_ignore_ascii_case(policy_val)),
             "StringNotEqualsIgnoreCase" => Ok(!context_val.eq_ignore_ascii_case(policy_val)),
-            "StringLike" => Ok(glob_match(policy_val, context_val)),
-            "StringNotLike" => Ok(!glob_match(policy_val, context_val)),
+            "StringLike" => Ok(policy.glob().matches(context_val)),
+            "StringNotLike" => Ok(!policy.glob().matches(context_val)),
 
             // Numeric operators
             "NumericEquals" => compare_numeric(context_val, policy_val, |a, b| a == b),
@@ -296,24 +353,16 @@ impl ConditionEvaluator {
             "ArnEquals" => Ok(context_val == policy_val),
             "ArnNotEquals" => Ok(context_val != policy_val),
             "ArnLike" => {
-                // Parse as ARN patterns and match
-                match (
-                    crate::arn::Arn::parse(context_val),
-                    crate::arn::ArnPattern::parse(policy_val),
-                ) {
-                    (Ok(arn), Ok(pattern)) => Ok(pattern.matches(&arn)),
-                    _ => Ok(false),
+                // Match segment by segment as an ARN pattern
+                match crate::arn::Arn::parse(context_val) {
+                    Ok(arn) => Ok(policy.glob().matches_arn(&arn).unwrap_or(false)),
+                    Err(_) => Ok(false),
                 }
             }
-            "ArnNotLike" => {
-                match (
-                    crate::arn::Arn::parse(context_val),
-                    crate::arn::ArnPattern::parse(policy_val),
-                ) {
-                    (Ok(arn), Ok(pattern)) => Ok(!pattern.matches(&arn)),
-                    _ => Ok(true),
-                }
-            }
+            "ArnNotLike" => match crate::arn::Arn::parse(context_val) {
+                Ok(arn) => Ok(policy.glob().matches_arn(&arn).is_none_or(|m| !m)),
+                Err(_) => Ok(true),
+            },
 
             _ => Err(Error::UnknownOperator(operator.to_string())),
         }
@@ -1296,5 +1345,40 @@ mod tests {
         // First IP is outside CIDR, so it passes the NotIpAddress check
         // For negated operators: any context value passing means condition matches
         assert!(ConditionEvaluator::evaluate("NotIpAddress", Some(&ctx), &policy).unwrap());
+    }
+
+    #[test]
+    fn test_policy_value_literal_glob() {
+        let mut glob = Glob::new("reports/");
+        glob.push_literal("*");
+        let policy = vec![PolicyValue::with_glob("reports/*", glob)];
+        let literal = vec!["reports/*".to_string()];
+        let other = vec!["reports/2026".to_string()];
+
+        // StringLike uses the glob: the literal '*' matches only itself
+        assert!(
+            ConditionEvaluator::evaluate_values("StringLike", Some(&literal), &policy).unwrap()
+        );
+        assert!(!ConditionEvaluator::evaluate_values("StringLike", Some(&other), &policy).unwrap());
+        assert!(
+            ConditionEvaluator::evaluate_values("StringNotLike", Some(&other), &policy).unwrap()
+        );
+
+        // StringEquals uses the text
+        assert!(
+            ConditionEvaluator::evaluate_values("StringEquals", Some(&literal), &policy).unwrap()
+        );
+    }
+
+    #[test]
+    fn test_policy_value_literal_glob_arn_like() {
+        let mut glob = Glob::new("arn:aws:s3:::bucket/");
+        glob.push_literal("*");
+        let policy = vec![PolicyValue::with_glob("arn:aws:s3:::bucket/*", glob)];
+        let literal = vec!["arn:aws:s3:::bucket/*".to_string()];
+        let other = vec!["arn:aws:s3:::bucket/key".to_string()];
+        assert!(ConditionEvaluator::evaluate_values("ArnLike", Some(&literal), &policy).unwrap());
+        assert!(!ConditionEvaluator::evaluate_values("ArnLike", Some(&other), &policy).unwrap());
+        assert!(ConditionEvaluator::evaluate_values("ArnNotLike", Some(&other), &policy).unwrap());
     }
 }
