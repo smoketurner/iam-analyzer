@@ -26,6 +26,7 @@
 //! A variable can carry a default value, used when its key has no value in the
 //! request: `${aws:PrincipalTag/team, 'company-wide'}`.
 
+use super::condition_eval::PolicyValue;
 use super::context::RequestContext;
 use crate::arn::pattern::Glob;
 use chrono::Utc;
@@ -139,12 +140,12 @@ fn resolve_segments<'a>(input: &'a str, context: &RequestContext) -> Vec<Resolve
 /// Resolve policy variables in a string.
 ///
 /// The special variables `${*}`, `${?}` and `${$}` become `*`, `?` and `$`.
-/// Use this result for exact comparisons and for display. Where the string is
-/// a pattern (`Resource`, `StringLike`, `ArnLike`), use
-/// [`resolve_variables_glob`] so that `${*}` and `${?}` are not wildcards.
-///
 /// Variables whose key has no value use their default if one is given, and
 /// are otherwise kept as written.
+///
+/// This is for display. To evaluate a policy string, use
+/// [`resolve_policy_value`], which keeps `${*}` and `${?}` literal in
+/// patterns and reports variables with no value.
 ///
 /// # Examples
 ///
@@ -176,15 +177,21 @@ pub fn resolve_variables(input: &str, context: &RequestContext) -> String {
     result
 }
 
-/// Resolve policy variables in a pattern string into a [`Glob`].
+/// Resolve policy variables in a policy string, as IAM does when evaluating it.
 ///
-/// Like [`resolve_variables`], except that `${*}` and `${?}` match only a
-/// literal `*` and `?`, while `*` and `?` elsewhere stay wildcards.
+/// Returns `None` if a variable has no value in the request and no default:
+/// AWS treats the whole value as null, which matches no resource and fails
+/// positive condition operators (see
+/// [`PolicyValue::null`](super::condition_eval::PolicyValue::null)).
+///
+/// Otherwise returns the value as text, for exact comparisons and display, and
+/// as a [`Glob`] for patterns (`Resource`, `StringLike`, `ArnLike`), in which
+/// `${*}` and `${?}` match only a literal `*` and `?`.
 ///
 /// # Examples
 ///
 /// ```
-/// use iam_analyzer::eval::variables::resolve_variables_glob;
+/// use iam_analyzer::eval::variables::resolve_policy_value;
 /// use iam_analyzer::RequestContext;
 ///
 /// let ctx = RequestContext::builder()
@@ -193,19 +200,30 @@ pub fn resolve_variables(input: &str, context: &RequestContext) -> String {
 ///     .build()
 ///     .unwrap();
 ///
-/// let glob = resolve_variables_glob("reports/${*}", &ctx);
-/// assert!(glob.matches("reports/*"));
-/// assert!(!glob.matches("reports/2026"));
+/// let value = resolve_policy_value("reports/${*}", &ctx).unwrap();
+/// assert_eq!(value.text(), "reports/*");
+/// assert!(value.glob().matches("reports/*"));
+/// assert!(!value.glob().matches("reports/2026"));
+///
+/// assert!(resolve_policy_value("${aws:PrincipalTag/team}", &ctx).is_none());
 /// ```
-pub fn resolve_variables_glob(input: &str, context: &RequestContext) -> Glob {
+pub fn resolve_policy_value(input: &str, context: &RequestContext) -> Option<PolicyValue> {
+    let mut text = String::with_capacity(input.len());
     let mut glob = Glob::default();
     for resolved in resolve_segments(input, context) {
         match resolved {
-            Resolved::Pattern(text) => glob.push_pattern(&text),
-            Resolved::Literal(text) | Resolved::Unresolved(text) => glob.push_literal(text),
+            Resolved::Pattern(value) => {
+                text.push_str(&value);
+                glob.push_pattern(&value);
+            }
+            Resolved::Literal(value) => {
+                text.push_str(value);
+                glob.push_literal(value);
+            }
+            Resolved::Unresolved(_) => return None,
         }
     }
-    glob
+    Some(PolicyValue::with_glob(text, glob))
 }
 
 /// Resolve a single variable name to its value.
@@ -548,22 +566,26 @@ mod tests {
         );
     }
 
+    fn pattern_of(input: &str, ctx: &RequestContext) -> Glob {
+        resolve_policy_value(input, ctx).unwrap().glob().clone()
+    }
+
     #[test]
     fn test_special_characters_are_literal_in_glob() {
         let ctx = make_context();
-        let glob = resolve_variables_glob("file${*}", &ctx);
+        let glob = pattern_of("file${*}", &ctx);
         assert!(glob.matches("file*"));
         assert!(!glob.matches("file1"));
 
-        let glob = resolve_variables_glob("file${?}", &ctx);
+        let glob = pattern_of("file${?}", &ctx);
         assert!(glob.matches("file?"));
         assert!(!glob.matches("file1"));
 
         // Wildcards outside the special variables still work
-        let glob = resolve_variables_glob("${*}*", &ctx);
+        let glob = pattern_of("${*}*", &ctx);
         assert!(glob.matches("*anything"));
         assert!(!glob.matches("anything"));
-        let glob = resolve_variables_glob("?${?}", &ctx);
+        let glob = pattern_of("?${?}", &ctx);
         assert!(glob.matches("x?"));
         assert!(!glob.matches("xy"));
     }
@@ -614,8 +636,7 @@ mod tests {
     #[test]
     fn test_default_wildcards_are_patterns() {
         let ctx = make_context();
-        let glob = resolve_variables_glob("${aws:PrincipalTag/team, 'team-*'}", &ctx);
-        assert!(glob.matches("team-anything"));
+        assert!(pattern_of("${aws:PrincipalTag/team, 'team-*'}", &ctx).matches("team-anything"));
     }
 
     #[test]
@@ -629,10 +650,22 @@ mod tests {
     }
 
     #[test]
-    fn test_unresolved_variable_is_literal_in_glob() {
+    fn test_policy_value_null_when_unresolved() {
         let ctx = make_context();
-        let glob = resolve_variables_glob("${unknown:variable}", &ctx);
-        assert!(glob.matches("${unknown:variable}"));
-        assert!(!glob.matches("anything"));
+        // A variable with no value and no default makes the whole value null
+        assert!(resolve_policy_value("${unknown:variable}", &ctx).is_none());
+        assert!(resolve_policy_value("prefix-${aws:PrincipalTag/team}", &ctx).is_none());
+        // A malformed default is no default
+        assert!(resolve_policy_value("${aws:PrincipalTag/team, x}", &ctx).is_none());
+        // With a default, or an escape, the value is not null
+        assert!(resolve_policy_value("${aws:PrincipalTag/team, 'x'}", &ctx).is_some());
+        assert!(resolve_policy_value("${*}", &ctx).is_some());
+        // An unclosed ${ is plain text
+        assert_eq!(
+            resolve_policy_value("a-${aws:username", &ctx)
+                .unwrap()
+                .text(),
+            "a-${aws:username"
+        );
     }
 }

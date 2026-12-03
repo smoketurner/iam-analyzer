@@ -8,13 +8,14 @@
 
 use super::condition_eval::{ConditionEvaluator, PolicyValue};
 use super::context::RequestContext;
-use super::variables::{resolve_variables, resolve_variables_glob};
+use super::variables::resolve_policy_value;
 use crate::arn::Arn;
 use crate::arn::pattern::glob_match;
 use crate::error::Result;
 use crate::policy::action::ActionPattern;
 use crate::policy::{
-    ActionBlock, ConditionBlock, Principal, PrincipalBlock, ResourceBlock, Statement,
+    ActionBlock, ConditionBlock, ConditionOperator, Policy, Principal, PrincipalBlock,
+    ResourceBlock, Statement,
 };
 
 use serde::Serialize;
@@ -206,8 +207,64 @@ impl MatchResult {
     }
 }
 
+/// The policy language version that introduced policy variables.
+const VARIABLES_VERSION: &str = "2012-10-17";
+
+/// Condition operators whose values can contain policy variables.
+///
+/// AWS: "You can use a policy variable for `Condition` values in any condition
+/// that involves the string operators or the ARN operators ... You can't use a
+/// policy variable with other operators, such as `Numeric`, `Date`, `Boolean`,
+/// `Binary`, `IP Address`, or `Null` operators."
+const VARIABLE_OPERATORS: &[&str] = &[
+    "StringEquals",
+    "StringNotEquals",
+    "StringEqualsIgnoreCase",
+    "StringNotEqualsIgnoreCase",
+    "StringLike",
+    "StringNotLike",
+    "ArnEquals",
+    "ArnNotEquals",
+    "ArnLike",
+    "ArnNotLike",
+];
+
+/// True if the policy's language version supports policy variables.
+///
+/// AWS: variables were introduced in version `2012-10-17`. Without a `Version`
+/// element set to that version, "variables like `${aws:username}` are treated
+/// as literal strings in the policy."
+pub fn policy_supports_variables(policy: &Policy) -> bool {
+    policy.version.as_deref() == Some(VARIABLES_VERSION)
+}
+
+/// Check if a statement of `policy` matches the request.
+///
+/// Policy variables in the statement are substituted only if the policy's
+/// `Version` is `2012-10-17`, as IAM does.
+pub fn policy_statement_matches(
+    policy: &Policy,
+    statement: &Statement,
+    context: &RequestContext,
+) -> Result<MatchResult> {
+    statement_matches_impl(statement, context, policy_supports_variables(policy))
+}
+
 /// Check if a statement matches the request.
+///
+/// Policy variables are always substituted. Use [`policy_statement_matches`]
+/// to honor the policy's `Version` as IAM does.
 pub fn statement_matches(statement: &Statement, context: &RequestContext) -> Result<MatchResult> {
+    statement_matches_impl(statement, context, true)
+}
+
+/// Check if a statement matches the request; `variables` says whether policy
+/// variables are substituted.
+fn statement_matches_impl(
+    statement: &Statement,
+    context: &RequestContext,
+    variables: bool,
+) -> Result<MatchResult> {
     let mut breakdown = MatchBreakdown::new();
 
     // 1. Check action match
@@ -249,7 +306,7 @@ pub fn statement_matches(statement: &Statement, context: &RequestContext) -> Res
     let (resource_match, resource_detail) = match (&statement.resource, &statement.not_resource) {
         (Some(resource), None) => {
             let patterns = resource.to_vec().join(", ");
-            let matched = resource_matches(resource, &context.resource, context)?;
+            let matched = resource_matches(resource, &context.resource, context, variables)?;
             (
                 matched,
                 format!("Resource '{}' vs pattern [{}]", context.resource, patterns),
@@ -257,7 +314,7 @@ pub fn statement_matches(statement: &Statement, context: &RequestContext) -> Res
         }
         (None, Some(not_resource)) => {
             let patterns = not_resource.to_vec().join(", ");
-            let matched = !resource_matches(not_resource, &context.resource, context)?;
+            let matched = !resource_matches(not_resource, &context.resource, context, variables)?;
             (
                 matched,
                 format!(
@@ -319,7 +376,7 @@ pub fn statement_matches(statement: &Statement, context: &RequestContext) -> Res
     // 4. Check condition match (if present)
     if let Some(conditions) = &statement.condition {
         let (condition_match, condition_details) =
-            conditions_match_with_details(conditions, context)?;
+            conditions_match_with_details(conditions, context, variables)?;
         for detail in condition_details {
             breakdown.add_condition(detail);
         }
@@ -375,17 +432,31 @@ fn action_matches(action_block: &ActionBlock, request_action: &str) -> Result<bo
 }
 
 /// Check if the resource block matches the request resource.
+///
+/// With `variables`, policy variables in each pattern are substituted. A
+/// pattern with a variable that has no value matches no resource (AWS: "the
+/// resource that includes a policy variable with no value will not match any
+/// resource").
 fn resource_matches(
     resource_block: &ResourceBlock,
     request_resource: &str,
     context: &RequestContext,
+    variables: bool,
 ) -> Result<bool> {
     let patterns = resource_block.to_vec();
 
     for pattern_str in patterns {
         // Resolve any policy variables in the pattern. `${*}` and `${?}`
         // resolve to a literal `*` and `?`, not wildcards.
-        let resolved = resolve_variables_glob(pattern_str, context);
+        let value = if variables {
+            match resolve_policy_value(pattern_str, context) {
+                Some(value) => value,
+                None => continue,
+            }
+        } else {
+            PolicyValue::new(pattern_str)
+        };
+        let resolved = value.glob();
 
         // Handle "*" wildcard
         if resolved.is_match_all() {
@@ -528,14 +599,18 @@ fn principal_type_matches(
 /// Check if all conditions in the condition block are satisfied.
 #[allow(dead_code)]
 fn conditions_match(conditions: &ConditionBlock, context: &RequestContext) -> Result<bool> {
-    let (matched, _) = conditions_match_with_details(conditions, context)?;
+    let (matched, _) = conditions_match_with_details(conditions, context, true)?;
     Ok(matched)
 }
 
 /// Check if all conditions in the condition block are satisfied, returning detailed results.
+///
+/// With `variables`, policy variables are substituted in the values of string
+/// and ARN operators. A value with a variable that has no value is null.
 fn conditions_match_with_details(
     conditions: &ConditionBlock,
     context: &RequestContext,
+    variables: bool,
 ) -> Result<(bool, Vec<ConditionMatchDetail>)> {
     let mut details = Vec::new();
     let mut all_matched = true;
@@ -561,14 +636,17 @@ fn conditions_match_with_details(
                 crate::policy::Condition::Multiple(vs) => vs.iter().map(value_to_string).collect(),
             };
 
-            // Resolve variables in policy values
+            // Resolve variables in policy values, for the operators that allow them
+            let substitute = variables
+                && VARIABLE_OPERATORS.contains(&ConditionOperator::parse(operator).base.as_str());
             let resolved: Vec<PolicyValue> = policy_values
                 .iter()
                 .map(|v| {
-                    PolicyValue::with_glob(
-                        resolve_variables(v, context),
-                        resolve_variables_glob(v, context),
-                    )
+                    if substitute {
+                        resolve_policy_value(v, context).unwrap_or_else(|| PolicyValue::null(v))
+                    } else {
+                        PolicyValue::new(v.as_str())
+                    }
                 })
                 .collect();
 
@@ -695,30 +773,30 @@ mod tests {
     fn test_resource_exact_match() {
         let resource_block = ResourceBlock::Single("arn:aws:s3:::my-bucket".to_string());
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket");
-        assert!(resource_matches(&resource_block, &ctx.resource, &ctx).unwrap());
+        assert!(resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::other-bucket");
-        assert!(!resource_matches(&resource_block, &ctx.resource, &ctx).unwrap());
+        assert!(!resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
     }
 
     #[test]
     fn test_resource_wildcard_all() {
         let resource_block = ResourceBlock::Single("*".to_string());
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket/file.txt");
-        assert!(resource_matches(&resource_block, &ctx.resource, &ctx).unwrap());
+        assert!(resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
     }
 
     #[test]
     fn test_resource_wildcard_suffix() {
         let resource_block = ResourceBlock::Single("arn:aws:s3:::my-bucket/*".to_string());
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket/file.txt");
-        assert!(resource_matches(&resource_block, &ctx.resource, &ctx).unwrap());
+        assert!(resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket/path/to/file.txt");
-        assert!(resource_matches(&resource_block, &ctx.resource, &ctx).unwrap());
+        assert!(resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::other-bucket/file.txt");
-        assert!(!resource_matches(&resource_block, &ctx.resource, &ctx).unwrap());
+        assert!(!resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
     }
 
     #[test]
@@ -731,7 +809,7 @@ mod tests {
             .principal_account("123456789012")
             .build()
             .unwrap();
-        assert!(resource_matches(&resource_block, &ctx.resource, &ctx).unwrap());
+        assert!(resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
 
         let ctx = RequestContext::builder()
             .action("s3:GetObject")
@@ -739,7 +817,7 @@ mod tests {
             .principal_account("123456789012")
             .build()
             .unwrap();
-        assert!(!resource_matches(&resource_block, &ctx.resource, &ctx).unwrap());
+        assert!(!resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
     }
 
     // ===================
@@ -1308,5 +1386,67 @@ mod tests {
             .unwrap();
         let result = statement_matches(&policy.statement[0], &ctx).unwrap();
         assert!(!result.matches);
+    }
+
+    #[test]
+    fn test_policy_supports_variables() {
+        let policy = |version: &str| -> Policy {
+            serde_json::from_str(&format!(
+                r#"{{{version}"Statement": [{{"Effect": "Allow", "Action": "*", "Resource": "*"}}]}}"#
+            ))
+            .unwrap()
+        };
+        assert!(policy_supports_variables(&policy(
+            r#""Version": "2012-10-17","#
+        )));
+        assert!(!policy_supports_variables(&policy(
+            r#""Version": "2008-10-17","#
+        )));
+        assert!(!policy_supports_variables(&policy("")));
+    }
+
+    #[test]
+    fn test_not_resource_with_valueless_variable() {
+        // A NotResource pattern with a valueless variable excludes nothing
+        let policy: Policy = serde_json::from_str(
+            r#"{
+                "Version": "2012-10-17",
+                "Statement": [{
+                    "Effect": "Allow",
+                    "Action": "s3:ListBucket",
+                    "NotResource": "arn:aws:s3:::bucket-${aws:PrincipalTag/team}"
+                }]
+            }"#,
+        )
+        .unwrap();
+        let ctx = RequestContext::builder()
+            .action("s3:ListBucket")
+            .resource("arn:aws:s3:::bucket-${aws:PrincipalTag/team}")
+            .build()
+            .unwrap();
+        let result = policy_statement_matches(&policy, &policy.statement[0], &ctx).unwrap();
+        assert!(result.matches);
+    }
+
+    #[test]
+    fn test_escapes_literal_without_version() {
+        // Without Version 2012-10-17, ${*} is literal text whose '*' is a wildcard
+        let policy: Policy = serde_json::from_str(
+            r#"{
+                "Statement": [{
+                    "Effect": "Allow",
+                    "Action": "s3:GetObject",
+                    "Resource": "arn:aws:s3:::bucket/${*}"
+                }]
+            }"#,
+        )
+        .unwrap();
+        let ctx = RequestContext::builder()
+            .action("s3:GetObject")
+            .resource("arn:aws:s3:::bucket/${anything}")
+            .build()
+            .unwrap();
+        let result = policy_statement_matches(&policy, &policy.statement[0], &ctx).unwrap();
+        assert!(result.matches);
     }
 }

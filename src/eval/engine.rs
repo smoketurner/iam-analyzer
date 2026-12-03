@@ -7,7 +7,7 @@ use super::decision::{EvaluationResult, PolicyType, ReasoningStep};
 use super::hierarchy::{
     check_allows, check_explicit_deny, evaluate_rcp_hierarchy, evaluate_scp_hierarchy,
 };
-use super::matchers::statement_matches;
+use super::matchers::policy_statement_matches;
 use crate::error::Result;
 use crate::policy::{Effect, Policy};
 
@@ -604,7 +604,8 @@ impl EvaluationEngine {
                     continue;
                 }
 
-                let match_result = statement_matches(statement, context)?;
+                let match_result =
+                    policy_statement_matches(&named_policy.policy, statement, context)?;
 
                 let step = ReasoningStep {
                     policy_type: PolicyType::IdentityBased,
@@ -639,7 +640,8 @@ impl EvaluationEngine {
                     continue;
                 }
 
-                let match_result = statement_matches(statement, context)?;
+                let match_result =
+                    policy_statement_matches(&named_policy.policy, statement, context)?;
 
                 let step = ReasoningStep {
                     policy_type: PolicyType::ResourceBased,

@@ -24,10 +24,14 @@ use std::net::IpAddr;
 /// `*Like` operators. The two differ only where the policy used `${*}` or
 /// `${?}`: in the text these are plain `*` and `?`, and in the glob they match
 /// only a literal `*` or `?`.
+///
+/// A value can also be null: one that used a policy variable whose key has no
+/// value in the request (see [`PolicyValue::null`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PolicyValue {
     text: String,
     glob: Glob,
+    is_null: bool,
 }
 
 impl PolicyValue {
@@ -35,19 +39,43 @@ impl PolicyValue {
     pub fn new(text: impl Into<String>) -> Self {
         let text = text.into();
         let glob = Glob::new(&text);
-        Self { text, glob }
+        Self {
+            text,
+            glob,
+            is_null: false,
+        }
+    }
+
+    /// A null value, from a policy variable with no value in the request.
+    ///
+    /// AWS: positive operators such as `StringEquals` and `StringLike` do not
+    /// match a null value, and negated operators such as `StringNotEquals` and
+    /// `StringNotLike` do. `written` is the value as written in the policy,
+    /// kept for display.
+    pub fn null(written: impl Into<String>) -> Self {
+        Self {
+            text: written.into(),
+            glob: Glob::default(),
+            is_null: true,
+        }
     }
 
     /// A value with a separately built pattern, as from
-    /// [`resolve_variables_glob`](super::variables::resolve_variables_glob).
+    /// [`resolve_policy_value`](super::variables::resolve_policy_value).
     pub fn with_glob(text: impl Into<String>, glob: Glob) -> Self {
         Self {
             text: text.into(),
             glob,
+            is_null: false,
         }
     }
 
-    /// The value as text.
+    /// True for a null value; see [`PolicyValue::null`].
+    pub fn is_null(&self) -> bool {
+        self.is_null
+    }
+
+    /// The value as text (for a null value, as written in the policy).
     pub fn text(&self) -> &str {
         &self.text
     }
@@ -309,6 +337,11 @@ impl ConditionEvaluator {
 
     /// Compare a single context value against a single policy value.
     fn compare_single(operator: &str, context_val: &str, policy: &PolicyValue) -> Result<bool> {
+        // A null policy value is neither equal to nor like anything: positive
+        // operators fail and negated operators pass.
+        if policy.is_null() {
+            return Ok(Self::is_negated_operator(operator));
+        }
         let policy_val = policy.text();
         match operator {
             // String operators
@@ -1380,5 +1413,51 @@ mod tests {
         assert!(ConditionEvaluator::evaluate_values("ArnLike", Some(&literal), &policy).unwrap());
         assert!(!ConditionEvaluator::evaluate_values("ArnLike", Some(&other), &policy).unwrap());
         assert!(ConditionEvaluator::evaluate_values("ArnNotLike", Some(&other), &policy).unwrap());
+    }
+
+    #[test]
+    fn test_null_policy_value() {
+        let eval = |op: &str, ctx: &[&str], policy: &[PolicyValue]| {
+            let ctx: Vec<String> = ctx.iter().map(|s| s.to_string()).collect();
+            ConditionEvaluator::evaluate_values(op, Some(&ctx), policy).unwrap()
+        };
+        let null = PolicyValue::null("${aws:PrincipalTag/team}");
+        let only_null = std::slice::from_ref(&null);
+        let a = PolicyValue::new("a");
+
+        // Positive operators never match a null value, even its written form
+        for op in [
+            "StringEquals",
+            "StringLike",
+            "StringEqualsIgnoreCase",
+            "ArnEquals",
+            "ArnLike",
+        ] {
+            assert!(!eval(op, &["${aws:PrincipalTag/team}"], only_null), "{op}");
+        }
+        // Negated operators always match a null value
+        for op in [
+            "StringNotEquals",
+            "StringNotLike",
+            "StringNotEqualsIgnoreCase",
+            "ArnNotEquals",
+            "ArnNotLike",
+        ] {
+            assert!(eval(op, &["${aws:PrincipalTag/team}"], only_null), "{op}");
+        }
+
+        // Alongside other values, a null value is just one that never matches
+        let both = [a.clone(), null.clone()];
+        assert!(eval("StringEquals", &["a"], &both));
+        assert!(!eval("StringEquals", &["b"], &both));
+        assert!(eval("StringNotEquals", &["b"], &both));
+        assert!(!eval("StringNotEquals", &["a"], &both));
+
+        // Set operators
+        assert!(!eval("ForAnyValue:StringEquals", &["a", "b"], only_null));
+        assert!(eval("ForAllValues:StringNotEquals", &["a", "b"], only_null));
+        assert!(eval("ForAnyValue:StringNotEquals", &["a", "b"], only_null));
+        assert!(eval("ForAllValues:StringEquals", &["a"], &both));
+        assert!(!eval("ForAllValues:StringEquals", &["a", "b"], &both));
     }
 }
