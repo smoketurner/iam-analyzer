@@ -1867,3 +1867,196 @@ fn test_explicit_tag_keys_extra_key_fails_for_all_values() {
     // "Env" is not in [CostCenter, Project], so ForAllValues:StringEquals fails
     assert_eq!(result.decision, Decision::ImplicitDeny);
 }
+
+// =============================================================================
+// Policy Variable Special Characters and Default Values
+// =============================================================================
+
+fn evaluate_identity(fixture: &str, ctx: &RequestContext) -> Decision {
+    let policies = PolicySet {
+        identity_policies: vec![load_policy(fixture)],
+        ..Default::default()
+    };
+    EvaluationEngine::new().evaluate(ctx, &policies).decision
+}
+
+fn team_bucket_request(bucket: &str, team: Option<&str>) -> RequestContext {
+    let mut builder = RequestContext::builder()
+        .action("s3:ListBucket")
+        .resource(format!("arn:aws:s3:::{bucket}"))
+        .principal_arn("arn:aws:iam::123456789012:user/alice");
+    if let Some(team) = team {
+        builder = builder.principal_tag("team", team);
+    }
+    builder.build().unwrap()
+}
+
+#[test]
+fn test_variable_default_unused_when_tag_present() {
+    // AWS docs example: tagged principals get their team's bucket only
+    let fixture = "tests/fixtures/identity/allow-s3-team-bucket-default.json";
+    let ctx = team_bucket_request("amzn-s3-demo-bucket-yellow", Some("yellow"));
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::Allow);
+
+    let ctx = team_bucket_request("amzn-s3-demo-bucket-company-wide", Some("yellow"));
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::ImplicitDeny);
+}
+
+#[test]
+fn test_variable_default_used_when_tag_missing() {
+    // Untagged principals fall back to the company-wide bucket
+    let fixture = "tests/fixtures/identity/allow-s3-team-bucket-default.json";
+    let ctx = team_bucket_request("amzn-s3-demo-bucket-company-wide", None);
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::Allow);
+
+    let ctx = team_bucket_request("amzn-s3-demo-bucket-yellow", None);
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::ImplicitDeny);
+}
+
+#[test]
+fn test_literal_asterisk_in_resource() {
+    // ${*} in a Resource matches a literal '*', not any characters
+    let fixture = "tests/fixtures/identity/allow-s3-literal-asterisk-key.json";
+    let request = |key: &str| {
+        RequestContext::builder()
+            .action("s3:GetObject")
+            .resource(format!("arn:aws:s3:::my-bucket/{key}"))
+            .principal_arn("arn:aws:iam::123456789012:user/alice")
+            .build()
+            .unwrap()
+    };
+    assert_eq!(
+        evaluate_identity(fixture, &request("literal-*")),
+        Decision::Allow
+    );
+    assert_eq!(
+        evaluate_identity(fixture, &request("literal-anything")),
+        Decision::ImplicitDeny
+    );
+}
+
+#[test]
+fn test_literal_asterisk_in_string_like_condition() {
+    // ${*} in a StringLike value matches a literal '*', not any characters
+    let fixture = "tests/fixtures/conditions/string-like-literal-asterisk.json";
+    let request = |prefix: &str| {
+        RequestContext::builder()
+            .action("s3:ListBucket")
+            .resource("arn:aws:s3:::my-bucket")
+            .principal_arn("arn:aws:iam::123456789012:user/alice")
+            .context_key("s3:prefix", prefix)
+            .build()
+            .unwrap()
+    };
+    assert_eq!(
+        evaluate_identity(fixture, &request("reports/*")),
+        Decision::Allow
+    );
+    assert_eq!(
+        evaluate_identity(fixture, &request("reports/2026")),
+        Decision::ImplicitDeny
+    );
+}
+
+// =============================================================================
+// Policy Variable Semantics: Version, Null Values, Operators
+// =============================================================================
+
+fn home_folder_request(key: &str) -> RequestContext {
+    RequestContext::builder()
+        .action("s3:GetObject")
+        .resource(format!("arn:aws:s3:::my-bucket/{key}"))
+        .principal_arn("arn:aws:iam::123456789012:user/alice")
+        .build()
+        .unwrap()
+}
+
+#[test]
+fn test_variables_substituted_with_version_2012() {
+    let fixture = "tests/fixtures/identity/allow-s3-home-2012.json";
+    let ctx = home_folder_request("home/alice/notes.txt");
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::Allow);
+}
+
+#[test]
+fn test_variables_literal_without_version() {
+    // AWS: without Version 2012-10-17, variables are literal strings
+    let fixture = "tests/fixtures/identity/allow-s3-home-no-version.json";
+    let ctx = home_folder_request("home/alice/notes.txt");
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::ImplicitDeny);
+    let ctx = home_folder_request("home/${aws:username}/notes.txt");
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::Allow);
+}
+
+#[test]
+fn test_variables_literal_with_version_2008() {
+    let fixture = "tests/fixtures/identity/allow-s3-home-2008.json";
+    let ctx = home_folder_request("home/alice/notes.txt");
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::ImplicitDeny);
+    let ctx = home_folder_request("home/${aws:username}/notes.txt");
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::Allow);
+}
+
+#[test]
+fn test_resource_with_valueless_variable_matches_nothing() {
+    // AWS: a Resource with a variable that has no value matches no resource,
+    // not even one spelled like the unresolved variable
+    let fixture = "tests/fixtures/identity/allow-s3-team-bucket.json";
+    let ctx = team_bucket_request("amzn-s3-demo-bucket-${aws:PrincipalTag/team}", None);
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::ImplicitDeny);
+    let ctx = team_bucket_request("amzn-s3-demo-bucket-yellow", Some("yellow"));
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::Allow);
+}
+
+fn team_object_request(principal_team: Option<&str>, object_team: &str) -> RequestContext {
+    let mut builder = RequestContext::builder()
+        .action("s3:GetObject")
+        .resource("arn:aws:s3:::amzn-s3-demo-bucket/report.csv")
+        .principal_arn("arn:aws:iam::123456789012:user/alice")
+        .context_key("s3:ExistingObjectTag/Team", object_team);
+    if let Some(team) = principal_team {
+        builder = builder.principal_tag("Team", team);
+    }
+    builder.build().unwrap()
+}
+
+#[test]
+fn test_negated_operator_matches_valueless_variable() {
+    // AWS docs example: access is explicitly denied when the principal's
+    // Team tag is not set, because StringNotEquals matches a null value
+    let fixture = "tests/fixtures/conditions/deny-unless-team-tag-matches.json";
+    let ctx = team_object_request(None, "blue");
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::ExplicitDeny);
+    // Even an object tag spelled like the unresolved variable is denied
+    let ctx = team_object_request(None, "${aws:PrincipalTag/Team}");
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::ExplicitDeny);
+    // Matching tags are allowed
+    let ctx = team_object_request(Some("blue"), "blue");
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::Allow);
+}
+
+#[test]
+fn test_positive_operator_never_matches_valueless_variable() {
+    // AWS: StringEquals does not match a null value
+    let fixture = "tests/fixtures/conditions/string-equals-team-tag.json";
+    let ctx = team_object_request(None, "${aws:PrincipalTag/Team}");
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::ImplicitDeny);
+    let ctx = team_object_request(Some("blue"), "blue");
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::Allow);
+}
+
+#[test]
+fn test_variables_not_substituted_in_numeric_operator() {
+    // AWS: policy variables can't be used with Numeric operators, so
+    // "${aws:PrincipalTag/maxkeys}" is not replaced by the tag value
+    let fixture = "tests/fixtures/conditions/numeric-with-variable.json";
+    let ctx = RequestContext::builder()
+        .action("s3:ListBucket")
+        .resource("arn:aws:s3:::my-bucket")
+        .principal_arn("arn:aws:iam::123456789012:user/alice")
+        .principal_tag("maxkeys", "10")
+        .context_key("s3:max-keys", "5")
+        .build()
+        .unwrap();
+    assert_eq!(evaluate_identity(fixture, &ctx), Decision::ImplicitDeny);
+}

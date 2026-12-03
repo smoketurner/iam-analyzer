@@ -11,12 +11,79 @@
 //! - Set operators (ForAllValues, ForAnyValue)
 //! - IfExists modifier
 
-use crate::arn::pattern::glob_match;
+use crate::arn::pattern::Glob;
 use crate::error::{Error, Result};
 use crate::policy::ConditionOperator;
-use chrono::{DateTime, FixedOffset, NaiveDateTime, TimeZone, Utc};
 use ipnet::IpNet;
 use std::net::IpAddr;
+
+/// A condition value from a policy, after policy variables are resolved.
+///
+/// Holds the value as text, for exact comparisons, and as a [`Glob`], for the
+/// `*Like` operators. The two differ only where the policy used `${*}` or
+/// `${?}`: in the text these are plain `*` and `?`, and in the glob they match
+/// only a literal `*` or `?`.
+///
+/// A value can also be null: one that used a policy variable whose key has no
+/// value in the request (see [`PolicyValue::null`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PolicyValue {
+    text: String,
+    glob: Glob,
+    is_null: bool,
+}
+
+impl PolicyValue {
+    /// A value whose `*` and `?` are wildcards in pattern operators.
+    pub fn new(text: impl Into<String>) -> Self {
+        let text = text.into();
+        let glob = Glob::new(&text);
+        Self {
+            text,
+            glob,
+            is_null: false,
+        }
+    }
+
+    /// A null value, from a policy variable with no value in the request.
+    ///
+    /// AWS: positive operators such as `StringEquals` and `StringLike` do not
+    /// match a null value, and negated operators such as `StringNotEquals` and
+    /// `StringNotLike` do. `written` is the value as written in the policy,
+    /// kept for display.
+    pub fn null(written: impl Into<String>) -> Self {
+        Self {
+            text: written.into(),
+            glob: Glob::default(),
+            is_null: true,
+        }
+    }
+
+    /// A value with a separately built pattern, as from
+    /// [`resolve_policy_value`](super::variables::resolve_policy_value).
+    pub fn with_glob(text: impl Into<String>, glob: Glob) -> Self {
+        Self {
+            text: text.into(),
+            glob,
+            is_null: false,
+        }
+    }
+
+    /// True for a null value; see [`PolicyValue::null`].
+    pub fn is_null(&self) -> bool {
+        self.is_null
+    }
+
+    /// The value as text (for a null value, as written in the policy).
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// The value as a pattern.
+    pub fn glob(&self) -> &Glob {
+        &self.glob
+    }
+}
 
 /// Evaluate a condition block against the request context.
 pub struct ConditionEvaluator;
@@ -37,6 +104,22 @@ impl ConditionEvaluator {
         operator: &str,
         context_values: Option<&Vec<String>>,
         policy_values: &[String],
+    ) -> Result<bool> {
+        let policy_values: Vec<PolicyValue> = policy_values
+            .iter()
+            .map(|v| PolicyValue::new(v.as_str()))
+            .collect();
+        Self::evaluate_values(operator, context_values, &policy_values)
+    }
+
+    /// Evaluate a single condition against resolved policy values.
+    ///
+    /// Same as [`evaluate`](Self::evaluate), but takes [`PolicyValue`]s, so a
+    /// literal `*` or `?` from `${*}` or `${?}` is not read as a wildcard.
+    pub fn evaluate_values(
+        operator: &str,
+        context_values: Option<&Vec<String>>,
+        policy_values: &[PolicyValue],
     ) -> Result<bool> {
         let parsed = ConditionOperator::parse(operator);
 
@@ -79,7 +162,7 @@ impl ConditionEvaluator {
     fn evaluate_for_all_values(
         base_operator: &str,
         context_values: &[String],
-        policy_values: &[String],
+        policy_values: &[PolicyValue],
     ) -> Result<bool> {
         // Empty context values satisfy ForAllValues
         if context_values.is_empty() {
@@ -124,7 +207,7 @@ impl ConditionEvaluator {
     fn evaluate_for_any_value(
         base_operator: &str,
         context_values: &[String],
-        policy_values: &[String],
+        policy_values: &[PolicyValue],
     ) -> Result<bool> {
         // For negated operators, apply NOR semantics: true iff there exists a context
         // value that does not match ANY policy value via the positive counterpart.
@@ -159,7 +242,7 @@ impl ConditionEvaluator {
     fn evaluate_any_match(
         base_operator: &str,
         context_values: &[String],
-        policy_values: &[String],
+        policy_values: &[PolicyValue],
     ) -> Result<bool> {
         for ctx_val in context_values {
             for policy_val in policy_values {
@@ -210,7 +293,7 @@ impl ConditionEvaluator {
     fn evaluate_negated_match(
         base_operator: &str,
         context_values: &[String],
-        policy_values: &[String],
+        policy_values: &[PolicyValue],
     ) -> Result<bool> {
         // Special case: no policy values means nothing to compare against
         if policy_values.is_empty() {
@@ -237,11 +320,11 @@ impl ConditionEvaluator {
     /// Evaluate Null operator: checks if the key exists.
     fn evaluate_null(
         context_values: Option<&Vec<String>>,
-        policy_values: &[String],
+        policy_values: &[PolicyValue],
     ) -> Result<bool> {
         let expect_null = policy_values
             .first()
-            .map(|v| v.eq_ignore_ascii_case("true"))
+            .map(|v| v.text().eq_ignore_ascii_case("true"))
             .unwrap_or(true);
 
         let key_exists = context_values.is_some() && !context_values.unwrap().is_empty();
@@ -252,15 +335,21 @@ impl ConditionEvaluator {
     }
 
     /// Compare a single context value against a single policy value.
-    fn compare_single(operator: &str, context_val: &str, policy_val: &str) -> Result<bool> {
+    fn compare_single(operator: &str, context_val: &str, policy: &PolicyValue) -> Result<bool> {
+        // A null policy value is neither equal to nor like anything: positive
+        // operators fail and negated operators pass.
+        if policy.is_null() {
+            return Ok(Self::is_negated_operator(operator));
+        }
+        let policy_val = policy.text();
         match operator {
             // String operators
             "StringEquals" => Ok(context_val == policy_val),
             "StringNotEquals" => Ok(context_val != policy_val),
             "StringEqualsIgnoreCase" => Ok(context_val.eq_ignore_ascii_case(policy_val)),
             "StringNotEqualsIgnoreCase" => Ok(!context_val.eq_ignore_ascii_case(policy_val)),
-            "StringLike" => Ok(glob_match(policy_val, context_val)),
-            "StringNotLike" => Ok(!glob_match(policy_val, context_val)),
+            "StringLike" => Ok(policy.glob().matches(context_val)),
+            "StringNotLike" => Ok(!policy.glob().matches(context_val)),
 
             // Numeric operators
             "NumericEquals" => compare_numeric(context_val, policy_val, |a, b| a == b),
@@ -296,24 +385,16 @@ impl ConditionEvaluator {
             "ArnEquals" => Ok(context_val == policy_val),
             "ArnNotEquals" => Ok(context_val != policy_val),
             "ArnLike" => {
-                // Parse as ARN patterns and match
-                match (
-                    crate::arn::Arn::parse(context_val),
-                    crate::arn::ArnPattern::parse(policy_val),
-                ) {
-                    (Ok(arn), Ok(pattern)) => Ok(pattern.matches(&arn)),
-                    _ => Ok(false),
+                // Match segment by segment as an ARN pattern
+                match crate::arn::Arn::parse(context_val) {
+                    Ok(arn) => Ok(policy.glob().matches_arn(&arn).unwrap_or(false)),
+                    Err(_) => Ok(false),
                 }
             }
-            "ArnNotLike" => {
-                match (
-                    crate::arn::Arn::parse(context_val),
-                    crate::arn::ArnPattern::parse(policy_val),
-                ) {
-                    (Ok(arn), Ok(pattern)) => Ok(!pattern.matches(&arn)),
-                    _ => Ok(true),
-                }
-            }
+            "ArnNotLike" => match crate::arn::Arn::parse(context_val) {
+                Ok(arn) => Ok(policy.glob().matches_arn(&arn).is_none_or(|m| !m)),
+                Err(_) => Ok(true),
+            },
 
             _ => Err(Error::UnknownOperator(operator.to_string())),
         }
@@ -340,47 +421,126 @@ where
     Ok(cmp(ctx, policy))
 }
 
-/// Parse a date string to epoch seconds.
-/// Supports ISO 8601 format: YYYY-MM-DDTHH:MM:SSZ or YYYY-MM-DDTHH:MM:SS+HH:MM
-/// Also handles fractional seconds and epoch seconds as integer.
+/// Parse a Date condition value to epoch seconds.
+///
+/// AWS: date/time values must use "one of the W3C implementations of the ISO
+/// 8601 date formats" or epoch (UNIX) time. An integer is read as epoch
+/// seconds; anything else must be exactly one of the W3C profile's forms (see
+/// [`parse_w3c_datetime`]).
 fn parse_date_to_epoch(s: &str) -> Result<i64> {
-    // Try parsing as epoch seconds first
     if let Ok(epoch) = s.parse::<i64>() {
         return Ok(epoch);
     }
+    parse_w3c_datetime(s).ok_or_else(|| Error::InvalidConditionValue {
+        operator: "Date".to_string(),
+        message: format!(
+            "invalid date '{}': expected epoch seconds or a W3C ISO 8601 date \
+             (YYYY-MM-DD, YYYY-MM-DDThh:mm:ssZ, ...)",
+            s
+        ),
+    })
+}
 
-    let s = s.trim();
+/// Parse a date in the W3C profile of ISO 8601
+/// (<https://www.w3.org/TR/NOTE-datetime>) to epoch seconds.
+///
+/// The profile allows exactly these forms, with exactly this punctuation:
+///
+/// | Form | Example |
+/// |---|---|
+/// | `YYYY` | `1997` |
+/// | `YYYY-MM` | `1997-07` |
+/// | `YYYY-MM-DD` | `1997-07-16` |
+/// | `YYYY-MM-DDThh:mmTZD` | `1997-07-16T19:20+01:00` |
+/// | `YYYY-MM-DDThh:mm:ssTZD` | `1997-07-16T19:20:30+01:00` |
+/// | `YYYY-MM-DDThh:mm:ss.sTZD` | `1997-07-16T19:20:30.45+01:00` |
+///
+/// `TZD` is `Z` or `+hh:mm` / `-hh:mm`; hours are 00-23, minutes and seconds
+/// 00-59, and the fraction is one or more digits. A date without a time is the
+/// start of that period in UTC. A bare `YYYY` never reaches this function,
+/// since [`parse_date_to_epoch`] reads integers as epoch seconds first.
+///
+/// Comparisons are to the second: a fraction of a second is dropped, which
+/// rounds toward the earlier second.
+fn parse_w3c_datetime(s: &str) -> Option<i64> {
+    let b = s.as_bytes();
+    let digits = |start: usize, len: usize| -> Option<i64> {
+        let field = b.get(start..start + len)?;
+        field.iter().try_fold(0i64, |n, d| {
+            d.is_ascii_digit().then(|| n * 10 + i64::from(d - b'0'))
+        })
+    };
+    let expect = |at: usize, c: u8| (b.get(at) == Some(&c)).then_some(());
 
-    // Try parsing with timezone offset (e.g., 2024-01-15T10:30:00+05:00)
-    if let Ok(dt) = DateTime::<FixedOffset>::parse_from_rfc3339(s) {
-        return Ok(dt.timestamp());
+    let year = digits(0, 4)?;
+    let (month, day) = if b.len() == 4 {
+        // Only reachable for a year that isn't a valid epoch integer, which
+        // four ASCII digits always are; kept so the forms read as the spec.
+        (1, 1)
+    } else {
+        expect(4, b'-')?;
+        let month = digits(5, 2)?;
+        if b.len() == 7 {
+            (month, 1)
+        } else {
+            expect(7, b'-')?;
+            (month, digits(8, 2)?)
+        }
+    };
+    let date = jiff::civil::Date::new(
+        i16::try_from(year).ok()?,
+        i8::try_from(month).ok()?,
+        i8::try_from(day).ok()?,
+    )
+    .ok()?;
+    let days = date
+        .since(jiff::civil::Date::constant(1970, 1, 1))
+        .ok()?
+        .get_days();
+    let midnight = i64::from(days) * 86_400;
+    // YYYY, YYYY-MM and YYYY-MM-DD end here; anything longer has a time
+    if matches!(b.len(), 4 | 7 | 10) {
+        return Some(midnight);
     }
 
-    // Try parsing with Z suffix by replacing Z with +00:00 for RFC3339
-    if let Some(stripped) = s.strip_suffix('Z') {
-        let rfc3339 = format!("{}+00:00", stripped);
-        if let Ok(dt) = DateTime::<FixedOffset>::parse_from_rfc3339(&rfc3339) {
-            return Ok(dt.timestamp());
+    expect(10, b'T')?;
+    let hour = digits(11, 2)?;
+    expect(13, b':')?;
+    let minute = digits(14, 2)?;
+    let mut at = 16;
+    let mut second = 0;
+    if b.get(at) == Some(&b':') {
+        second = digits(17, 2)?;
+        at = 19;
+        if b.get(at) == Some(&b'.') {
+            let fraction = b[at + 1..]
+                .iter()
+                .take_while(|d| d.is_ascii_digit())
+                .count();
+            if fraction == 0 {
+                return None;
+            }
+            at += 1 + fraction;
         }
     }
-
-    // Try parsing as naive datetime (no timezone) and assume UTC
-    // Handle formats like "2024-01-15T10:30:00" or "2024-01-15"
-    if let Ok(ndt) = NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S") {
-        return Ok(Utc.from_utc_datetime(&ndt).timestamp());
-    }
-    if let Ok(ndt) = NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S%.f") {
-        return Ok(Utc.from_utc_datetime(&ndt).timestamp());
-    }
-    if let Ok(nd) = chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d") {
-        let ndt = nd.and_hms_opt(0, 0, 0).unwrap();
-        return Ok(Utc.from_utc_datetime(&ndt).timestamp());
+    if hour > 23 || minute > 59 || second > 59 {
+        return None;
     }
 
-    Err(Error::InvalidConditionValue {
-        operator: "Date".to_string(),
-        message: format!("invalid date format: {}", s),
-    })
+    let offset = match &b[at..] {
+        b"Z" => 0,
+        [sign @ (b'+' | b'-'), _, _, b':', _, _] => {
+            let (hours, minutes) = (digits(at + 1, 2)?, digits(at + 4, 2)?);
+            if hours > 23 || minutes > 59 {
+                return None;
+            }
+            let offset = hours * 3_600 + minutes * 60;
+            if *sign == b'-' { -offset } else { offset }
+        }
+        _ => return None,
+    };
+
+    Some(midnight + hour * 3_600 + minute * 60 + second - offset)
 }
 
 /// Compare two date values.
@@ -1296,5 +1456,175 @@ mod tests {
         // First IP is outside CIDR, so it passes the NotIpAddress check
         // For negated operators: any context value passing means condition matches
         assert!(ConditionEvaluator::evaluate("NotIpAddress", Some(&ctx), &policy).unwrap());
+    }
+
+    #[test]
+    fn test_policy_value_literal_glob() {
+        let mut glob = Glob::new("reports/");
+        glob.push_literal("*");
+        let policy = vec![PolicyValue::with_glob("reports/*", glob)];
+        let literal = vec!["reports/*".to_string()];
+        let other = vec!["reports/2026".to_string()];
+
+        // StringLike uses the glob: the literal '*' matches only itself
+        assert!(
+            ConditionEvaluator::evaluate_values("StringLike", Some(&literal), &policy).unwrap()
+        );
+        assert!(!ConditionEvaluator::evaluate_values("StringLike", Some(&other), &policy).unwrap());
+        assert!(
+            ConditionEvaluator::evaluate_values("StringNotLike", Some(&other), &policy).unwrap()
+        );
+
+        // StringEquals uses the text
+        assert!(
+            ConditionEvaluator::evaluate_values("StringEquals", Some(&literal), &policy).unwrap()
+        );
+    }
+
+    #[test]
+    fn test_policy_value_literal_glob_arn_like() {
+        let mut glob = Glob::new("arn:aws:s3:::bucket/");
+        glob.push_literal("*");
+        let policy = vec![PolicyValue::with_glob("arn:aws:s3:::bucket/*", glob)];
+        let literal = vec!["arn:aws:s3:::bucket/*".to_string()];
+        let other = vec!["arn:aws:s3:::bucket/key".to_string()];
+        assert!(ConditionEvaluator::evaluate_values("ArnLike", Some(&literal), &policy).unwrap());
+        assert!(!ConditionEvaluator::evaluate_values("ArnLike", Some(&other), &policy).unwrap());
+        assert!(ConditionEvaluator::evaluate_values("ArnNotLike", Some(&other), &policy).unwrap());
+    }
+
+    #[test]
+    fn test_null_policy_value() {
+        let eval = |op: &str, ctx: &[&str], policy: &[PolicyValue]| {
+            let ctx: Vec<String> = ctx.iter().map(|s| s.to_string()).collect();
+            ConditionEvaluator::evaluate_values(op, Some(&ctx), policy).unwrap()
+        };
+        let null = PolicyValue::null("${aws:PrincipalTag/team}");
+        let only_null = std::slice::from_ref(&null);
+        let a = PolicyValue::new("a");
+
+        // Positive operators never match a null value, even its written form
+        for op in [
+            "StringEquals",
+            "StringLike",
+            "StringEqualsIgnoreCase",
+            "ArnEquals",
+            "ArnLike",
+        ] {
+            assert!(!eval(op, &["${aws:PrincipalTag/team}"], only_null), "{op}");
+        }
+        // Negated operators always match a null value
+        for op in [
+            "StringNotEquals",
+            "StringNotLike",
+            "StringNotEqualsIgnoreCase",
+            "ArnNotEquals",
+            "ArnNotLike",
+        ] {
+            assert!(eval(op, &["${aws:PrincipalTag/team}"], only_null), "{op}");
+        }
+
+        // Alongside other values, a null value is just one that never matches
+        let both = [a.clone(), null.clone()];
+        assert!(eval("StringEquals", &["a"], &both));
+        assert!(!eval("StringEquals", &["b"], &both));
+        assert!(eval("StringNotEquals", &["b"], &both));
+        assert!(!eval("StringNotEquals", &["a"], &both));
+
+        // Set operators
+        assert!(!eval("ForAnyValue:StringEquals", &["a", "b"], only_null));
+        assert!(eval("ForAllValues:StringNotEquals", &["a", "b"], only_null));
+        assert!(eval("ForAnyValue:StringNotEquals", &["a", "b"], only_null));
+        assert!(eval("ForAllValues:StringEquals", &["a"], &both));
+        assert!(!eval("ForAllValues:StringEquals", &["a", "b"], &both));
+    }
+
+    #[test]
+    fn test_parse_date_formats() {
+        // Epoch seconds, and the W3C profile of ISO 8601 that AWS documents.
+        let cases: &[(&str, Option<i64>)] = &[
+            // Epoch seconds (an integer, so "2024" is epoch, not a year)
+            ("1705314600", Some(1_705_314_600)),
+            ("-5", Some(-5)),
+            ("+1705314600", Some(1_705_314_600)),
+            ("2024", Some(2024)),
+            ("1e9", None),
+            ("99999999999999999999", None),
+            // YYYY-MM and YYYY-MM-DD: start of the period, UTC
+            ("2024-01", Some(1_704_067_200)),
+            ("2024-01-15", Some(1_705_276_800)),
+            ("2024-02-29", Some(1_709_164_800)),
+            ("0000-01-01", Some(-62_167_219_200)),
+            // YYYY-MM-DDThh:mmTZD
+            ("2024-01-15T10:30Z", Some(1_705_314_600)),
+            ("1997-07-16T19:20+01:00", Some(869_077_200)),
+            // YYYY-MM-DDThh:mm:ssTZD
+            ("2024-01-15T10:30:00Z", Some(1_705_314_600)),
+            ("2024-01-15T10:30:00+05:00", Some(1_705_296_600)),
+            ("2024-01-15T10:30:00-08:00", Some(1_705_343_400)),
+            ("2024-01-15T10:30:00+00:00", Some(1_705_314_600)),
+            ("2024-01-15T10:30:00-00:00", Some(1_705_314_600)),
+            ("2024-01-15T10:30:00+23:59", Some(1_705_228_260)),
+            ("9999-12-31T23:59:59Z", Some(253_402_300_799)),
+            // YYYY-MM-DDThh:mm:ss.sTZD: the fraction rounds to the earlier second
+            ("2024-01-15T10:30:00.5Z", Some(1_705_314_600)),
+            ("2024-01-15T10:30:00.9999999999Z", Some(1_705_314_600)),
+            ("1997-07-16T19:20:30.45+01:00", Some(869_077_230)),
+            ("1969-12-31T23:59:59.5Z", Some(-1)),
+            // Not in the profile
+            ("2024-01-15T10:30:00", None),       // time without TZD
+            ("2024-01-15T10:30", None),          // time without TZD
+            ("2024-01-15t10:30:00Z", None),      // lowercase t
+            ("2024-01-15T10:30:00z", None),      // lowercase z
+            ("2024-01-15 10:30:00Z", None),      // space instead of T
+            ("2024-01-15T10Z", None),            // hours without minutes
+            ("2024-01-15T10:30:00.Z", None),     // empty fraction
+            ("2024-01-15T10:30:00,5Z", None),    // comma fraction
+            ("2024-01-15T10:30:00+0500", None),  // offset without colon
+            ("2024-01-15T10:30:00+05", None),    // offset without minutes
+            ("2024-01-15T10:30:00+24:00", None), // offset hours over 23
+            ("2024-01-15T10:30:00+05:60", None), // offset minutes over 59
+            ("2024-01-15T10:30:00Z[UTC]", None), // annotation
+            ("2024-01-15T24:00:00Z", None),      // hour 24
+            ("2024-01-15T23:60:00Z", None),      // minute 60
+            ("2024-01-15T23:59:60Z", None),      // second 60 (leap second)
+            ("2024-1-5", None),                  // unpadded month and day
+            ("2024-01-05T1:02:03Z", None),       // unpadded hour
+            ("20240115T103000Z", None),          // basic (compact) format
+            ("+002024-01-15T10:30:00Z", None),   // expanded year
+            ("-0001-01-01T00:00:00Z", None),     // negative year
+            ("2024-13", None),                   // month 13
+            ("2024-00-10", None),                // month 0
+            ("2024-01-00", None),                // day 0
+            ("2024-02-30", None),                // no such day
+            ("2023-02-29", None),                // not a leap year
+            ("2024-W03-1", None),                // week date
+            ("2024-015", None),                  // ordinal date
+            (" 2024-01-15T10:30:00Z", None),     // surrounding whitespace
+            ("2024-01-15T10:30:00Z ", None),
+            ("Mon, 15 Jan 2024 10:30:00 GMT", None),
+            ("\u{ff12}\u{ff10}\u{ff12}\u{ff14}-01-15", None), // non-ASCII digits
+            ("", None),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(parse_date_to_epoch(input).ok(), *expected, "{input:?}");
+        }
+    }
+
+    #[test]
+    fn test_generated_current_time_is_a_valid_date() {
+        // ${aws:CurrentTime} and ${aws:EpochTime} without a context value are
+        // generated from the clock and must parse as Date condition values
+        let ctx = crate::RequestContext::builder()
+            .action("s3:GetObject")
+            .resource("arn:aws:s3:::bucket/key")
+            .build()
+            .unwrap();
+        let current = crate::eval::variables::resolve_variables("${aws:CurrentTime}", &ctx);
+        let epoch = crate::eval::variables::resolve_variables("${aws:EpochTime}", &ctx);
+        let current = parse_date_to_epoch(&current).unwrap();
+        let epoch = parse_date_to_epoch(&epoch).unwrap();
+        assert!(current > 1_700_000_000);
+        assert!((epoch - current).abs() <= 1);
     }
 }

@@ -40,7 +40,7 @@ cargo test -- --nocapture
   - `matchers.rs` - Statement matching logic (action, resource, principal)
   - `hierarchy.rs` - SCP/RCP hierarchy evaluation
   - `decision.rs` - `Decision` enum (Allow, ExplicitDeny, ImplicitDeny) and reasoning
-  - `variables.rs` - Policy variable resolution (e.g., `${aws:username}`)
+  - `variables.rs` - Policy variable resolution (e.g., `${aws:username}`), special characters (`${*}`, `${?}`, `${$}`), and default values (`${aws:PrincipalTag/team, 'default'}`)
 
 - **`src/policy/`** - IAM policy parsing and AST
   - `ast.rs` - Policy document types (Policy, Statement, Effect, PrincipalBlock, etc.)

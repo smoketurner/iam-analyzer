@@ -23,7 +23,7 @@ use super::decision::{PolicyType, ReasoningStep};
 #[cfg(test)]
 use super::engine::OuPolicySet;
 use super::engine::{NamedPolicy, OrganizationHierarchy};
-use super::matchers::statement_matches;
+use super::matchers::policy_statement_matches;
 use crate::error::Result;
 use crate::policy::Effect;
 
@@ -249,7 +249,7 @@ fn evaluate_policies_at_level(
 
     for named_policy in policies {
         for statement in &named_policy.policy.statement {
-            let match_result = statement_matches(statement, context)?;
+            let match_result = policy_statement_matches(&named_policy.policy, statement, context)?;
 
             let step = ReasoningStep {
                 policy_type,
@@ -292,7 +292,7 @@ pub fn check_explicit_deny(
                 continue;
             }
 
-            let match_result = statement_matches(statement, context)?;
+            let match_result = policy_statement_matches(&named_policy.policy, statement, context)?;
 
             let step = ReasoningStep {
                 policy_type,
@@ -332,7 +332,7 @@ pub fn check_allows(
                 continue;
             }
 
-            let match_result = statement_matches(statement, context)?;
+            let match_result = policy_statement_matches(&named_policy.policy, statement, context)?;
 
             let step = ReasoningStep {
                 policy_type,
