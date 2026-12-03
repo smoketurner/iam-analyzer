@@ -29,7 +29,6 @@
 use super::condition_eval::PolicyValue;
 use super::context::RequestContext;
 use crate::arn::pattern::Glob;
-use chrono::Utc;
 
 /// One piece of a policy string, as split by [`parse`].
 #[derive(Debug, PartialEq, Eq)]
@@ -304,12 +303,14 @@ fn derive_username_from_arn(arn: &str) -> Option<String> {
 
 /// Format current time in ISO 8601 format.
 fn format_current_time() -> String {
-    Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string()
+    jiff::Timestamp::now()
+        .strftime("%Y-%m-%dT%H:%M:%SZ")
+        .to_string()
 }
 
 /// Format current epoch time as string.
 fn format_epoch_time() -> String {
-    Utc::now().timestamp().to_string()
+    jiff::Timestamp::now().as_second().to_string()
 }
 
 /// Check if a string contains any policy variables.

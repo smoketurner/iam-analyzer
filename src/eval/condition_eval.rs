@@ -14,7 +14,6 @@
 use crate::arn::pattern::Glob;
 use crate::error::{Error, Result};
 use crate::policy::ConditionOperator;
-use chrono::{DateTime, FixedOffset, NaiveDateTime, TimeZone, Utc};
 use ipnet::IpNet;
 use std::net::IpAddr;
 
@@ -422,47 +421,126 @@ where
     Ok(cmp(ctx, policy))
 }
 
-/// Parse a date string to epoch seconds.
-/// Supports ISO 8601 format: YYYY-MM-DDTHH:MM:SSZ or YYYY-MM-DDTHH:MM:SS+HH:MM
-/// Also handles fractional seconds and epoch seconds as integer.
+/// Parse a Date condition value to epoch seconds.
+///
+/// AWS: date/time values must use "one of the W3C implementations of the ISO
+/// 8601 date formats" or epoch (UNIX) time. An integer is read as epoch
+/// seconds; anything else must be exactly one of the W3C profile's forms (see
+/// [`parse_w3c_datetime`]).
 fn parse_date_to_epoch(s: &str) -> Result<i64> {
-    // Try parsing as epoch seconds first
     if let Ok(epoch) = s.parse::<i64>() {
         return Ok(epoch);
     }
+    parse_w3c_datetime(s).ok_or_else(|| Error::InvalidConditionValue {
+        operator: "Date".to_string(),
+        message: format!(
+            "invalid date '{}': expected epoch seconds or a W3C ISO 8601 date \
+             (YYYY-MM-DD, YYYY-MM-DDThh:mm:ssZ, ...)",
+            s
+        ),
+    })
+}
 
-    let s = s.trim();
+/// Parse a date in the W3C profile of ISO 8601
+/// (<https://www.w3.org/TR/NOTE-datetime>) to epoch seconds.
+///
+/// The profile allows exactly these forms, with exactly this punctuation:
+///
+/// | Form | Example |
+/// |---|---|
+/// | `YYYY` | `1997` |
+/// | `YYYY-MM` | `1997-07` |
+/// | `YYYY-MM-DD` | `1997-07-16` |
+/// | `YYYY-MM-DDThh:mmTZD` | `1997-07-16T19:20+01:00` |
+/// | `YYYY-MM-DDThh:mm:ssTZD` | `1997-07-16T19:20:30+01:00` |
+/// | `YYYY-MM-DDThh:mm:ss.sTZD` | `1997-07-16T19:20:30.45+01:00` |
+///
+/// `TZD` is `Z` or `+hh:mm` / `-hh:mm`; hours are 00-23, minutes and seconds
+/// 00-59, and the fraction is one or more digits. A date without a time is the
+/// start of that period in UTC. A bare `YYYY` never reaches this function,
+/// since [`parse_date_to_epoch`] reads integers as epoch seconds first.
+///
+/// Comparisons are to the second: a fraction of a second is dropped, which
+/// rounds toward the earlier second.
+fn parse_w3c_datetime(s: &str) -> Option<i64> {
+    let b = s.as_bytes();
+    let digits = |start: usize, len: usize| -> Option<i64> {
+        let field = b.get(start..start + len)?;
+        field.iter().try_fold(0i64, |n, d| {
+            d.is_ascii_digit().then(|| n * 10 + i64::from(d - b'0'))
+        })
+    };
+    let expect = |at: usize, c: u8| (b.get(at) == Some(&c)).then_some(());
 
-    // Try parsing with timezone offset (e.g., 2024-01-15T10:30:00+05:00)
-    if let Ok(dt) = DateTime::<FixedOffset>::parse_from_rfc3339(s) {
-        return Ok(dt.timestamp());
+    let year = digits(0, 4)?;
+    let (month, day) = if b.len() == 4 {
+        // Only reachable for a year that isn't a valid epoch integer, which
+        // four ASCII digits always are; kept so the forms read as the spec.
+        (1, 1)
+    } else {
+        expect(4, b'-')?;
+        let month = digits(5, 2)?;
+        if b.len() == 7 {
+            (month, 1)
+        } else {
+            expect(7, b'-')?;
+            (month, digits(8, 2)?)
+        }
+    };
+    let date = jiff::civil::Date::new(
+        i16::try_from(year).ok()?,
+        i8::try_from(month).ok()?,
+        i8::try_from(day).ok()?,
+    )
+    .ok()?;
+    let days = date
+        .since(jiff::civil::Date::constant(1970, 1, 1))
+        .ok()?
+        .get_days();
+    let midnight = i64::from(days) * 86_400;
+    // YYYY, YYYY-MM and YYYY-MM-DD end here; anything longer has a time
+    if matches!(b.len(), 4 | 7 | 10) {
+        return Some(midnight);
     }
 
-    // Try parsing with Z suffix by replacing Z with +00:00 for RFC3339
-    if let Some(stripped) = s.strip_suffix('Z') {
-        let rfc3339 = format!("{}+00:00", stripped);
-        if let Ok(dt) = DateTime::<FixedOffset>::parse_from_rfc3339(&rfc3339) {
-            return Ok(dt.timestamp());
+    expect(10, b'T')?;
+    let hour = digits(11, 2)?;
+    expect(13, b':')?;
+    let minute = digits(14, 2)?;
+    let mut at = 16;
+    let mut second = 0;
+    if b.get(at) == Some(&b':') {
+        second = digits(17, 2)?;
+        at = 19;
+        if b.get(at) == Some(&b'.') {
+            let fraction = b[at + 1..]
+                .iter()
+                .take_while(|d| d.is_ascii_digit())
+                .count();
+            if fraction == 0 {
+                return None;
+            }
+            at += 1 + fraction;
         }
     }
-
-    // Try parsing as naive datetime (no timezone) and assume UTC
-    // Handle formats like "2024-01-15T10:30:00" or "2024-01-15"
-    if let Ok(ndt) = NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S") {
-        return Ok(Utc.from_utc_datetime(&ndt).timestamp());
-    }
-    if let Ok(ndt) = NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S%.f") {
-        return Ok(Utc.from_utc_datetime(&ndt).timestamp());
-    }
-    if let Ok(nd) = chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d") {
-        let ndt = nd.and_hms_opt(0, 0, 0).unwrap();
-        return Ok(Utc.from_utc_datetime(&ndt).timestamp());
+    if hour > 23 || minute > 59 || second > 59 {
+        return None;
     }
 
-    Err(Error::InvalidConditionValue {
-        operator: "Date".to_string(),
-        message: format!("invalid date format: {}", s),
-    })
+    let offset = match &b[at..] {
+        b"Z" => 0,
+        [sign @ (b'+' | b'-'), _, _, b':', _, _] => {
+            let (hours, minutes) = (digits(at + 1, 2)?, digits(at + 4, 2)?);
+            if hours > 23 || minutes > 59 {
+                return None;
+            }
+            let offset = hours * 3_600 + minutes * 60;
+            if *sign == b'-' { -offset } else { offset }
+        }
+        _ => return None,
+    };
+
+    Some(midnight + hour * 3_600 + minute * 60 + second - offset)
 }
 
 /// Compare two date values.
@@ -1459,5 +1537,94 @@ mod tests {
         assert!(eval("ForAnyValue:StringNotEquals", &["a", "b"], only_null));
         assert!(eval("ForAllValues:StringEquals", &["a"], &both));
         assert!(!eval("ForAllValues:StringEquals", &["a", "b"], &both));
+    }
+
+    #[test]
+    fn test_parse_date_formats() {
+        // Epoch seconds, and the W3C profile of ISO 8601 that AWS documents.
+        let cases: &[(&str, Option<i64>)] = &[
+            // Epoch seconds (an integer, so "2024" is epoch, not a year)
+            ("1705314600", Some(1_705_314_600)),
+            ("-5", Some(-5)),
+            ("+1705314600", Some(1_705_314_600)),
+            ("2024", Some(2024)),
+            ("1e9", None),
+            ("99999999999999999999", None),
+            // YYYY-MM and YYYY-MM-DD: start of the period, UTC
+            ("2024-01", Some(1_704_067_200)),
+            ("2024-01-15", Some(1_705_276_800)),
+            ("2024-02-29", Some(1_709_164_800)),
+            ("0000-01-01", Some(-62_167_219_200)),
+            // YYYY-MM-DDThh:mmTZD
+            ("2024-01-15T10:30Z", Some(1_705_314_600)),
+            ("1997-07-16T19:20+01:00", Some(869_077_200)),
+            // YYYY-MM-DDThh:mm:ssTZD
+            ("2024-01-15T10:30:00Z", Some(1_705_314_600)),
+            ("2024-01-15T10:30:00+05:00", Some(1_705_296_600)),
+            ("2024-01-15T10:30:00-08:00", Some(1_705_343_400)),
+            ("2024-01-15T10:30:00+00:00", Some(1_705_314_600)),
+            ("2024-01-15T10:30:00-00:00", Some(1_705_314_600)),
+            ("2024-01-15T10:30:00+23:59", Some(1_705_228_260)),
+            ("9999-12-31T23:59:59Z", Some(253_402_300_799)),
+            // YYYY-MM-DDThh:mm:ss.sTZD: the fraction rounds to the earlier second
+            ("2024-01-15T10:30:00.5Z", Some(1_705_314_600)),
+            ("2024-01-15T10:30:00.9999999999Z", Some(1_705_314_600)),
+            ("1997-07-16T19:20:30.45+01:00", Some(869_077_230)),
+            ("1969-12-31T23:59:59.5Z", Some(-1)),
+            // Not in the profile
+            ("2024-01-15T10:30:00", None),       // time without TZD
+            ("2024-01-15T10:30", None),          // time without TZD
+            ("2024-01-15t10:30:00Z", None),      // lowercase t
+            ("2024-01-15T10:30:00z", None),      // lowercase z
+            ("2024-01-15 10:30:00Z", None),      // space instead of T
+            ("2024-01-15T10Z", None),            // hours without minutes
+            ("2024-01-15T10:30:00.Z", None),     // empty fraction
+            ("2024-01-15T10:30:00,5Z", None),    // comma fraction
+            ("2024-01-15T10:30:00+0500", None),  // offset without colon
+            ("2024-01-15T10:30:00+05", None),    // offset without minutes
+            ("2024-01-15T10:30:00+24:00", None), // offset hours over 23
+            ("2024-01-15T10:30:00+05:60", None), // offset minutes over 59
+            ("2024-01-15T10:30:00Z[UTC]", None), // annotation
+            ("2024-01-15T24:00:00Z", None),      // hour 24
+            ("2024-01-15T23:60:00Z", None),      // minute 60
+            ("2024-01-15T23:59:60Z", None),      // second 60 (leap second)
+            ("2024-1-5", None),                  // unpadded month and day
+            ("2024-01-05T1:02:03Z", None),       // unpadded hour
+            ("20240115T103000Z", None),          // basic (compact) format
+            ("+002024-01-15T10:30:00Z", None),   // expanded year
+            ("-0001-01-01T00:00:00Z", None),     // negative year
+            ("2024-13", None),                   // month 13
+            ("2024-00-10", None),                // month 0
+            ("2024-01-00", None),                // day 0
+            ("2024-02-30", None),                // no such day
+            ("2023-02-29", None),                // not a leap year
+            ("2024-W03-1", None),                // week date
+            ("2024-015", None),                  // ordinal date
+            (" 2024-01-15T10:30:00Z", None),     // surrounding whitespace
+            ("2024-01-15T10:30:00Z ", None),
+            ("Mon, 15 Jan 2024 10:30:00 GMT", None),
+            ("\u{ff12}\u{ff10}\u{ff12}\u{ff14}-01-15", None), // non-ASCII digits
+            ("", None),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(parse_date_to_epoch(input).ok(), *expected, "{input:?}");
+        }
+    }
+
+    #[test]
+    fn test_generated_current_time_is_a_valid_date() {
+        // ${aws:CurrentTime} and ${aws:EpochTime} without a context value are
+        // generated from the clock and must parse as Date condition values
+        let ctx = crate::RequestContext::builder()
+            .action("s3:GetObject")
+            .resource("arn:aws:s3:::bucket/key")
+            .build()
+            .unwrap();
+        let current = crate::eval::variables::resolve_variables("${aws:CurrentTime}", &ctx);
+        let epoch = crate::eval::variables::resolve_variables("${aws:EpochTime}", &ctx);
+        let current = parse_date_to_epoch(&current).unwrap();
+        let epoch = parse_date_to_epoch(&epoch).unwrap();
+        assert!(current > 1_700_000_000);
+        assert!((epoch - current).abs() <= 1);
     }
 }
