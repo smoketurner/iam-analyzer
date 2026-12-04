@@ -26,7 +26,9 @@ pub struct Policy {
     /// Optional policy ID
     #[serde(default)]
     pub id: Option<String>,
-    /// Policy statements
+    /// Policy statements. AWS: "The Statement element can contain a single
+    /// statement or an array of individual statements."
+    #[serde(deserialize_with = "one_or_many_statements")]
     pub statement: Vec<Statement>,
 }
 
@@ -209,6 +211,23 @@ impl Principal {
             Principal::Multiple(v) => v.iter().map(|s| s.as_str()).collect(),
         }
     }
+}
+
+/// Deserialize `Statement` given as either a single object or an array.
+fn one_or_many_statements<'de, D>(deserializer: D) -> Result<Vec<Statement>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum OneOrMany {
+        Many(Vec<Statement>),
+        One(Box<Statement>),
+    }
+    Ok(match OneOrMany::deserialize(deserializer)? {
+        OneOrMany::Many(v) => v,
+        OneOrMany::One(s) => vec![*s],
+    })
 }
 
 #[cfg(test)]

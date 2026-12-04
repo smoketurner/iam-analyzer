@@ -61,7 +61,7 @@ cargo test -- --nocapture
 The engine follows AWS IAM evaluation order (see `engine.rs:86`):
 1. Check explicit deny in ALL policies
 2. Check SCP hierarchy (every level must allow)
-3. Check RCP hierarchy (every level must allow)
+3. Check RCP hierarchy (only explicit Deny blocks; RCPFullAWSAccess is always attached)
 4. Check VPC endpoint policy
 5. Check permission boundaries
 6. Check session policies

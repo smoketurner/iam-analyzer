@@ -272,32 +272,21 @@ fn resolve_variable(var_name: &str, context: &RequestContext) -> Option<String> 
 ///
 /// AWS automatically populates aws:username based on the principal type:
 /// - IAM user: the username portion (arn:aws:iam::123456789012:user/[path/]johndoe -> johndoe)
-/// - Assumed role: the session name (arn:aws:sts::123456789012:assumed-role/Role/Session -> Session)
-/// - Federated user: the user name (arn:aws:sts::123456789012:federated-user/Name -> Name)
+/// - Role sessions and federated users: not present
 ///
 /// IAM usernames cannot contain `/`, so any slashes after `user/` are path separators.
 /// Only the final segment is returned.
 fn derive_username_from_arn(arn: &str) -> Option<String> {
     // IAM user: arn:aws:iam::123456789012:user/[path/]johndoe
     // IAM usernames cannot contain '/', so take the last segment after any path components.
-    if let Some(user_part) = arn.rsplit_once("user/") {
+    if let Some(user_part) = arn.rsplit_once(":user/") {
         let username = user_part
             .1
             .rsplit_once('/')
             .map_or(user_part.1, |(_, last)| last);
         return Some(username.to_string());
     }
-    // Assumed role: arn:aws:sts::123456789012:assumed-role/RoleName/SessionName
-    if arn.contains("assumed-role/")
-        && let Some(role_part) = arn.rsplit_once("assumed-role/")
-        && let Some(session_name) = role_part.1.rsplit_once('/')
-    {
-        return Some(session_name.1.to_string());
-    }
-    // Federated user: arn:aws:sts::123456789012:federated-user/UserName
-    if let Some(fed_part) = arn.rsplit_once("federated-user/") {
-        return Some(fed_part.1.to_string());
-    }
+    // AWS does not include aws:username for role sessions or federated users.
     None
 }
 
@@ -472,7 +461,7 @@ mod tests {
 
     #[test]
     fn test_username_from_assumed_role() {
-        // When principal is an assumed role, extract the session name
+        // AWS does not include aws:username for role sessions
         let ctx = RequestContext::builder()
             .action("s3:GetObject")
             .resource("arn:aws:s3:::bucket/key")
@@ -481,13 +470,12 @@ mod tests {
             .unwrap();
 
         let result = resolve_variables("${aws:username}", &ctx);
-        // Should extract the session name from assumed role ARN
-        assert_eq!(result, "MySessionName");
+        assert_eq!(result, "${aws:username}");
     }
 
     #[test]
     fn test_username_from_federated_user() {
-        // When principal is a federated user, extract the username
+        // AWS does not include aws:username for federated users
         let ctx = RequestContext::builder()
             .action("s3:GetObject")
             .resource("arn:aws:s3:::bucket/key")
@@ -496,8 +484,7 @@ mod tests {
             .unwrap();
 
         let result = resolve_variables("${aws:username}", &ctx);
-        // Should extract the username from federated user ARN
-        assert_eq!(result, "FederatedUserName");
+        assert_eq!(result, "${aws:username}");
     }
 
     #[test]
@@ -540,15 +527,13 @@ mod tests {
     }
 
     #[test]
-    fn test_tag_case_sensitivity() {
-        // Tag keys in AWS are case-sensitive (unlike condition key names which are case-insensitive)
-        // The tag was set with "Department" (capital D), so lowercase "department" will NOT match
+    fn test_tag_key_case_insensitive() {
+        // AWS: "Key names are not case sensitive in policy conditions", so
+        // aws:PrincipalTag/department matches a tag named Department.
         let ctx = make_context();
         let result = resolve_variables("${aws:PrincipalTag/department}", &ctx);
-        // Variable remains unresolved because tag key "department" != "Department"
-        assert_eq!(result, "${aws:PrincipalTag/department}");
+        assert_eq!(result, "Engineering");
 
-        // But the condition key prefix (aws:PrincipalTag) IS case-insensitive
         let result = resolve_variables("${AWS:PRINCIPALTAG/Department}", &ctx);
         assert_eq!(result, "Engineering");
     }

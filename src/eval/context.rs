@@ -180,23 +180,26 @@ impl RequestContext {
     pub fn get_condition_value(&self, key: &str) -> Option<Vec<String>> {
         let lower = key.to_lowercase();
 
-        // Handle tag keys specially - they have case-sensitive tag key portion
-        // The prefix (aws:PrincipalTag/) is case-insensitive, but the tag key is case-sensitive
+        // Tag keys: AWS says "Key names are not case sensitive in policy
+        // conditions", including the tag-key part, so fall back to a
+        // case-insensitive match on the tag name.
         if let Some(rest) = strip_prefix_case_insensitive(key, "aws:principaltag/") {
-            // Lookup with the original case of the tag key
             return self
                 .principal_ctx
-                .get_strings(&format!("aws:principaltag/{}", rest));
+                .get_strings(&format!("aws:principaltag/{}", rest))
+                .or_else(|| tag_ignore_case(&self.principal_tags, rest));
         }
         if let Some(rest) = strip_prefix_case_insensitive(key, "aws:resourcetag/") {
             return self
                 .resource_ctx
-                .get_strings(&format!("aws:resourcetag/{}", rest));
+                .get_strings(&format!("aws:resourcetag/{}", rest))
+                .or_else(|| tag_ignore_case(&self.resource_tags, rest));
         }
         if let Some(rest) = strip_prefix_case_insensitive(key, "aws:requesttag/") {
             return self
                 .request_ctx
-                .get_strings(&format!("aws:requesttag/{}", rest));
+                .get_strings(&format!("aws:requesttag/{}", rest))
+                .or_else(|| tag_ignore_case(&self.request_tags, rest));
         }
 
         // Route to appropriate bag based on key prefix
@@ -224,6 +227,16 @@ impl RequestContext {
             self.request_ctx.get_strings(&lower)
         }
     }
+}
+
+/// Look up a tag by name, ignoring case.
+fn tag_ignore_case<'a, I>(tags: I, name: &str) -> Option<Vec<String>>
+where
+    I: IntoIterator<Item = (&'a String, &'a String)>,
+{
+    tags.into_iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case(name))
+        .map(|(_, v)| vec![v.clone()])
 }
 
 /// Strip a prefix case-insensitively, returning the remainder with original case.
@@ -361,8 +374,10 @@ impl RequestContextBuilder {
     pub fn principal_arn(mut self, principal: impl Into<String>) -> Self {
         let arn = principal.into();
         self.principal_arn = Some(arn.clone());
+        // For a role session, aws:PrincipalArn is the role ARN, not the session ARN.
+        let key_arn = super::principal::role_arn_for_session(&arn).unwrap_or(arn);
         self.principal_ctx
-            .set("aws:principalarn", ConditionValue::String(arn));
+            .set("aws:principalarn", ConditionValue::String(key_arn));
         self
     }
 
@@ -979,8 +994,21 @@ impl RequestContextBuilder {
             principal_ctx.set("aws:principalaccount", ConditionValue::String(acct.clone()));
         }
 
+        // Keys AWS includes in every signed request default to false.
+        if (self.principal_arn.is_some() || principal_account.is_some())
+            && !principal_ctx.contains("aws:principalisawsservice")
+        {
+            principal_ctx.set("aws:principalisawsservice", ConditionValue::Bool(false));
+        }
+
         // Populate request context with auto-detected values
         let mut request_ctx = self.request_ctx;
+        if !request_ctx.contains("aws:viaawsservice") {
+            request_ctx.set(
+                "aws:viaawsservice",
+                ConditionValue::Bool(!self.called_via_chain.is_empty()),
+            );
+        }
         if let Some(ref region) = requested_region {
             request_ctx.set(
                 "aws:requestedregion",

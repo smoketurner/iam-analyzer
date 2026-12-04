@@ -88,8 +88,10 @@ fn validate_statement(statement: &Statement, location: &str, issues: &mut Vec<Va
         });
     }
 
-    // Check for Resource or NotResource
-    if statement.resource.is_none() && statement.not_resource.is_none() {
+    // Check for Resource or NotResource. IAM role trust policies have a
+    // Principal and no Resource element (the role is the resource).
+    let is_trust_statement = statement.principal.is_some() || statement.not_principal.is_some();
+    if statement.resource.is_none() && statement.not_resource.is_none() && !is_trust_statement {
         issues.push(ValidationIssue {
             severity: Severity::Error,
             location: location.to_string(),

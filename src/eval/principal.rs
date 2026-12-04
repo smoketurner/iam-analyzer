@@ -101,8 +101,46 @@ pub fn is_service_linked_role(principal_arn: &str) -> bool {
     let service = parts[2];
     let resource = parts[5];
 
-    // Service-linked roles are IAM roles with path /aws-service-role/
-    service == "iam" && resource.starts_with("role/aws-service-role/")
+    // Service-linked roles are IAM roles with path /aws-service-role/. Their
+    // session ARNs drop the path, so recognise the reserved role-name prefix.
+    (service == "iam" && resource.starts_with("role/aws-service-role/"))
+        || (service == "sts" && resource.starts_with("assumed-role/AWSServiceRoleFor"))
+}
+
+/// Split an assumed-role session ARN into (partition, account, role name).
+fn session_parts(session_arn: &str) -> Option<(&str, &str, &str)> {
+    let parts: Vec<&str> = session_arn.splitn(6, ':').collect();
+    if parts.len() != 6 || parts[0] != "arn" || parts[2] != "sts" {
+        return None;
+    }
+    let rest = parts[5].strip_prefix("assumed-role/")?;
+    let role = rest.split('/').next()?;
+    Some((parts[1], parts[4], role))
+}
+
+/// The IAM role ARN for an assumed-role session ARN. AWS: for IAM roles,
+/// `aws:PrincipalArn` is "the ARN of the role, not the ARN of the user that
+/// assumed the role". The session ARN drops the role path, so a role with a
+/// path cannot be reconstructed; set the ARN explicitly in that case.
+pub fn role_arn_for_session(session_arn: &str) -> Option<String> {
+    let (partition, account, role) = session_parts(session_arn)?;
+    Some(format!("arn:{partition}:iam::{account}:role/{role}"))
+}
+
+/// True if `session_arn` is a session of the role named by `role_arn`
+/// (which may include a path).
+pub fn session_is_of_role(session_arn: &str, role_arn: &str) -> bool {
+    let Some((partition, account, role)) = session_parts(session_arn) else {
+        return false;
+    };
+    let parts: Vec<&str> = role_arn.splitn(6, ':').collect();
+    parts.len() == 6
+        && parts[0] == "arn"
+        && parts[1] == partition
+        && parts[2] == "iam"
+        && parts[4] == account
+        && parts[5].starts_with("role/")
+        && parts[5].rsplit('/').next() == Some(role)
 }
 
 #[cfg(test)]

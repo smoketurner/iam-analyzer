@@ -133,10 +133,22 @@ impl ConditionEvaluator {
             return Ok(true); // Condition is satisfied if key doesn't exist with IfExists
         }
 
-        // If key doesn't exist and no IfExists, condition fails
+        // Key absent, no IfExists. AWS: "If the policy condition requires that
+        // the key is not matched, such as StringNotLike or ArnNotLike, and the
+        // right key is not present, the condition is true." ForAllValues "also
+        // returns true if there are no context keys in the request";
+        // ForAnyValue returns false. Otherwise the values do not match.
         let context_values = match context_values {
             Some(v) => v,
-            None => return Ok(false),
+            None => {
+                return Ok(if parsed.for_all_values {
+                    true
+                } else if parsed.for_any_value {
+                    false
+                } else {
+                    Self::is_negated_operator(&parsed.base)
+                });
+            }
         };
 
         // Handle set operators
@@ -382,16 +394,16 @@ impl ConditionEvaluator {
             "NotIpAddress" => ip_in_cidr(context_val, policy_val).map(|r| !r),
 
             // ARN operators
-            "ArnEquals" => Ok(context_val == policy_val),
-            "ArnNotEquals" => Ok(context_val != policy_val),
-            "ArnLike" => {
+            // AWS: "The ArnEquals and ArnLike condition operators behave
+            // identically", as do ArnNotEquals and ArnNotLike.
+            "ArnEquals" | "ArnLike" => {
                 // Match segment by segment as an ARN pattern
                 match crate::arn::Arn::parse(context_val) {
                     Ok(arn) => Ok(policy.glob().matches_arn(&arn).unwrap_or(false)),
                     Err(_) => Ok(false),
                 }
             }
-            "ArnNotLike" => match crate::arn::Arn::parse(context_val) {
+            "ArnNotEquals" | "ArnNotLike" => match crate::arn::Arn::parse(context_val) {
                 Ok(arn) => Ok(policy.glob().matches_arn(&arn).is_none_or(|m| !m)),
                 Err(_) => Ok(true),
             },

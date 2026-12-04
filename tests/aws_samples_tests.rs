@@ -60,6 +60,16 @@ fn allow_all_identity() -> NamedPolicy {
 // Null Operator Tests
 // =============================================================================
 
+/// A trust policy / key policy that delegates to the account's IAM policies.
+fn account_delegating_resource_policy() -> NamedPolicy {
+    let policy: Policy = serde_json::from_str(
+        r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow",
+            "Principal":{"AWS":"arn:aws:iam::123456789012:root"},"Action":"*","Resource":"*"}]}"#,
+    )
+    .unwrap();
+    NamedPolicy::new("account-delegation", policy)
+}
+
 #[test]
 fn test_null_operator_s3_encryption_missing_denied() {
     // When s3:x-amz-server-side-encryption is not set (null), deny
@@ -189,6 +199,9 @@ fn test_null_operator_oidc_claim_trusted_org() {
             ..Default::default()
         }),
         identity_policies: vec![allow_all_identity()],
+        // Trust policies and KMS key policies must allow the caller
+        // even within the same account.
+        resource_policies: vec![account_delegating_resource_policy()],
         ..Default::default()
     };
 
@@ -261,6 +274,9 @@ fn test_numeric_less_than_kms_deletion_window_sufficient() {
             ..Default::default()
         }),
         identity_policies: vec![allow_all_identity()],
+        // Trust policies and KMS key policies must allow the caller
+        // even within the same account.
+        resource_policies: vec![account_delegating_resource_policy()],
         ..Default::default()
     };
 

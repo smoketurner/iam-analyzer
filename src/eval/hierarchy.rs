@@ -155,7 +155,11 @@ pub fn evaluate_scp_hierarchy(
     Ok(HierarchyResult::allowed(reasoning))
 }
 
-/// Evaluate RCP hierarchy (same logic as SCP).
+/// Evaluate RCP hierarchy.
+///
+/// Unlike SCPs, RCPs never implicitly deny: the AWS managed `RCPFullAWSAccess`
+/// policy "is automatically attached to the organization root, every OU, and
+/// every account" and cannot be detached, so only Deny statements matter.
 pub fn evaluate_rcp_hierarchy(
     hierarchy: &OrganizationHierarchy,
     context: &RequestContext,
@@ -164,19 +168,12 @@ pub fn evaluate_rcp_hierarchy(
 
     // 1. Check root RCPs
     if !hierarchy.root_policies.is_empty() {
-        let (has_allow, has_deny, steps) =
+        let (_, has_deny, steps) =
             evaluate_policies_at_level(&hierarchy.root_policies, context, PolicyType::Rcp, "Root")?;
         reasoning.extend(steps);
 
         if has_deny {
             return Ok(HierarchyResult::explicit_deny("Root RCPs", reasoning));
-        }
-
-        if !has_allow {
-            return Ok(HierarchyResult::implicit_deny(
-                "Root RCPs (no Allow found)",
-                reasoning,
-            ));
         }
     }
 
@@ -189,7 +186,7 @@ pub fn evaluate_rcp_hierarchy(
                 .map(|n| format!("OU '{}'", n))
                 .unwrap_or_else(|| format!("OU {}", ou.ou_id));
 
-            let (has_allow, has_deny, steps) =
+            let (_, has_deny, steps) =
                 evaluate_policies_at_level(&ou.policies, context, PolicyType::Rcp, &level_name)?;
             reasoning.extend(steps);
 
@@ -199,19 +196,12 @@ pub fn evaluate_rcp_hierarchy(
                     reasoning,
                 ));
             }
-
-            if !has_allow {
-                return Ok(HierarchyResult::implicit_deny(
-                    format!("{} RCPs (no Allow found)", level_name),
-                    reasoning,
-                ));
-            }
         }
     }
 
     // 3. Check account RCPs
     if !hierarchy.account_policies.is_empty() {
-        let (has_allow, has_deny, steps) = evaluate_policies_at_level(
+        let (_, has_deny, steps) = evaluate_policies_at_level(
             &hierarchy.account_policies,
             context,
             PolicyType::Rcp,
@@ -221,13 +211,6 @@ pub fn evaluate_rcp_hierarchy(
 
         if has_deny {
             return Ok(HierarchyResult::explicit_deny("Account RCPs", reasoning));
-        }
-
-        if !has_allow {
-            return Ok(HierarchyResult::implicit_deny(
-                "Account RCPs (no Allow found)",
-                reasoning,
-            ));
         }
     }
 
@@ -884,9 +867,10 @@ mod tests {
         );
     }
 
-    /// Test RCP implicit deny (no matching allow)
+    /// RCPs never implicitly deny: RCPFullAWSAccess is always attached in AWS,
+    /// so a hierarchy with no matching Allow still passes.
     #[test]
-    fn test_rcp_implicit_deny_no_allow() {
+    fn test_rcp_no_implicit_deny_without_allow() {
         let hierarchy = OrganizationHierarchy {
             root_policies: vec![allow_s3_only_scp()], // Only allows S3
             ou_policies: vec![],
@@ -899,7 +883,7 @@ mod tests {
         );
         let result = evaluate_rcp_hierarchy(&hierarchy, &ctx).unwrap();
 
-        assert!(!result.allowed);
+        assert!(result.allowed);
         assert!(!result.explicit_deny);
     }
 }

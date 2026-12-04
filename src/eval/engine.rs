@@ -7,7 +7,7 @@ use super::decision::{EvaluationResult, PolicyType, ReasoningStep};
 use super::hierarchy::{
     check_allows, check_explicit_deny, evaluate_rcp_hierarchy, evaluate_scp_hierarchy,
 };
-use super::matchers::policy_statement_matches;
+use super::matchers::{PrincipalGrant, classify_principal_grant, policy_statement_matches};
 use crate::error::Result;
 use crate::policy::{Effect, Policy};
 
@@ -180,7 +180,7 @@ impl EvaluationEngine {
     /// Follows the AWS IAM evaluation flow:
     /// 1. Check for explicit deny in ALL policies
     /// 2. Check SCP hierarchy (every level must allow)
-    /// 3. Check RCP hierarchy (every level must allow)
+    /// 3. Check RCP hierarchy (explicit Deny only)
     /// 4. Check VPC endpoint policy
     /// 5. Check permission boundaries
     /// 6. Check session policies
@@ -349,7 +349,9 @@ impl EvaluationEngine {
         }
 
         // Step 3: Check RCP hierarchy (if present)
-        if let Some(rcp_hierarchy) = &policies.rcp_hierarchy {
+        if !context.is_service_linked_role
+            && let Some(rcp_hierarchy) = &policies.rcp_hierarchy
+        {
             let result = evaluate_rcp_hierarchy(rcp_hierarchy, context)?;
             all_reasoning.extend(result.reasoning);
 
@@ -386,9 +388,21 @@ impl EvaluationEngine {
             }
         }
 
+        // Resource-based policies are evaluated here because how they name the
+        // caller decides whether boundaries and session policies can limit them.
+        let mut resource_reasoning = Vec::new();
+        let resource_grant =
+            self.check_resource_allows(context, policies, &mut resource_reasoning)?;
+        let resource_allow = resource_grant.is_some();
+        // AWS: within the same account, a resource-based policy that grants to
+        // the IAM user ARN or the role-session ARN is "not limited by an implicit
+        // deny in an identity-based policy, a permissions boundary, or session policy".
+        let direct_grant =
+            !context.is_cross_account && resource_grant == Some(PrincipalGrant::Direct);
+
         // Step 5: Check permission boundaries (if present)
         // Anonymous requests bypass permission boundaries (no principal to attach boundary to)
-        if !policies.permission_boundaries.is_empty() && !is_anonymous {
+        if !policies.permission_boundaries.is_empty() && !is_anonymous && !direct_grant {
             let (has_allow, reasoning) = check_allows(
                 &policies.permission_boundaries,
                 context,
@@ -406,7 +420,7 @@ impl EvaluationEngine {
 
         // Step 6: Check session policies (if present)
         // Anonymous requests bypass session policies (no session)
-        if !policies.session_policies.is_empty() && !is_anonymous {
+        if !policies.session_policies.is_empty() && !is_anonymous && !direct_grant {
             let (has_allow, reasoning) = check_allows(
                 &policies.session_policies,
                 context,
@@ -426,13 +440,13 @@ impl EvaluationEngine {
         // Same-account: UNION (either can allow)
         // Cross-account: INTERSECTION (both must allow)
         let identity_allow = self.check_identity_allows(context, policies, &mut all_reasoning)?;
-        let resource_allow = self.check_resource_allows(context, policies, &mut all_reasoning)?;
+        all_reasoning.extend(resource_reasoning);
 
+        let action_lower = context.action.to_lowercase();
         if context.is_cross_account {
             // Special case: federated sts:AssumeRoleWith* actions - trust policy alone
             // grants access. Plain sts:AssumeRole is a standard cross-account action that
             // still requires an identity policy on the calling principal.
-            let action_lower = context.action.to_lowercase();
             let is_role_assumption = action_lower == "sts:assumerolewithsaml"
                 || action_lower == "sts:assumerolewithwebidentity";
 
@@ -478,6 +492,29 @@ impl EvaluationEngine {
                         all_reasoning,
                     ))
                 }
+            } else if action_lower.starts_with("sts:assumerole") || action_lower.starts_with("kms:")
+            {
+                // AWS: "IAM role trust policies and KMS key policies are exceptions
+                // to this logic, because they must explicitly allow access for
+                // principals." Naming the account only delegates to IAM policies.
+                let allowed = match resource_grant {
+                    Some(PrincipalGrant::Account) => identity_allow,
+                    Some(_) => true,
+                    None => false,
+                };
+                if allowed {
+                    Ok(EvaluationResult::allow(all_reasoning))
+                } else if resource_allow {
+                    Ok(EvaluationResult::implicit_deny(
+                        PolicyType::IdentityBased,
+                        all_reasoning,
+                    ))
+                } else {
+                    Ok(EvaluationResult::implicit_deny(
+                        PolicyType::ResourceBased,
+                        all_reasoning,
+                    ))
+                }
             } else if identity_allow || resource_allow {
                 Ok(EvaluationResult::allow(all_reasoning))
             } else {
@@ -499,7 +536,10 @@ impl EvaluationEngine {
         is_anonymous: bool,
     ) -> DenyCheckResult {
         // Check SCP hierarchy for denies (skip for anonymous - no principal in org)
-        if !is_anonymous && let Some(hierarchy) = &policies.scp_hierarchy {
+        // SCPs do not affect the management account or service-linked roles.
+        let scp_exempt =
+            is_anonymous || context.is_management_account || context.is_service_linked_role;
+        if !scp_exempt && let Some(hierarchy) = &policies.scp_hierarchy {
             let all_scps: Vec<_> = hierarchy
                 .root_policies
                 .iter()
@@ -516,7 +556,10 @@ impl EvaluationEngine {
         }
 
         // Check RCP hierarchy for denies (RCPs still apply to anonymous - they protect resources)
-        if let Some(hierarchy) = &policies.rcp_hierarchy {
+        // RCPs do not apply to calls made by service-linked roles.
+        if !context.is_service_linked_role
+            && let Some(hierarchy) = &policies.rcp_hierarchy
+        {
             let all_rcps: Vec<_> = hierarchy
                 .root_policies
                 .iter()
@@ -627,13 +670,15 @@ impl EvaluationEngine {
         Ok(false)
     }
 
-    /// Check if resource-based policies allow the request.
+    /// Check if resource-based policies allow the request, and how the
+    /// strongest matching Allow statement names the caller.
     fn check_resource_allows(
         &self,
         context: &RequestContext,
         policies: &PolicySet,
         reasoning: &mut Vec<ReasoningStep>,
-    ) -> Result<bool> {
+    ) -> Result<Option<PrincipalGrant>> {
+        let mut grant = None;
         for named_policy in &policies.resource_policies {
             for statement in &named_policy.policy.statement {
                 if statement.effect != Effect::Allow {
@@ -643,7 +688,7 @@ impl EvaluationEngine {
                 let match_result =
                     policy_statement_matches(&named_policy.policy, statement, context)?;
 
-                let step = ReasoningStep {
+                reasoning.push(ReasoningStep {
                     policy_type: PolicyType::ResourceBased,
                     policy_name: named_policy.name.clone(),
                     statement_sid: statement.sid.clone(),
@@ -651,16 +696,15 @@ impl EvaluationEngine {
                     effect: Some(Effect::Allow),
                     details: match_result.details.clone(),
                     breakdown: Some(match_result.breakdown.clone()),
-                };
-                reasoning.push(step);
+                });
 
                 if match_result.matches {
-                    return Ok(true);
+                    grant = grant.max(Some(classify_principal_grant(statement, context)));
                 }
             }
         }
 
-        Ok(false)
+        Ok(grant)
     }
 }
 

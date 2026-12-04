@@ -323,6 +323,12 @@ fn statement_matches_impl(
                 ),
             )
         }
+        // A role trust policy statement has a Principal and no Resource: the
+        // role it is attached to is the resource.
+        (None, None) if statement.principal.is_some() || statement.not_principal.is_some() => (
+            true,
+            "No Resource element (trust policy): applies to the attached role".to_string(),
+        ),
         _ => {
             let bd = breakdown.with_resource(false, "No Resource or NotResource in statement");
             return Ok(MatchResult::not_matched(
@@ -484,13 +490,56 @@ fn resource_matches(
 
 /// Check if the principal block matches the request principal.
 fn principal_matches(principal_block: &PrincipalBlock, context: &RequestContext) -> Result<bool> {
+    principal_matches_impl(principal_block, context, true)
+}
+
+/// How a resource-based policy statement's `Principal` grants to the caller.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PrincipalGrant {
+    /// Matched only through the account principal (account ID or `:root`),
+    /// which delegates to the account's identity-based policies.
+    Account,
+    /// Matched some other way (role ARN, `*`, service, ...).
+    Other,
+    /// Names the caller's own IAM user ARN or role-session ARN.
+    Direct,
+}
+
+/// Classify how a statement whose principal already matched grants to the caller.
+pub fn classify_principal_grant(statement: &Statement, context: &RequestContext) -> PrincipalGrant {
+    let Some(block) = &statement.principal else {
+        return PrincipalGrant::Other;
+    };
+    if let (PrincipalBlock::Map(map), Some(caller)) = (block, &context.principal_arn) {
+        let is_user_or_session = caller.contains(":user/")
+            || caller.contains(":assumed-role/")
+            || caller.contains(":federated-user/");
+        let names_caller = map
+            .iter()
+            .any(|(t, p)| t.eq_ignore_ascii_case("AWS") && p.to_vec().iter().any(|v| *v == caller));
+        if is_user_or_session && names_caller {
+            return PrincipalGrant::Direct;
+        }
+    }
+    if principal_matches_impl(block, context, false).unwrap_or(false) {
+        PrincipalGrant::Other
+    } else {
+        PrincipalGrant::Account
+    }
+}
+
+fn principal_matches_impl(
+    principal_block: &PrincipalBlock,
+    context: &RequestContext,
+    allow_account: bool,
+) -> Result<bool> {
     match principal_block {
         PrincipalBlock::Wildcard(s) if s == "*" => Ok(true),
         PrincipalBlock::Wildcard(_) => Ok(false),
         PrincipalBlock::Map(map) => {
             // Check each principal type
             for (principal_type, principals) in map {
-                if principal_type_matches(principal_type, principals, context)? {
+                if principal_type_matches(principal_type, principals, context, allow_account)? {
                     return Ok(true);
                 }
             }
@@ -525,6 +574,7 @@ fn principal_type_matches(
     principal_type: &str,
     principals: &Principal,
     context: &RequestContext,
+    allow_account: bool,
 ) -> Result<bool> {
     let principal_values = principals.to_vec();
 
@@ -541,10 +591,16 @@ fn principal_type_matches(
                     if glob_match(value, principal_arn) {
                         return Ok(true);
                     }
+                    // A role ARN in Principal covers that role's sessions.
+                    if super::principal::session_is_of_role(principal_arn, value) {
+                        return Ok(true);
+                    }
                 }
 
                 // Check if principal account matches
-                if let Some(account) = &context.principal_account {
+                if let Some(account) = &context.principal_account
+                    && allow_account
+                {
                     // Direct account ID match
                     if value == *account {
                         return Ok(true);
