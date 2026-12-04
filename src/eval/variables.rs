@@ -276,7 +276,7 @@ fn resolve_variable(var_name: &str, context: &RequestContext) -> Option<String> 
 ///
 /// IAM usernames cannot contain `/`, so any slashes after `user/` are path separators.
 /// Only the final segment is returned.
-fn derive_username_from_arn(arn: &str) -> Option<String> {
+pub(super) fn derive_username_from_arn(arn: &str) -> Option<String> {
     // IAM user: arn:aws:iam::123456789012:user/[path/]johndoe
     // IAM usernames cannot contain '/', so take the last segment after any path components.
     if let Some(user_part) = arn.rsplit_once(":user/") {
@@ -291,14 +291,14 @@ fn derive_username_from_arn(arn: &str) -> Option<String> {
 }
 
 /// Format current time in ISO 8601 format.
-fn format_current_time() -> String {
+pub(super) fn format_current_time() -> String {
     jiff::Timestamp::now()
         .strftime("%Y-%m-%dT%H:%M:%SZ")
         .to_string()
 }
 
 /// Format current epoch time as string.
-fn format_epoch_time() -> String {
+pub(super) fn format_epoch_time() -> String {
     jiff::Timestamp::now().as_second().to_string()
 }
 

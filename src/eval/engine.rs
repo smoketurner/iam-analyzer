@@ -402,7 +402,11 @@ impl EvaluationEngine {
 
         // Step 5: Check permission boundaries (if present)
         // Anonymous requests bypass permission boundaries (no principal to attach boundary to)
-        if !policies.permission_boundaries.is_empty() && !is_anonymous && !direct_grant {
+        if !policies.permission_boundaries.is_empty()
+            && !is_anonymous
+            && !direct_grant
+            && !is_root_user(context)
+        {
             let (has_allow, reasoning) = check_allows(
                 &policies.permission_boundaries,
                 context,
@@ -439,7 +443,10 @@ impl EvaluationEngine {
         // Step 7: Check identity + resource policies
         // Same-account: UNION (either can allow)
         // Cross-account: INTERSECTION (both must allow)
-        let identity_allow = self.check_identity_allows(context, policies, &mut all_reasoning)?;
+        // The account root user has full access to its account by default; only
+        // SCPs, RCPs and explicit denies limit it.
+        let identity_allow = self.check_identity_allows(context, policies, &mut all_reasoning)?
+            || is_root_user(context);
         all_reasoning.extend(resource_reasoning);
 
         let action_lower = context.action.to_lowercase();
@@ -706,6 +713,13 @@ impl EvaluationEngine {
 
         Ok(grant)
     }
+}
+
+/// True if the caller is an account root user (`arn:...:iam::ACCOUNT:root`).
+fn is_root_user(context: &RequestContext) -> bool {
+    context.principal_arn.as_deref().is_some_and(|arn| {
+        arn.starts_with("arn:") && arn.ends_with(":root") && arn.contains(":iam::")
+    })
 }
 
 impl NamedPolicy {

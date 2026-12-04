@@ -290,3 +290,91 @@ fn statement_may_be_a_single_object() {
         Decision::Allow
     );
 }
+
+#[test]
+fn root_user_has_full_access_by_default() {
+    let root = "arn:aws:iam::111122223333:root";
+    assert_eq!(
+        decide(
+            request("s3:ListAllMyBuckets", "*", root),
+            PolicySet::default()
+        ),
+        Decision::Allow
+    );
+    // SCPs still limit a member-account root user.
+    let deny = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Action":"s3:*","Resource":"*"}]}"#;
+    let policies = PolicySet {
+        scp_hierarchy: Some(OrganizationHierarchy {
+            root_policies: vec![policy(ALLOW_ALL), policy(deny)],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    assert_eq!(
+        decide(request("s3:ListAllMyBuckets", "*", root), policies),
+        Decision::ExplicitDeny
+    );
+}
+
+#[test]
+fn always_present_keys_are_populated() {
+    let p = condition(
+        "Allow",
+        r#"{"Null":{"aws:CurrentTime":"false","aws:EpochTime":"false","aws:ViaAWSService":"false","aws:username":"false","aws:ResourceAccount":"false"},"StringEquals":{"aws:username":"alice","aws:ResourceAccount":"111122223333","aws:PrincipalType":"User"}}"#,
+    );
+    let queue = "arn:aws:sqs:us-east-1:111122223333:q";
+    assert_eq!(
+        decide(request("sqs:SendMessage", queue, USER), identity(&[&p])),
+        Decision::Allow
+    );
+}
+
+#[test]
+fn principal_type_uses_aws_values() {
+    for (principal, expected) in [
+        ("arn:aws:iam::111122223333:root", "Account"),
+        (SESSION, "AssumedRole"),
+        (USER, "User"),
+    ] {
+        let p = condition(
+            "Allow",
+            &format!(r#"{{"StringEquals":{{"aws:PrincipalType":"{expected}"}}}}"#),
+        );
+        assert_eq!(
+            decide(request("s3:GetObject", OBJECT, principal), identity(&[&p])),
+            Decision::Allow,
+            "{principal}"
+        );
+    }
+}
+
+#[test]
+fn username_is_absent_for_role_sessions() {
+    let p = condition("Allow", r#"{"Null":{"aws:username":"true"}}"#);
+    assert_eq!(
+        decide(request("s3:GetObject", OBJECT, SESSION), identity(&[&p])),
+        Decision::Allow
+    );
+}
+
+#[test]
+fn aws_owned_resource_is_not_cross_account() {
+    let managed = "arn:aws:iam::aws:policy/ReadOnlyAccess";
+    assert_eq!(
+        decide(
+            request("iam:GetPolicy", managed, USER),
+            identity(&[ALLOW_ALL])
+        ),
+        Decision::Allow
+    );
+}
+
+#[test]
+fn trailing_star_in_arn_segment_expands_past_colon() {
+    let p = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"*","Resource":"arn:aws:sqs:us-*"}]}"#;
+    let queue = "arn:aws:sqs:us-east-1:111122223333:q";
+    assert_eq!(
+        decide(request("sqs:SendMessage", queue, USER), identity(&[p])),
+        Decision::Allow
+    );
+}

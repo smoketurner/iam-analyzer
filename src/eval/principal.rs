@@ -28,8 +28,10 @@ impl std::fmt::Display for PrincipalType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             PrincipalType::User => write!(f, "User"),
-            PrincipalType::Role => write!(f, "Role"),
-            PrincipalType::Root => write!(f, "Root"),
+            // AWS values for aws:PrincipalType: a role is "AssumedRole" and
+            // the root user is "Account".
+            PrincipalType::Role => write!(f, "AssumedRole"),
+            PrincipalType::Root => write!(f, "Account"),
             PrincipalType::AssumedRole => write!(f, "AssumedRole"),
             PrincipalType::FederatedUser => write!(f, "FederatedUser"),
             PrincipalType::Service => write!(f, "Service"),
