@@ -168,19 +168,30 @@ impl Default for ServiceLoader {
     }
 }
 
-/// Extract the service name from an action string (e.g., "s3:GetObject" -> "s3").
-pub fn extract_service_name(action: &str) -> Option<&str> {
-    action.split(':').next()
-}
+/// An action string such as `s3:GetObject`, as written in a policy or request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActionName<'a>(&'a str);
 
-/// Extract the action name from an action string (e.g., "s3:GetObject" -> "GetObject").
-pub fn extract_action_name(action: &str) -> Option<&str> {
-    action.split(':').nth(1)
-}
+impl<'a> ActionName<'a> {
+    /// Wrap an action string.
+    pub fn new(action: &'a str) -> Self {
+        Self(action)
+    }
 
-/// Check if an action string contains wildcards.
-pub fn has_wildcard(s: &str) -> bool {
-    s.contains('*') || s.contains('?')
+    /// The service prefix (e.g., "s3:GetObject" -> "s3").
+    pub fn service(&self) -> Option<&'a str> {
+        self.0.split(':').next()
+    }
+
+    /// The action name (e.g., "s3:GetObject" -> "GetObject").
+    pub fn name(&self) -> Option<&'a str> {
+        self.0.split(':').nth(1)
+    }
+
+    /// True if the action string contains wildcards.
+    pub fn has_wildcard(&self) -> bool {
+        self.0.contains('*') || self.0.contains('?')
+    }
 }
 
 #[cfg(test)]
@@ -189,26 +200,26 @@ mod tests {
 
     #[test]
     fn test_extract_service_name() {
-        assert_eq!(extract_service_name("s3:GetObject"), Some("s3"));
-        assert_eq!(extract_service_name("iam:CreateUser"), Some("iam"));
-        assert_eq!(extract_service_name("ec2:*"), Some("ec2"));
-        assert_eq!(extract_service_name("invalid"), Some("invalid"));
+        assert_eq!(ActionName::new("s3:GetObject").service(), Some("s3"));
+        assert_eq!(ActionName::new("iam:CreateUser").service(), Some("iam"));
+        assert_eq!(ActionName::new("ec2:*").service(), Some("ec2"));
+        assert_eq!(ActionName::new("invalid").service(), Some("invalid"));
     }
 
     #[test]
     fn test_extract_action_name() {
-        assert_eq!(extract_action_name("s3:GetObject"), Some("GetObject"));
-        assert_eq!(extract_action_name("iam:CreateUser"), Some("CreateUser"));
-        assert_eq!(extract_action_name("ec2:*"), Some("*"));
-        assert_eq!(extract_action_name("invalid"), None);
+        assert_eq!(ActionName::new("s3:GetObject").name(), Some("GetObject"));
+        assert_eq!(ActionName::new("iam:CreateUser").name(), Some("CreateUser"));
+        assert_eq!(ActionName::new("ec2:*").name(), Some("*"));
+        assert_eq!(ActionName::new("invalid").name(), None);
     }
 
     #[test]
     fn test_has_wildcard() {
-        assert!(has_wildcard("s3:*"));
-        assert!(has_wildcard("s3:Get*"));
-        assert!(has_wildcard("s3:Get?bject"));
-        assert!(!has_wildcard("s3:GetObject"));
+        assert!(ActionName::new("s3:*").has_wildcard());
+        assert!(ActionName::new("s3:Get*").has_wildcard());
+        assert!(ActionName::new("s3:Get?bject").has_wildcard());
+        assert!(!ActionName::new("s3:GetObject").has_wildcard());
     }
 
     #[test]

@@ -23,7 +23,6 @@ use super::decision::{PolicyType, ReasoningStep};
 #[cfg(test)]
 use super::engine::OuPolicySet;
 use super::engine::{NamedPolicy, OrganizationHierarchy};
-use super::matchers::policy_statement_matches;
 use crate::error::Result;
 use crate::policy::Effect;
 
@@ -72,270 +71,276 @@ impl HierarchyResult {
     }
 }
 
-/// Evaluate SCP hierarchy.
-///
-/// Every level in the hierarchy must have at least one Allow statement
-/// that matches the request. If any level lacks an Allow, the request
-/// is implicitly denied.
-pub fn evaluate_scp_hierarchy(
-    hierarchy: &OrganizationHierarchy,
-    context: &RequestContext,
-) -> Result<HierarchyResult> {
-    let mut reasoning = Vec::new();
+impl OrganizationHierarchy {
+    /// Evaluate this hierarchy as SCPs.
+    ///
+    /// Every level in the hierarchy must have at least one Allow statement
+    /// that matches the request. If any level lacks an Allow, the request
+    /// is implicitly denied.
+    pub fn evaluate_scps(&self, context: &RequestContext) -> Result<HierarchyResult> {
+        let mut reasoning = Vec::new();
 
-    // 1. Check root SCPs
-    if !hierarchy.root_policies.is_empty() {
-        let (has_allow, has_deny, steps) =
-            evaluate_policies_at_level(&hierarchy.root_policies, context, PolicyType::Scp, "Root")?;
-        reasoning.extend(steps);
-
-        if has_deny {
-            return Ok(HierarchyResult::explicit_deny("Root SCPs", reasoning));
-        }
-
-        if !has_allow {
-            return Ok(HierarchyResult::implicit_deny(
-                "Root SCPs (no Allow found)",
-                reasoning,
-            ));
-        }
-    }
-
-    // 2. Check each OU level in order (from root towards account)
-    for ou in &hierarchy.ou_policies {
-        if !ou.policies.is_empty() {
-            let level_name = ou
-                .ou_name
-                .as_ref()
-                .map(|n| format!("OU '{}'", n))
-                .unwrap_or_else(|| format!("OU {}", ou.ou_id));
-
+        // 1. Check root SCPs
+        if !self.root_policies.is_empty() {
             let (has_allow, has_deny, steps) =
-                evaluate_policies_at_level(&ou.policies, context, PolicyType::Scp, &level_name)?;
+                NamedPolicy::evaluate_level(&self.root_policies, context, PolicyType::Scp, "Root")?;
             reasoning.extend(steps);
 
             if has_deny {
-                return Ok(HierarchyResult::explicit_deny(
-                    format!("{} SCPs", level_name),
-                    reasoning,
-                ));
+                return Ok(HierarchyResult::explicit_deny("Root SCPs", reasoning));
             }
 
             if !has_allow {
                 return Ok(HierarchyResult::implicit_deny(
-                    format!("{} SCPs (no Allow found)", level_name),
+                    "Root SCPs (no Allow found)",
                     reasoning,
                 ));
             }
         }
-    }
 
-    // 3. Check account SCPs
-    if !hierarchy.account_policies.is_empty() {
-        let (has_allow, has_deny, steps) = evaluate_policies_at_level(
-            &hierarchy.account_policies,
-            context,
-            PolicyType::Scp,
-            "Account",
-        )?;
-        reasoning.extend(steps);
+        // 2. Check each OU level in order (from root towards account)
+        for ou in &self.ou_policies {
+            if !ou.policies.is_empty() {
+                let level_name = ou
+                    .ou_name
+                    .as_ref()
+                    .map(|n| format!("OU '{}'", n))
+                    .unwrap_or_else(|| format!("OU {}", ou.ou_id));
 
-        if has_deny {
-            return Ok(HierarchyResult::explicit_deny("Account SCPs", reasoning));
-        }
+                let (has_allow, has_deny, steps) = NamedPolicy::evaluate_level(
+                    &ou.policies,
+                    context,
+                    PolicyType::Scp,
+                    &level_name,
+                )?;
+                reasoning.extend(steps);
 
-        if !has_allow {
-            return Ok(HierarchyResult::implicit_deny(
-                "Account SCPs (no Allow found)",
-                reasoning,
-            ));
-        }
-    }
+                if has_deny {
+                    return Ok(HierarchyResult::explicit_deny(
+                        format!("{} SCPs", level_name),
+                        reasoning,
+                    ));
+                }
 
-    Ok(HierarchyResult::allowed(reasoning))
-}
-
-/// Evaluate RCP hierarchy.
-///
-/// Unlike SCPs, RCPs never implicitly deny: the AWS managed `RCPFullAWSAccess`
-/// policy "is automatically attached to the organization root, every OU, and
-/// every account" and cannot be detached, so only Deny statements matter.
-/// <https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps_evaluation.html>
-pub fn evaluate_rcp_hierarchy(
-    hierarchy: &OrganizationHierarchy,
-    context: &RequestContext,
-) -> Result<HierarchyResult> {
-    let mut reasoning = Vec::new();
-
-    // 1. Check root RCPs
-    if !hierarchy.root_policies.is_empty() {
-        let (_, has_deny, steps) =
-            evaluate_policies_at_level(&hierarchy.root_policies, context, PolicyType::Rcp, "Root")?;
-        reasoning.extend(steps);
-
-        if has_deny {
-            return Ok(HierarchyResult::explicit_deny("Root RCPs", reasoning));
-        }
-    }
-
-    // 2. Check each OU level
-    for ou in &hierarchy.ou_policies {
-        if !ou.policies.is_empty() {
-            let level_name = ou
-                .ou_name
-                .as_ref()
-                .map(|n| format!("OU '{}'", n))
-                .unwrap_or_else(|| format!("OU {}", ou.ou_id));
-
-            let (_, has_deny, steps) =
-                evaluate_policies_at_level(&ou.policies, context, PolicyType::Rcp, &level_name)?;
-            reasoning.extend(steps);
-
-            if has_deny {
-                return Ok(HierarchyResult::explicit_deny(
-                    format!("{} RCPs", level_name),
-                    reasoning,
-                ));
-            }
-        }
-    }
-
-    // 3. Check account RCPs
-    if !hierarchy.account_policies.is_empty() {
-        let (_, has_deny, steps) = evaluate_policies_at_level(
-            &hierarchy.account_policies,
-            context,
-            PolicyType::Rcp,
-            "Account",
-        )?;
-        reasoning.extend(steps);
-
-        if has_deny {
-            return Ok(HierarchyResult::explicit_deny("Account RCPs", reasoning));
-        }
-    }
-
-    Ok(HierarchyResult::allowed(reasoning))
-}
-
-/// Evaluate all policies at a single level.
-///
-/// Returns (has_allow, has_explicit_deny, reasoning_steps)
-fn evaluate_policies_at_level(
-    policies: &[NamedPolicy],
-    context: &RequestContext,
-    policy_type: PolicyType,
-    level_name: &str,
-) -> Result<(bool, bool, Vec<ReasoningStep>)> {
-    let mut has_allow = false;
-    let mut has_deny = false;
-    let mut reasoning = Vec::new();
-
-    for named_policy in policies {
-        for statement in &named_policy.policy.statement {
-            let match_result = policy_statement_matches(&named_policy.policy, statement, context)?;
-
-            let step = ReasoningStep {
-                policy_type,
-                policy_name: named_policy.name.clone(),
-                statement_sid: statement.sid.clone(),
-                matched: match_result.matches,
-                effect: if match_result.matches {
-                    Some(statement.effect)
-                } else {
-                    None
-                },
-                details: format!("{} - {}", level_name, match_result.details),
-                breakdown: Some(match_result.breakdown.clone()),
-            };
-            reasoning.push(step);
-
-            if match_result.matches {
-                match statement.effect {
-                    Effect::Allow => has_allow = true,
-                    Effect::Deny => has_deny = true,
+                if !has_allow {
+                    return Ok(HierarchyResult::implicit_deny(
+                        format!("{} SCPs (no Allow found)", level_name),
+                        reasoning,
+                    ));
                 }
             }
         }
-    }
 
-    Ok((has_allow, has_deny, reasoning))
-}
+        // 3. Check account SCPs
+        if !self.account_policies.is_empty() {
+            let (has_allow, has_deny, steps) = NamedPolicy::evaluate_level(
+                &self.account_policies,
+                context,
+                PolicyType::Scp,
+                "Account",
+            )?;
+            reasoning.extend(steps);
 
-/// Check if any policy in a list has an explicit deny that matches.
-pub fn check_explicit_deny(
-    policies: &[NamedPolicy],
-    context: &RequestContext,
-    policy_type: PolicyType,
-) -> DenyResult {
-    let mut reasoning = Vec::new();
-
-    for named_policy in policies {
-        for statement in &named_policy.policy.statement {
-            if statement.effect != Effect::Deny {
-                continue;
+            if has_deny {
+                return Ok(HierarchyResult::explicit_deny("Account SCPs", reasoning));
             }
 
-            let match_result = policy_statement_matches(&named_policy.policy, statement, context)?;
-
-            let step = ReasoningStep {
-                policy_type,
-                policy_name: named_policy.name.clone(),
-                statement_sid: statement.sid.clone(),
-                matched: match_result.matches,
-                effect: Some(Effect::Deny),
-                details: match_result.details.clone(),
-                breakdown: Some(match_result.breakdown.clone()),
-            };
-            reasoning.push(step);
-
-            if match_result.matches {
-                return Ok(Some((
-                    named_policy.name.clone(),
-                    statement.sid.clone(),
+            if !has_allow {
+                return Ok(HierarchyResult::implicit_deny(
+                    "Account SCPs (no Allow found)",
                     reasoning,
-                )));
+                ));
             }
         }
+
+        Ok(HierarchyResult::allowed(reasoning))
     }
 
-    Ok(None)
+    /// Evaluate this hierarchy as RCPs.
+    ///
+    /// Unlike SCPs, RCPs never implicitly deny: the AWS managed `RCPFullAWSAccess`
+    /// policy "is automatically attached to the organization root, every OU, and
+    /// every account" and cannot be detached, so only Deny statements matter.
+    /// <https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps_evaluation.html>
+    pub fn evaluate_rcps(&self, context: &RequestContext) -> Result<HierarchyResult> {
+        let mut reasoning = Vec::new();
+
+        // 1. Check root RCPs
+        if !self.root_policies.is_empty() {
+            let (_, has_deny, steps) =
+                NamedPolicy::evaluate_level(&self.root_policies, context, PolicyType::Rcp, "Root")?;
+            reasoning.extend(steps);
+
+            if has_deny {
+                return Ok(HierarchyResult::explicit_deny("Root RCPs", reasoning));
+            }
+        }
+
+        // 2. Check each OU level
+        for ou in &self.ou_policies {
+            if !ou.policies.is_empty() {
+                let level_name = ou
+                    .ou_name
+                    .as_ref()
+                    .map(|n| format!("OU '{}'", n))
+                    .unwrap_or_else(|| format!("OU {}", ou.ou_id));
+
+                let (_, has_deny, steps) = NamedPolicy::evaluate_level(
+                    &ou.policies,
+                    context,
+                    PolicyType::Rcp,
+                    &level_name,
+                )?;
+                reasoning.extend(steps);
+
+                if has_deny {
+                    return Ok(HierarchyResult::explicit_deny(
+                        format!("{} RCPs", level_name),
+                        reasoning,
+                    ));
+                }
+            }
+        }
+
+        // 3. Check account RCPs
+        if !self.account_policies.is_empty() {
+            let (_, has_deny, steps) = NamedPolicy::evaluate_level(
+                &self.account_policies,
+                context,
+                PolicyType::Rcp,
+                "Account",
+            )?;
+            reasoning.extend(steps);
+
+            if has_deny {
+                return Ok(HierarchyResult::explicit_deny("Account RCPs", reasoning));
+            }
+        }
+
+        Ok(HierarchyResult::allowed(reasoning))
+    }
 }
 
-/// Check if any policy in a list has an allow that matches.
-pub fn check_allows(
-    policies: &[NamedPolicy],
-    context: &RequestContext,
-    policy_type: PolicyType,
-) -> Result<(bool, Vec<ReasoningStep>)> {
-    let mut reasoning = Vec::new();
+impl NamedPolicy {
+    /// Evaluate all policies at a single level.
+    ///
+    /// Returns (has_allow, has_explicit_deny, reasoning_steps)
+    pub(super) fn evaluate_level(
+        policies: &[NamedPolicy],
+        context: &RequestContext,
+        policy_type: PolicyType,
+        level_name: &str,
+    ) -> Result<(bool, bool, Vec<ReasoningStep>)> {
+        let mut has_allow = false;
+        let mut has_deny = false;
+        let mut reasoning = Vec::new();
 
-    for named_policy in policies {
-        for statement in &named_policy.policy.statement {
-            if statement.effect != Effect::Allow {
-                continue;
-            }
+        for named_policy in policies {
+            for statement in &named_policy.policy.statement {
+                let match_result = named_policy.policy.statement_matches(statement, context)?;
 
-            let match_result = policy_statement_matches(&named_policy.policy, statement, context)?;
+                let step = ReasoningStep {
+                    policy_type,
+                    policy_name: named_policy.name.clone(),
+                    statement_sid: statement.sid.clone(),
+                    matched: match_result.matches,
+                    effect: if match_result.matches {
+                        Some(statement.effect)
+                    } else {
+                        None
+                    },
+                    details: format!("{} - {}", level_name, match_result.details),
+                    breakdown: Some(match_result.breakdown.clone()),
+                };
+                reasoning.push(step);
 
-            let step = ReasoningStep {
-                policy_type,
-                policy_name: named_policy.name.clone(),
-                statement_sid: statement.sid.clone(),
-                matched: match_result.matches,
-                effect: Some(Effect::Allow),
-                details: match_result.details.clone(),
-                breakdown: Some(match_result.breakdown.clone()),
-            };
-            reasoning.push(step);
-
-            if match_result.matches {
-                return Ok((true, reasoning));
+                if match_result.matches {
+                    match statement.effect {
+                        Effect::Allow => has_allow = true,
+                        Effect::Deny => has_deny = true,
+                    }
+                }
             }
         }
+
+        Ok((has_allow, has_deny, reasoning))
     }
 
-    Ok((false, reasoning))
+    /// Check if any policy in a list has an explicit deny that matches.
+    pub fn check_explicit_deny(
+        policies: &[NamedPolicy],
+        context: &RequestContext,
+        policy_type: PolicyType,
+    ) -> DenyResult {
+        let mut reasoning = Vec::new();
+
+        for named_policy in policies {
+            for statement in &named_policy.policy.statement {
+                if statement.effect != Effect::Deny {
+                    continue;
+                }
+
+                let match_result = named_policy.policy.statement_matches(statement, context)?;
+
+                let step = ReasoningStep {
+                    policy_type,
+                    policy_name: named_policy.name.clone(),
+                    statement_sid: statement.sid.clone(),
+                    matched: match_result.matches,
+                    effect: Some(Effect::Deny),
+                    details: match_result.details.clone(),
+                    breakdown: Some(match_result.breakdown.clone()),
+                };
+                reasoning.push(step);
+
+                if match_result.matches {
+                    return Ok(Some((
+                        named_policy.name.clone(),
+                        statement.sid.clone(),
+                        reasoning,
+                    )));
+                }
+            }
+        }
+
+        Ok(None)
+    }
+
+    /// Check if any policy in a list has an allow that matches.
+    pub fn check_allows(
+        policies: &[NamedPolicy],
+        context: &RequestContext,
+        policy_type: PolicyType,
+    ) -> Result<(bool, Vec<ReasoningStep>)> {
+        let mut reasoning = Vec::new();
+
+        for named_policy in policies {
+            for statement in &named_policy.policy.statement {
+                if statement.effect != Effect::Allow {
+                    continue;
+                }
+
+                let match_result = named_policy.policy.statement_matches(statement, context)?;
+
+                let step = ReasoningStep {
+                    policy_type,
+                    policy_name: named_policy.name.clone(),
+                    statement_sid: statement.sid.clone(),
+                    matched: match_result.matches,
+                    effect: Some(Effect::Allow),
+                    details: match_result.details.clone(),
+                    breakdown: Some(match_result.breakdown.clone()),
+                };
+                reasoning.push(step);
+
+                if match_result.matches {
+                    return Ok((true, reasoning));
+                }
+            }
+        }
+
+        Ok((false, reasoning))
+    }
 }
 
 #[cfg(test)]
@@ -411,7 +416,7 @@ mod tests {
         };
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::bucket/key");
-        let result = evaluate_scp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_scps(&ctx).unwrap();
 
         assert!(result.allowed);
         assert!(!result.explicit_deny);
@@ -431,7 +436,7 @@ mod tests {
             "dynamodb:GetItem",
             "arn:aws:dynamodb:us-east-1:123456789012:table/Users",
         );
-        let result = evaluate_scp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_scps(&ctx).unwrap();
 
         assert!(!result.allowed);
         assert!(!result.explicit_deny);
@@ -455,7 +460,7 @@ mod tests {
             "lambda:InvokeFunction",
             "arn:aws:lambda:us-east-1:123456789012:function:MyFunc",
         );
-        let result = evaluate_scp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_scps(&ctx).unwrap();
 
         assert!(!result.allowed);
         assert!(!result.explicit_deny);
@@ -482,7 +487,7 @@ mod tests {
         };
 
         let ctx = make_context("iam:CreateUser", "arn:aws:iam::123456789012:user/newuser");
-        let result = evaluate_scp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_scps(&ctx).unwrap();
 
         assert!(!result.allowed);
         assert!(!result.explicit_deny);
@@ -502,7 +507,7 @@ mod tests {
         };
 
         let ctx = make_context("s3:DeleteObject", "arn:aws:s3:::bucket/key");
-        let result = evaluate_scp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_scps(&ctx).unwrap();
 
         assert!(!result.allowed);
         assert!(result.explicit_deny);
@@ -530,7 +535,7 @@ mod tests {
 
         // S3 should be allowed
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::bucket/key");
-        let result = evaluate_scp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_scps(&ctx).unwrap();
         assert!(result.allowed);
 
         // DynamoDB should be blocked at Web-Tier level
@@ -538,7 +543,7 @@ mod tests {
             "dynamodb:GetItem",
             "arn:aws:dynamodb:us-east-1:123456789012:table/Users",
         );
-        let result = evaluate_scp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_scps(&ctx).unwrap();
         assert!(!result.allowed);
         assert!(result.blocking_level.as_ref().unwrap().contains("Web-Tier"));
     }
@@ -553,7 +558,7 @@ mod tests {
         };
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::bucket/key");
-        let result = evaluate_scp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_scps(&ctx).unwrap();
 
         assert!(result.allowed);
     }
@@ -563,7 +568,7 @@ mod tests {
         let policies = vec![deny_delete_scp()];
         let ctx = make_context("s3:DeleteObject", "arn:aws:s3:::bucket/key");
 
-        let result = check_explicit_deny(&policies, &ctx, PolicyType::Scp).unwrap();
+        let result = NamedPolicy::check_explicit_deny(&policies, &ctx, PolicyType::Scp).unwrap();
         assert!(result.is_some());
         let (policy_name, statement_sid, _) = result.unwrap();
         assert_eq!(policy_name, "DenyDelete");
@@ -575,7 +580,7 @@ mod tests {
         let policies = vec![deny_delete_scp()];
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::bucket/key");
 
-        let result = check_explicit_deny(&policies, &ctx, PolicyType::Scp).unwrap();
+        let result = NamedPolicy::check_explicit_deny(&policies, &ctx, PolicyType::Scp).unwrap();
         assert!(result.is_none());
     }
 
@@ -584,7 +589,7 @@ mod tests {
         let policies = vec![allow_s3_ec2_scp()];
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::bucket/key");
 
-        let (has_allow, _) = check_allows(&policies, &ctx, PolicyType::Scp).unwrap();
+        let (has_allow, _) = NamedPolicy::check_allows(&policies, &ctx, PolicyType::Scp).unwrap();
         assert!(has_allow);
     }
 
@@ -596,7 +601,7 @@ mod tests {
             "arn:aws:dynamodb:us-east-1:123456789012:table/Users",
         );
 
-        let (has_allow, _) = check_allows(&policies, &ctx, PolicyType::Scp).unwrap();
+        let (has_allow, _) = NamedPolicy::check_allows(&policies, &ctx, PolicyType::Scp).unwrap();
         assert!(!has_allow);
     }
 
@@ -658,7 +663,7 @@ mod tests {
         };
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::bucket/key");
-        let result = evaluate_scp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_scps(&ctx).unwrap();
 
         // Should be allowed because at least one policy at account level allows S3
         assert!(result.allowed);
@@ -677,7 +682,7 @@ mod tests {
         };
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::bucket/key");
-        let result = evaluate_scp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_scps(&ctx).unwrap();
 
         assert!(!result.allowed);
         assert!(result.explicit_deny);
@@ -715,7 +720,7 @@ mod tests {
         };
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::bucket/key");
-        let result = evaluate_scp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_scps(&ctx).unwrap();
 
         assert!(result.allowed);
     }
@@ -751,7 +756,7 @@ mod tests {
             "dynamodb:GetItem",
             "arn:aws:dynamodb:us-east-1:123456789012:table/Users",
         );
-        let result = evaluate_scp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_scps(&ctx).unwrap();
 
         assert!(!result.allowed);
         assert!(!result.explicit_deny);
@@ -786,7 +791,7 @@ mod tests {
         };
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::bucket/key");
-        let result = evaluate_scp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_scps(&ctx).unwrap();
 
         // Should succeed because empty OU is skipped
         assert!(result.allowed);
@@ -809,7 +814,7 @@ mod tests {
             "ec2:RunInstances",
             "arn:aws:ec2:us-east-1:123456789012:instance/*",
         );
-        let result = evaluate_scp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_scps(&ctx).unwrap();
 
         assert!(!result.allowed);
         assert!(
@@ -839,7 +844,7 @@ mod tests {
         };
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::bucket/key");
-        let result = evaluate_rcp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_rcps(&ctx).unwrap();
 
         assert!(result.allowed);
         assert!(!result.explicit_deny);
@@ -855,7 +860,7 @@ mod tests {
         };
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::bucket/key");
-        let result = evaluate_rcp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_rcps(&ctx).unwrap();
 
         assert!(!result.allowed);
         assert!(result.explicit_deny);
@@ -882,7 +887,7 @@ mod tests {
             "ec2:RunInstances",
             "arn:aws:ec2:us-east-1:123456789012:instance/*",
         );
-        let result = evaluate_rcp_hierarchy(&hierarchy, &ctx).unwrap();
+        let result = hierarchy.evaluate_rcps(&ctx).unwrap();
 
         assert!(result.allowed);
         assert!(!result.explicit_deny);

@@ -5,7 +5,7 @@
 
 use super::ast::{Policy, Statement};
 use crate::error::{Error, Result};
-use crate::service::{ServiceLoader, extract_action_name, extract_service_name, has_wildcard};
+use crate::service::{ActionName, ServiceLoader};
 
 /// A validation warning or error.
 #[derive(Debug, Clone)]
@@ -37,127 +37,133 @@ impl std::fmt::Display for ValidationIssue {
     }
 }
 
-/// Validate a policy document and return any issues found.
-pub fn validate_policy(policy: &Policy) -> Vec<ValidationIssue> {
-    let mut issues = Vec::new();
-
-    // Check policy version
-    if let Some(version) = &policy.version {
-        if version != "2012-10-17" && version != "2008-10-17" {
-            issues.push(ValidationIssue {
-                severity: Severity::Warning,
-                location: "Policy.Version".to_string(),
-                message: format!(
-                    "Unrecognized policy version '{}'. Expected '2012-10-17' or '2008-10-17'.",
-                    version
-                ),
-            });
-        }
-        if version == "2008-10-17" {
-            issues.push(ValidationIssue {
-                severity: Severity::Warning,
-                location: "Policy.Version".to_string(),
-                message:
-                    "Policy version '2008-10-17' is deprecated. Consider upgrading to '2012-10-17'."
-                        .to_string(),
-            });
-        }
-    }
-
-    // Validate each statement
-    for (i, statement) in policy.statement.iter().enumerate() {
-        let location = statement
-            .sid
-            .clone()
-            .unwrap_or_else(|| format!("Statement[{}]", i));
-
-        validate_statement(statement, &location, &mut issues);
-    }
-
-    issues
-}
-
-/// Validate a single statement.
-fn validate_statement(statement: &Statement, location: &str, issues: &mut Vec<ValidationIssue>) {
-    // Check for Action or NotAction
-    if statement.action.is_none() && statement.not_action.is_none() {
-        issues.push(ValidationIssue {
-            severity: Severity::Error,
-            location: location.to_string(),
-            message: "Statement must have either 'Action' or 'NotAction'.".to_string(),
-        });
-    }
-
-    // Check for Resource or NotResource; role trust policy statements may omit it.
-    if statement.resource.is_none()
-        && statement.not_resource.is_none()
-        && !statement.is_trust_statement_without_resource()
-    {
-        issues.push(ValidationIssue {
-            severity: Severity::Error,
-            location: location.to_string(),
-            message: "Statement must have either 'Resource' or 'NotResource'.".to_string(),
-        });
-    }
-
-    // Check for both Action and NotAction (not allowed)
-    if statement.action.is_some() && statement.not_action.is_some() {
-        issues.push(ValidationIssue {
-            severity: Severity::Error,
-            location: location.to_string(),
-            message: "Statement cannot have both 'Action' and 'NotAction'.".to_string(),
-        });
-    }
-
-    // Check for both Resource and NotResource (not allowed)
-    if statement.resource.is_some() && statement.not_resource.is_some() {
-        issues.push(ValidationIssue {
-            severity: Severity::Error,
-            location: location.to_string(),
-            message: "Statement cannot have both 'Resource' and 'NotResource'.".to_string(),
-        });
-    }
-
-    // Check for both Principal and NotPrincipal (not allowed)
-    if statement.principal.is_some() && statement.not_principal.is_some() {
-        issues.push(ValidationIssue {
-            severity: Severity::Error,
-            location: location.to_string(),
-            message: "Statement cannot have both 'Principal' and 'NotPrincipal'.".to_string(),
-        });
-    }
-
-    // Warn about NotAction usage (often misunderstood)
-    if statement.not_action.is_some() {
-        issues.push(ValidationIssue {
-            severity: Severity::Warning,
-            location: location.to_string(),
-            message: "NotAction is used. Ensure this is intentional - it matches ALL actions EXCEPT those listed.".to_string(),
-        });
-    }
-
-    // Warn about NotResource usage
-    if statement.not_resource.is_some() {
-        issues.push(ValidationIssue {
-            severity: Severity::Warning,
-            location: location.to_string(),
-            message: "NotResource is used. Ensure this is intentional - it matches ALL resources EXCEPT those listed.".to_string(),
-        });
-    }
-
-    // Warn about NotPrincipal usage
-    if statement.not_principal.is_some() {
-        issues.push(ValidationIssue {
-            severity: Severity::Warning,
-            location: location.to_string(),
-            message: "NotPrincipal is used. This is rarely needed and can be confusing. Consider using Principal with Conditions instead.".to_string(),
-        });
+impl ValidationIssue {
+    /// True if any of `issues` is an error (not just a warning).
+    pub fn has_errors(issues: &[ValidationIssue]) -> bool {
+        issues.iter().any(|i| i.severity == Severity::Error)
     }
 }
 
-/// Check if all validation issues are warnings (no errors).
-pub fn has_errors(issues: &[ValidationIssue]) -> bool {
-    issues.iter().any(|i| i.severity == Severity::Error)
+impl Policy {
+    /// Validate this policy document and return any issues found.
+    pub fn validate(&self) -> Vec<ValidationIssue> {
+        let mut issues = Vec::new();
+
+        // Check policy version
+        if let Some(version) = &self.version {
+            if version != "2012-10-17" && version != "2008-10-17" {
+                issues.push(ValidationIssue {
+                    severity: Severity::Warning,
+                    location: "Policy.Version".to_string(),
+                    message: format!(
+                        "Unrecognized policy version '{}'. Expected '2012-10-17' or '2008-10-17'.",
+                        version
+                    ),
+                });
+            }
+            if version == "2008-10-17" {
+                issues.push(ValidationIssue {
+                    severity: Severity::Warning,
+                    location: "Policy.Version".to_string(),
+                    message:
+                        "Policy version '2008-10-17' is deprecated. Consider upgrading to '2012-10-17'."
+                            .to_string(),
+                });
+            }
+        }
+
+        // Validate each statement
+        for (i, statement) in self.statement.iter().enumerate() {
+            let location = statement
+                .sid
+                .clone()
+                .unwrap_or_else(|| format!("Statement[{}]", i));
+
+            statement.validate(&location, &mut issues);
+        }
+
+        issues
+    }
+}
+
+impl Statement {
+    /// Validate this statement, adding any issues found to `issues`.
+    fn validate(&self, location: &str, issues: &mut Vec<ValidationIssue>) {
+        // Check for Action or NotAction
+        if self.action.is_none() && self.not_action.is_none() {
+            issues.push(ValidationIssue {
+                severity: Severity::Error,
+                location: location.to_string(),
+                message: "Statement must have either 'Action' or 'NotAction'.".to_string(),
+            });
+        }
+
+        // Check for Resource or NotResource; role trust policy statements may omit it.
+        if self.resource.is_none()
+            && self.not_resource.is_none()
+            && !self.is_trust_statement_without_resource()
+        {
+            issues.push(ValidationIssue {
+                severity: Severity::Error,
+                location: location.to_string(),
+                message: "Statement must have either 'Resource' or 'NotResource'.".to_string(),
+            });
+        }
+
+        // Check for both Action and NotAction (not allowed)
+        if self.action.is_some() && self.not_action.is_some() {
+            issues.push(ValidationIssue {
+                severity: Severity::Error,
+                location: location.to_string(),
+                message: "Statement cannot have both 'Action' and 'NotAction'.".to_string(),
+            });
+        }
+
+        // Check for both Resource and NotResource (not allowed)
+        if self.resource.is_some() && self.not_resource.is_some() {
+            issues.push(ValidationIssue {
+                severity: Severity::Error,
+                location: location.to_string(),
+                message: "Statement cannot have both 'Resource' and 'NotResource'.".to_string(),
+            });
+        }
+
+        // Check for both Principal and NotPrincipal (not allowed)
+        if self.principal.is_some() && self.not_principal.is_some() {
+            issues.push(ValidationIssue {
+                severity: Severity::Error,
+                location: location.to_string(),
+                message: "Statement cannot have both 'Principal' and 'NotPrincipal'.".to_string(),
+            });
+        }
+
+        // Warn about NotAction usage (often misunderstood)
+        if self.not_action.is_some() {
+            issues.push(ValidationIssue {
+                severity: Severity::Warning,
+                location: location.to_string(),
+                message: "NotAction is used. Ensure this is intentional - it matches ALL actions EXCEPT those listed.".to_string(),
+            });
+        }
+
+        // Warn about NotResource usage
+        if self.not_resource.is_some() {
+            issues.push(ValidationIssue {
+                severity: Severity::Warning,
+                location: location.to_string(),
+                message: "NotResource is used. Ensure this is intentional - it matches ALL resources EXCEPT those listed.".to_string(),
+            });
+        }
+
+        // Warn about NotPrincipal usage
+        if self.not_principal.is_some() {
+            issues.push(ValidationIssue {
+                severity: Severity::Warning,
+                location: location.to_string(),
+                message: "NotPrincipal is used. This is rarely needed and can be confusing. Consider using Principal with Conditions instead.".to_string(),
+            });
+        }
+    }
 }
 
 // =============================================================================
@@ -222,23 +228,6 @@ const GLOBAL_CONDITION_KEYS: &[&str] = &[
     "aws:IsMcpServiceAction",
 ];
 
-/// Check if a condition key is a global AWS condition key.
-fn is_global_condition_key(key: &str) -> bool {
-    let key_lower = key.to_lowercase();
-    for global_key in GLOBAL_CONDITION_KEYS {
-        let global_lower = global_key.to_lowercase();
-        if global_lower.ends_with('/') {
-            // Prefix match for tag keys like aws:PrincipalTag/
-            if key_lower.starts_with(&global_lower) {
-                return true;
-            }
-        } else if key_lower == global_lower {
-            return true;
-        }
-    }
-    false
-}
-
 /// Result of validating an action against service definitions.
 #[derive(Debug)]
 pub struct ActionValidationResult {
@@ -259,343 +248,298 @@ pub struct ConditionKeyValidationResult {
     pub error: Option<String>,
 }
 
-/// Validate an action against service definitions.
-///
-/// # Arguments
-/// * `action` - The action string (e.g., "s3:GetObject")
-/// * `loader` - The service loader to use
-///
-/// # Returns
-/// * `Ok(ActionValidationResult)` - Validation result
-/// * `Err` - If the service cannot be loaded (network error, etc.)
-pub fn validate_action(action: &str, loader: &ServiceLoader) -> Result<ActionValidationResult> {
-    // Skip wildcard actions - can't validate patterns like "s3:*"
-    if has_wildcard(action) {
-        return Ok(ActionValidationResult {
+impl ActionValidationResult {
+    fn valid() -> Self {
+        Self {
             valid: true,
             error: None,
             suggestion: None,
-        });
+        }
     }
 
-    let service_name = match extract_service_name(action) {
-        Some(s) => s,
-        None => {
-            return Ok(ActionValidationResult {
-                valid: false,
-                error: Some(format!("Invalid action format: '{}'", action)),
-                suggestion: None,
-            });
+    fn invalid(error: String, suggestion: Option<String>) -> Self {
+        Self {
+            valid: false,
+            error: Some(error),
+            suggestion,
         }
-    };
-
-    let action_name = match extract_action_name(action) {
-        Some(a) => a,
-        None => {
-            return Ok(ActionValidationResult {
-                valid: false,
-                error: Some(format!("Invalid action format: '{}'", action)),
-                suggestion: None,
-            });
-        }
-    };
-
-    // Try to load service definition
-    let service = match loader.load(service_name)? {
-        Some(s) => s,
-        None => {
-            // Service not available - skip validation
-            return Ok(ActionValidationResult {
-                valid: true,
-                error: None,
-                suggestion: None,
-            });
-        }
-    };
-
-    // Check if action exists
-    if service.has_action(action_name) {
-        return Ok(ActionValidationResult {
-            valid: true,
-            error: None,
-            suggestion: None,
-        });
     }
 
-    // Action not found - try to find a similar one
-    let suggestion = find_similar_action(&service.action_names(), action_name);
-
-    Ok(ActionValidationResult {
-        valid: false,
-        error: Some(format!("Unknown action '{}'", action)),
-        suggestion,
-    })
-}
-
-/// Validate a condition key against service definitions for a specific action.
-///
-/// # Arguments
-/// * `key` - The condition key (e.g., "s3:x-amz-acl")
-/// * `action` - The action string (e.g., "s3:GetObject")
-/// * `loader` - The service loader to use
-///
-/// # Returns
-/// * `Ok(ConditionKeyValidationResult)` - Validation result
-pub fn validate_condition_key(
-    key: &str,
-    action: &str,
-    loader: &ServiceLoader,
-) -> Result<ConditionKeyValidationResult> {
-    // Global condition keys are always valid
-    if is_global_condition_key(key) {
-        return Ok(ConditionKeyValidationResult {
-            valid: true,
-            error: None,
-        });
-    }
-
-    // Skip if action has wildcards
-    if has_wildcard(action) {
-        return Ok(ConditionKeyValidationResult {
-            valid: true,
-            error: None,
-        });
-    }
-
-    let service_name = match extract_service_name(action) {
-        Some(s) => s,
-        None => {
-            return Ok(ConditionKeyValidationResult {
-                valid: true,
-                error: None,
-            });
-        }
-    };
-
-    let action_name = match extract_action_name(action) {
-        Some(a) => a,
-        None => {
-            return Ok(ConditionKeyValidationResult {
-                valid: true,
-                error: None,
-            });
-        }
-    };
-
-    // Try to load service definition
-    let service = match loader.load(service_name)? {
-        Some(s) => s,
-        None => {
-            // Service not available - skip validation
-            return Ok(ConditionKeyValidationResult {
-                valid: true,
-                error: None,
-            });
-        }
-    };
-
-    // Get the action definition
-    let action_def = match service.get_action(action_name) {
-        Some(a) => a,
-        None => {
-            // Action not found - skip condition key validation
-            return Ok(ConditionKeyValidationResult {
-                valid: true,
-                error: None,
-            });
-        }
-    };
-
-    // Check if condition key is valid for this action
-    if action_def.has_condition_key(key) {
-        return Ok(ConditionKeyValidationResult {
-            valid: true,
-            error: None,
-        });
-    }
-
-    // Also check service-level condition keys
-    let service_keys: Vec<&str> = service.all_condition_keys();
-    if service_keys.iter().any(|k| k.eq_ignore_ascii_case(key)) {
-        return Ok(ConditionKeyValidationResult {
-            valid: true,
-            error: None,
-        });
-    }
-
-    Ok(ConditionKeyValidationResult {
-        valid: false,
-        error: Some(format!(
-            "Condition key '{}' is not valid for action '{}'",
-            key, action
-        )),
-    })
-}
-
-/// Validate all policies against service definitions.
-///
-/// # Arguments
-/// * `policies` - List of policies to validate
-/// * `request_action` - The action being requested (for condition key validation)
-/// * `loader` - The service loader to use
-///
-/// # Returns
-/// * `Ok(())` - If all validations pass
-/// * `Err(ValidationFailed)` - If any validations fail
-pub fn validate_against_service_definitions(
-    policies: &[&Policy],
-    request_action: &str,
-    loader: &ServiceLoader,
-) -> Result<()> {
-    let mut errors: Vec<String> = Vec::new();
-
-    // Validate the request action
-    let action_result = validate_action(request_action, loader)?;
-    if !action_result.valid {
-        let mut msg = action_result.error.unwrap_or_default();
-        if let Some(suggestion) = action_result.suggestion {
+    /// The error message, with the suggested action name if there is one.
+    fn into_message(self) -> String {
+        let mut msg = self.error.unwrap_or_default();
+        if let Some(suggestion) = self.suggestion {
             msg.push_str(&format!(" - did you mean '{}'?", suggestion));
         }
-        errors.push(msg);
-    }
-
-    // Validate actions in policies
-    for policy in policies {
-        for statement in &policy.statement {
-            // Validate actions
-            if let Some(actions) = &statement.action {
-                for action in actions.to_vec() {
-                    let result = validate_action(action, loader)?;
-                    if !result.valid {
-                        let mut msg = result.error.unwrap_or_default();
-                        if let Some(suggestion) = result.suggestion {
-                            msg.push_str(&format!(" - did you mean '{}'?", suggestion));
-                        }
-                        errors.push(msg);
-                    }
-                }
-            }
-
-            // Validate condition keys against the statement's own actions, mirroring
-            // the per-statement action validation above. A key is valid if it is
-            // valid for at least one action in this statement.
-            if let Some(conditions) = &statement.condition {
-                let statement_actions: Vec<&str> = statement
-                    .action
-                    .as_ref()
-                    .map(|a| a.to_vec())
-                    .unwrap_or_default();
-
-                for key_values in conditions.values() {
-                    for key in key_values.keys() {
-                        // When the statement has no explicit actions (e.g. uses NotAction),
-                        // fall back to validating against the request action so we don't
-                        // silently skip validation entirely.
-                        let actions_to_check: &[&str] = if statement_actions.is_empty() {
-                            std::slice::from_ref(&request_action)
-                        } else {
-                            &statement_actions
-                        };
-
-                        let mut valid_for_any = false;
-                        let mut first_error: Option<String> = None;
-                        for action in actions_to_check {
-                            let result = validate_condition_key(key, action, loader)?;
-                            if result.valid {
-                                valid_for_any = true;
-                                break;
-                            }
-                            if first_error.is_none() {
-                                first_error = result.error;
-                            }
-                        }
-
-                        if !valid_for_any && let Some(error) = first_error {
-                            errors.push(error);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(Error::ValidationFailed(errors))
+        msg
     }
 }
 
-/// Find a similar action name using simple string distance.
-fn find_similar_action(candidates: &[&str], target: &str) -> Option<String> {
-    let target_lower = target.to_lowercase();
-
-    // First, try prefix match
-    for candidate in candidates {
-        if candidate.to_lowercase().starts_with(&target_lower) {
-            return Some(candidate.to_string());
+impl ConditionKeyValidationResult {
+    fn valid() -> Self {
+        Self {
+            valid: true,
+            error: None,
         }
     }
-
-    // Then try substring match
-    for candidate in candidates {
-        if candidate.to_lowercase().contains(&target_lower) {
-            return Some(candidate.to_string());
-        }
-    }
-
-    // Finally, try finding one with lowest edit distance
-    let mut best_match: Option<&str> = None;
-    let mut best_distance = usize::MAX;
-
-    for candidate in candidates {
-        let distance = levenshtein_distance(&target_lower, &candidate.to_lowercase());
-        if distance < best_distance && distance <= 3 {
-            best_distance = distance;
-            best_match = Some(candidate);
-        }
-    }
-
-    best_match.map(|s| s.to_string())
 }
 
-/// Simple Levenshtein distance implementation.
-fn levenshtein_distance(a: &str, b: &str) -> usize {
-    let a_chars: Vec<char> = a.chars().collect();
-    let b_chars: Vec<char> = b.chars().collect();
-    let a_len = a_chars.len();
-    let b_len = b_chars.len();
+/// Validates policies against AWS Service Authorization Reference data.
+pub struct ServiceValidator<'a> {
+    loader: &'a ServiceLoader,
+}
 
-    if a_len == 0 {
-        return b_len;
-    }
-    if b_len == 0 {
-        return a_len;
+impl<'a> ServiceValidator<'a> {
+    /// Create a validator that reads service definitions through `loader`.
+    pub fn new(loader: &'a ServiceLoader) -> Self {
+        Self { loader }
     }
 
-    let mut matrix = vec![vec![0; b_len + 1]; a_len + 1];
+    /// Validate an action (e.g., "s3:GetObject") against service definitions.
+    ///
+    /// Returns `Err` if the service cannot be loaded (network error, etc.).
+    pub fn validate_action(&self, action: &str) -> Result<ActionValidationResult> {
+        let name = ActionName::new(action);
 
-    for (i, row) in matrix.iter_mut().enumerate() {
-        row[0] = i;
-    }
-    for (j, val) in matrix[0].iter_mut().enumerate() {
-        *val = j;
+        // Skip wildcard actions - can't validate patterns like "s3:*"
+        if name.has_wildcard() {
+            return Ok(ActionValidationResult::valid());
+        }
+
+        let (Some(service_name), Some(action_name)) = (name.service(), name.name()) else {
+            return Ok(ActionValidationResult::invalid(
+                format!("Invalid action format: '{}'", action),
+                None,
+            ));
+        };
+
+        // Service not available - skip validation
+        let Some(service) = self.loader.load(service_name)? else {
+            return Ok(ActionValidationResult::valid());
+        };
+
+        if service.has_action(action_name) {
+            return Ok(ActionValidationResult::valid());
+        }
+
+        // Action not found - try to find a similar one
+        Ok(ActionValidationResult::invalid(
+            format!("Unknown action '{}'", action),
+            Self::find_similar_action(&service.action_names(), action_name),
+        ))
     }
 
-    for i in 1..=a_len {
-        for j in 1..=b_len {
-            let cost = if a_chars[i - 1] == b_chars[j - 1] {
-                0
-            } else {
-                1
-            };
-            matrix[i][j] = (matrix[i - 1][j] + 1)
-                .min(matrix[i][j - 1] + 1)
-                .min(matrix[i - 1][j - 1] + cost);
+    /// Validate a condition key (e.g., "s3:x-amz-acl") against service
+    /// definitions for a specific action (e.g., "s3:GetObject").
+    pub fn validate_condition_key(
+        &self,
+        key: &str,
+        action: &str,
+    ) -> Result<ConditionKeyValidationResult> {
+        let name = ActionName::new(action);
+
+        // Global condition keys are always valid; wildcard actions can't be checked
+        if Self::is_global_condition_key(key) || name.has_wildcard() {
+            return Ok(ConditionKeyValidationResult::valid());
+        }
+
+        let (Some(service_name), Some(action_name)) = (name.service(), name.name()) else {
+            return Ok(ConditionKeyValidationResult::valid());
+        };
+
+        // Service not available - skip validation
+        let Some(service) = self.loader.load(service_name)? else {
+            return Ok(ConditionKeyValidationResult::valid());
+        };
+
+        // Action not found - skip condition key validation
+        let Some(action_def) = service.get_action(action_name) else {
+            return Ok(ConditionKeyValidationResult::valid());
+        };
+
+        // Valid for this action, or a service-level condition key
+        if action_def.has_condition_key(key)
+            || service
+                .all_condition_keys()
+                .iter()
+                .any(|k| k.eq_ignore_ascii_case(key))
+        {
+            return Ok(ConditionKeyValidationResult::valid());
+        }
+
+        Ok(ConditionKeyValidationResult {
+            valid: false,
+            error: Some(format!(
+                "Condition key '{}' is not valid for action '{}'",
+                key, action
+            )),
+        })
+    }
+
+    /// Validate all policies against service definitions.
+    ///
+    /// `request_action` is the action being requested (for condition key
+    /// validation). Returns `Err(ValidationFailed)` if any validation fails.
+    pub fn validate_policies(&self, policies: &[&Policy], request_action: &str) -> Result<()> {
+        let mut errors: Vec<String> = Vec::new();
+
+        // Validate the request action
+        let action_result = self.validate_action(request_action)?;
+        if !action_result.valid {
+            errors.push(action_result.into_message());
+        }
+
+        // Validate actions in policies
+        for policy in policies {
+            for statement in &policy.statement {
+                // Validate actions
+                if let Some(actions) = &statement.action {
+                    for action in actions.to_vec() {
+                        let result = self.validate_action(action)?;
+                        if !result.valid {
+                            errors.push(result.into_message());
+                        }
+                    }
+                }
+
+                // Validate condition keys against the statement's own actions, mirroring
+                // the per-statement action validation above. A key is valid if it is
+                // valid for at least one action in this statement.
+                if let Some(conditions) = &statement.condition {
+                    let statement_actions: Vec<&str> = statement
+                        .action
+                        .as_ref()
+                        .map(|a| a.to_vec())
+                        .unwrap_or_default();
+
+                    for key_values in conditions.values() {
+                        for key in key_values.keys() {
+                            // When the statement has no explicit actions (e.g. uses NotAction),
+                            // fall back to validating against the request action so we don't
+                            // silently skip validation entirely.
+                            let actions_to_check: &[&str] = if statement_actions.is_empty() {
+                                std::slice::from_ref(&request_action)
+                            } else {
+                                &statement_actions
+                            };
+
+                            let mut valid_for_any = false;
+                            let mut first_error: Option<String> = None;
+                            for action in actions_to_check {
+                                let result = self.validate_condition_key(key, action)?;
+                                if result.valid {
+                                    valid_for_any = true;
+                                    break;
+                                }
+                                if first_error.is_none() {
+                                    first_error = result.error;
+                                }
+                            }
+
+                            if !valid_for_any && let Some(error) = first_error {
+                                errors.push(error);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(Error::ValidationFailed(errors))
         }
     }
 
-    matrix[a_len][b_len]
+    /// Check if a condition key is a global AWS condition key.
+    fn is_global_condition_key(key: &str) -> bool {
+        let key_lower = key.to_lowercase();
+        for global_key in GLOBAL_CONDITION_KEYS {
+            let global_lower = global_key.to_lowercase();
+            if global_lower.ends_with('/') {
+                // Prefix match for tag keys like aws:PrincipalTag/
+                if key_lower.starts_with(&global_lower) {
+                    return true;
+                }
+            } else if key_lower == global_lower {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Find a similar action name using simple string distance.
+    fn find_similar_action(candidates: &[&str], target: &str) -> Option<String> {
+        let target_lower = target.to_lowercase();
+
+        // First, try prefix match
+        for candidate in candidates {
+            if candidate.to_lowercase().starts_with(&target_lower) {
+                return Some(candidate.to_string());
+            }
+        }
+
+        // Then try substring match
+        for candidate in candidates {
+            if candidate.to_lowercase().contains(&target_lower) {
+                return Some(candidate.to_string());
+            }
+        }
+
+        // Finally, try finding one with lowest edit distance
+        let mut best_match: Option<&str> = None;
+        let mut best_distance = usize::MAX;
+
+        for candidate in candidates {
+            let distance = Self::levenshtein_distance(&target_lower, &candidate.to_lowercase());
+            if distance < best_distance && distance <= 3 {
+                best_distance = distance;
+                best_match = Some(candidate);
+            }
+        }
+
+        best_match.map(|s| s.to_string())
+    }
+
+    /// Simple Levenshtein distance implementation.
+    fn levenshtein_distance(a: &str, b: &str) -> usize {
+        let a_chars: Vec<char> = a.chars().collect();
+        let b_chars: Vec<char> = b.chars().collect();
+        let a_len = a_chars.len();
+        let b_len = b_chars.len();
+
+        if a_len == 0 {
+            return b_len;
+        }
+        if b_len == 0 {
+            return a_len;
+        }
+
+        let mut matrix = vec![vec![0; b_len + 1]; a_len + 1];
+
+        for (i, row) in matrix.iter_mut().enumerate() {
+            row[0] = i;
+        }
+        for (j, val) in matrix[0].iter_mut().enumerate() {
+            *val = j;
+        }
+
+        for i in 1..=a_len {
+            for j in 1..=b_len {
+                let cost = if a_chars[i - 1] == b_chars[j - 1] {
+                    0
+                } else {
+                    1
+                };
+                matrix[i][j] = (matrix[i - 1][j] + 1)
+                    .min(matrix[i][j - 1] + 1)
+                    .min(matrix[i - 1][j - 1] + cost);
+            }
+        }
+
+        matrix[a_len][b_len]
+    }
 }
 
 #[cfg(test)]
@@ -619,7 +563,7 @@ mod tests {
             }"#,
         );
 
-        let issues = validate_policy(&policy);
+        let issues = policy.validate();
         assert!(issues.is_empty());
     }
 
@@ -636,7 +580,7 @@ mod tests {
             }"#,
         );
 
-        let issues = validate_policy(&policy);
+        let issues = policy.validate();
         assert_eq!(issues.len(), 1);
         assert_eq!(issues[0].severity, Severity::Warning);
         assert!(issues[0].message.contains("deprecated"));
@@ -653,8 +597,8 @@ mod tests {
             }"#,
         );
 
-        let issues = validate_policy(&policy);
-        assert!(has_errors(&issues));
+        let issues = policy.validate();
+        assert!(ValidationIssue::has_errors(&issues));
         assert!(issues.iter().any(|i| i.message.contains("Action")));
     }
 
@@ -669,8 +613,8 @@ mod tests {
             }"#,
         );
 
-        let issues = validate_policy(&policy);
-        assert!(has_errors(&issues));
+        let issues = policy.validate();
+        assert!(ValidationIssue::has_errors(&issues));
         assert!(issues.iter().any(|i| i.message.contains("Resource")));
     }
 
@@ -687,8 +631,8 @@ mod tests {
             }"#,
         );
 
-        let issues = validate_policy(&policy);
-        assert!(has_errors(&issues));
+        let issues = policy.validate();
+        assert!(ValidationIssue::has_errors(&issues));
         assert!(
             issues
                 .iter()
@@ -708,8 +652,8 @@ mod tests {
             }"#,
         );
 
-        let issues = validate_policy(&policy);
-        assert!(!has_errors(&issues));
+        let issues = policy.validate();
+        assert!(!ValidationIssue::has_errors(&issues));
         assert!(issues.iter().any(|i| i.message.contains("NotAction")));
     }
 
@@ -725,8 +669,8 @@ mod tests {
             }"#,
         );
 
-        let issues = validate_policy(&policy);
-        assert!(has_errors(&issues));
+        let issues = policy.validate();
+        assert!(ValidationIssue::has_errors(&issues));
         assert!(issues[0].location.contains("MyStatement"));
     }
 
@@ -782,14 +726,17 @@ mod tests {
         // Requesting the S3 action: the KMS statement's condition key must not
         // be validated against S3's service definition.
         assert!(
-            validate_against_service_definitions(&[&policy], "s3:PutObject", &loader).is_ok(),
+            ServiceValidator::new(&loader)
+                .validate_policies(&[&policy], "s3:PutObject")
+                .is_ok(),
             "multi-service policy should pass when requesting s3:PutObject"
         );
 
         // Requesting the KMS action: the S3 statement's condition key must not
         // be validated against KMS's service definition.
         assert!(
-            validate_against_service_definitions(&[&policy], "kms:GenerateDataKey", &loader)
+            ServiceValidator::new(&loader)
+                .validate_policies(&[&policy], "kms:GenerateDataKey")
                 .is_ok(),
             "multi-service policy should pass when requesting kms:GenerateDataKey"
         );

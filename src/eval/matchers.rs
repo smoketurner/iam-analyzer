@@ -8,14 +8,14 @@
 
 use super::condition_eval::{ConditionEvaluator, PolicyValue};
 use super::context::RequestContext;
-use super::variables::resolve_policy_value;
+use super::principal::PrincipalArn;
 use crate::arn::Arn;
-use crate::arn::pattern::glob_match;
+use crate::arn::pattern::Glob;
 use crate::error::Result;
 use crate::policy::action::ActionPattern;
 use crate::policy::{
-    ActionBlock, ConditionBlock, ConditionOperator, Policy, Principal, PrincipalBlock,
-    ResourceBlock, Statement,
+    ActionBlock, Condition, ConditionOperator, Policy, Principal, PrincipalBlock, ResourceBlock,
+    Statement,
 };
 
 use serde::Serialize;
@@ -207,290 +207,30 @@ impl MatchResult {
     }
 }
 
-/// The policy language version that introduced policy variables.
-const VARIABLES_VERSION: &str = "2012-10-17";
+impl Policy {
+    /// The policy language version that introduced policy variables.
+    const VARIABLES_VERSION: &'static str = "2012-10-17";
 
-/// Condition operators whose values can contain policy variables.
-///
-/// AWS: "You can use a policy variable for `Condition` values in any condition
-/// that involves the string operators or the ARN operators ... You can't use a
-/// policy variable with other operators, such as `Numeric`, `Date`, `Boolean`,
-/// `Binary`, `IP Address`, or `Null` operators."
-const VARIABLE_OPERATORS: &[&str] = &[
-    "StringEquals",
-    "StringNotEquals",
-    "StringEqualsIgnoreCase",
-    "StringNotEqualsIgnoreCase",
-    "StringLike",
-    "StringNotLike",
-    "ArnEquals",
-    "ArnNotEquals",
-    "ArnLike",
-    "ArnNotLike",
-];
-
-/// True if the policy's language version supports policy variables.
-///
-/// AWS: variables were introduced in version `2012-10-17`. Without a `Version`
-/// element set to that version, "variables like `${aws:username}` are treated
-/// as literal strings in the policy."
-pub fn policy_supports_variables(policy: &Policy) -> bool {
-    policy.version.as_deref() == Some(VARIABLES_VERSION)
-}
-
-/// Check if a statement of `policy` matches the request.
-///
-/// Policy variables in the statement are substituted only if the policy's
-/// `Version` is `2012-10-17`, as IAM does.
-pub fn policy_statement_matches(
-    policy: &Policy,
-    statement: &Statement,
-    context: &RequestContext,
-) -> Result<MatchResult> {
-    statement_matches_impl(statement, context, policy_supports_variables(policy))
-}
-
-/// Check if a statement matches the request.
-///
-/// Policy variables are always substituted. Use [`policy_statement_matches`]
-/// to honor the policy's `Version` as IAM does.
-pub fn statement_matches(statement: &Statement, context: &RequestContext) -> Result<MatchResult> {
-    statement_matches_impl(statement, context, true)
-}
-
-/// Check if a statement matches the request; `variables` says whether policy
-/// variables are substituted.
-fn statement_matches_impl(
-    statement: &Statement,
-    context: &RequestContext,
-    variables: bool,
-) -> Result<MatchResult> {
-    let mut breakdown = MatchBreakdown::new();
-
-    // 1. Check action match
-    let (action_match, action_detail) = match (&statement.action, &statement.not_action) {
-        (Some(action), None) => {
-            let patterns = action.to_vec().join(", ");
-            let matched = action_matches(action, &context.action)?;
-            (
-                matched,
-                format!("Action '{}' vs pattern [{}]", context.action, patterns),
-            )
-        }
-        (None, Some(not_action)) => {
-            let patterns = not_action.to_vec().join(", ");
-            let matched = !action_matches(not_action, &context.action)?;
-            (
-                matched,
-                format!("Action '{}' vs NotAction [{}]", context.action, patterns),
-            )
-        }
-        _ => {
-            let bd = breakdown.with_action(false, "No Action or NotAction in statement");
-            return Ok(MatchResult::not_matched(
-                "Statement has no Action or NotAction",
-                bd,
-            ));
-        }
-    };
-    breakdown = breakdown.with_action(action_match, &action_detail);
-
-    if !action_match {
-        return Ok(MatchResult::not_matched(
-            format!("Action '{}' does not match", context.action),
-            breakdown,
-        ));
+    /// True if the policy's language version supports policy variables.
+    ///
+    /// AWS: variables were introduced in version `2012-10-17`. Without a `Version`
+    /// element set to that version, "variables like `${aws:username}` are treated
+    /// as literal strings in the policy."
+    pub fn supports_variables(&self) -> bool {
+        self.version.as_deref() == Some(Self::VARIABLES_VERSION)
     }
 
-    // 2. Check resource match
-    let (resource_match, resource_detail) = match (&statement.resource, &statement.not_resource) {
-        (Some(resource), None) => {
-            let patterns = resource.to_vec().join(", ");
-            let matched = resource_matches(resource, &context.resource, context, variables)?;
-            (
-                matched,
-                format!("Resource '{}' vs pattern [{}]", context.resource, patterns),
-            )
-        }
-        (None, Some(not_resource)) => {
-            let patterns = not_resource.to_vec().join(", ");
-            let matched = !resource_matches(not_resource, &context.resource, context, variables)?;
-            (
-                matched,
-                format!(
-                    "Resource '{}' vs NotResource [{}]",
-                    context.resource, patterns
-                ),
-            )
-        }
-        // A role trust policy statement has a Principal and no Resource: the
-        // role it is attached to is the resource.
-        (None, None) if statement.is_trust_statement_without_resource() => (
-            true,
-            "No Resource element (trust policy): applies to the attached role".to_string(),
-        ),
-        _ => {
-            let bd = breakdown.with_resource(false, "No Resource or NotResource in statement");
-            return Ok(MatchResult::not_matched(
-                "Statement has no Resource or NotResource",
-                bd,
-            ));
-        }
-    };
-    breakdown = breakdown.with_resource(resource_match, &resource_detail);
-
-    if !resource_match {
-        return Ok(MatchResult::not_matched(
-            format!("Resource '{}' does not match", context.resource),
-            breakdown,
-        ));
+    /// Check if `statement` of this policy matches the request.
+    ///
+    /// Policy variables in the statement are substituted only if the policy's
+    /// `Version` is `2012-10-17`, as IAM does.
+    pub fn statement_matches(
+        &self,
+        statement: &Statement,
+        context: &RequestContext,
+    ) -> Result<MatchResult> {
+        statement.matches_with(context, self.supports_variables())
     }
-
-    // 3. Check principal match (if present - only for resource-based policies)
-    if let Some(principal) = &statement.principal {
-        let principal_match = principal_matches(principal, context)?;
-        let principal_detail = format!(
-            "Principal {:?} vs {:?}",
-            context.principal_arn.as_deref().unwrap_or("(none)"),
-            principal
-        );
-        breakdown = breakdown.with_principal(principal_match, principal_detail);
-        if !principal_match {
-            return Ok(MatchResult::not_matched(
-                "Principal does not match",
-                breakdown,
-            ));
-        }
-    }
-    if let Some(not_principal) = &statement.not_principal {
-        let principal_match = principal_matches(not_principal, context)?;
-        let principal_detail = format!(
-            "Principal {:?} vs NotPrincipal {:?}",
-            context.principal_arn.as_deref().unwrap_or("(none)"),
-            not_principal
-        );
-        // For NotPrincipal, if it matches, we should NOT match the statement
-        breakdown = breakdown.with_principal(!principal_match, principal_detail);
-        if principal_match {
-            return Ok(MatchResult::not_matched(
-                "NotPrincipal excludes this principal",
-                breakdown,
-            ));
-        }
-    }
-
-    // 4. Check condition match (if present)
-    if let Some(conditions) = &statement.condition {
-        let (condition_match, condition_details) =
-            conditions_match_with_details(conditions, context, variables)?;
-        for detail in condition_details {
-            breakdown.add_condition(detail);
-        }
-        breakdown = breakdown.with_conditions_result(condition_match);
-
-        if !condition_match {
-            let missing_keys = breakdown.missing_keys();
-            let detail_msg = if !missing_keys.is_empty() {
-                format!(
-                    "Condition not satisfied (missing keys: {})",
-                    missing_keys.join(", ")
-                )
-            } else {
-                "Condition not satisfied".to_string()
-            };
-            return Ok(MatchResult::not_matched(detail_msg, breakdown));
-        }
-    }
-
-    Ok(MatchResult::matched(
-        "All statement elements match",
-        breakdown,
-    ))
-}
-
-/// Check if the action block matches the request action.
-///
-/// For the `"*"` wildcard shortcut, the request action must still be a valid
-/// `service:action` string. This mirrors `ActionPattern::matches`, which parses
-/// the request action and returns `false` for malformed strings.
-fn action_matches(action_block: &ActionBlock, request_action: &str) -> Result<bool> {
-    let patterns = action_block.to_vec();
-
-    for pattern_str in patterns {
-        // Handle "*" wildcard — but only for well-formed `service:action` strings.
-        // Delegating to ActionPattern::parse ensures consistent validation: the
-        // parse call fails for anything without exactly one colon and non-empty
-        // parts on both sides, so malformed actions are rejected here just as
-        // they are in the non-wildcard path below.
-        if pattern_str == "*" {
-            return Ok(ActionPattern::parse(request_action).is_ok());
-        }
-
-        // Parse and match
-        if let Ok(pattern) = ActionPattern::parse(pattern_str)
-            && pattern.matches(request_action)
-        {
-            return Ok(true);
-        }
-    }
-
-    Ok(false)
-}
-
-/// Check if the resource block matches the request resource.
-///
-/// With `variables`, policy variables in each pattern are substituted. A
-/// pattern with a variable that has no value matches no resource (AWS: "the
-/// resource that includes a policy variable with no value will not match any
-/// resource").
-fn resource_matches(
-    resource_block: &ResourceBlock,
-    request_resource: &str,
-    context: &RequestContext,
-    variables: bool,
-) -> Result<bool> {
-    let patterns = resource_block.to_vec();
-
-    for pattern_str in patterns {
-        // Resolve any policy variables in the pattern. `${*}` and `${?}`
-        // resolve to a literal `*` and `?`, not wildcards.
-        let value = if variables {
-            match resolve_policy_value(pattern_str, context) {
-                Some(value) => value,
-                None => continue,
-            }
-        } else {
-            PolicyValue::new(pattern_str)
-        };
-        let resolved = value.glob();
-
-        // Handle "*" wildcard
-        if resolved.is_match_all() {
-            return Ok(true);
-        }
-
-        // Match segment by segment as an ARN pattern (a request resource that
-        // isn't an ARN never matches one); if the pattern isn't an ARN pattern,
-        // fall back to a simple glob match.
-        let matched = if resolved.is_arn_pattern() {
-            Arn::parse(request_resource)
-                .ok()
-                .and_then(|arn| resolved.matches_arn(&arn))
-                .unwrap_or(false)
-        } else {
-            resolved.matches(request_resource)
-        };
-        if matched {
-            return Ok(true);
-        }
-    }
-
-    Ok(false)
-}
-
-/// Check if the principal block matches the request principal.
-fn principal_matches(principal_block: &PrincipalBlock, context: &RequestContext) -> Result<bool> {
-    principal_matches_impl(principal_block, context, true)
 }
 
 /// How a resource-based policy statement's `Principal` grants to the caller.
@@ -505,250 +245,461 @@ pub enum PrincipalGrant {
     Direct,
 }
 
-/// Classify how a statement whose principal already matched grants to the caller.
-pub fn classify_principal_grant(statement: &Statement, context: &RequestContext) -> PrincipalGrant {
-    let Some(block) = &statement.principal else {
-        return PrincipalGrant::Other;
-    };
-    if let (PrincipalBlock::Map(map), Some(caller)) = (block, &context.principal_arn) {
-        let is_user_or_session = caller.contains(":user/")
-            || caller.contains(":assumed-role/")
-            || caller.contains(":federated-user/");
-        let names_caller = map
-            .iter()
-            .any(|(t, p)| t.eq_ignore_ascii_case("AWS") && p.to_vec().iter().any(|v| *v == caller));
-        if is_user_or_session && names_caller {
-            return PrincipalGrant::Direct;
-        }
+impl Statement {
+    /// Check if this statement matches the request.
+    ///
+    /// Policy variables are always substituted. Use
+    /// [`Policy::statement_matches`] to honor the policy's `Version` as IAM does.
+    pub fn matches(&self, context: &RequestContext) -> Result<MatchResult> {
+        self.matches_with(context, true)
     }
-    if principal_matches_impl(block, context, false).unwrap_or(false) {
-        PrincipalGrant::Other
-    } else {
-        PrincipalGrant::Account
-    }
-}
 
-fn principal_matches_impl(
-    principal_block: &PrincipalBlock,
-    context: &RequestContext,
-    allow_account: bool,
-) -> Result<bool> {
-    match principal_block {
-        PrincipalBlock::Wildcard(s) if s == "*" => Ok(true),
-        PrincipalBlock::Wildcard(_) => Ok(false),
-        PrincipalBlock::Map(map) => {
-            // Check each principal type
-            for (principal_type, principals) in map {
-                if principal_type_matches(principal_type, principals, context, allow_account)? {
-                    return Ok(true);
-                }
+    /// Check if this statement matches the request; `variables` says whether
+    /// policy variables are substituted.
+    fn matches_with(&self, context: &RequestContext, variables: bool) -> Result<MatchResult> {
+        let mut breakdown = MatchBreakdown::new();
+
+        // 1. Check action match
+        let (action_match, action_detail) = match (&self.action, &self.not_action) {
+            (Some(action), None) => {
+                let patterns = action.to_vec().join(", ");
+                let matched = action.matches(&context.action)?;
+                (
+                    matched,
+                    format!("Action '{}' vs pattern [{}]", context.action, patterns),
+                )
             }
-            Ok(false)
-        }
-    }
-}
-
-/// Extract the account ID from a root ARN like "arn:aws:iam::123456789012:root".
-/// Returns None if the ARN is not a root ARN.
-fn extract_root_account_from_arn(arn: &str) -> Option<&str> {
-    // Root ARN format: arn:aws:iam::ACCOUNT:root
-    // or: arn:aws-cn:iam::ACCOUNT:root, arn:aws-us-gov:iam::ACCOUNT:root
-    if !arn.ends_with(":root") {
-        return None;
-    }
-
-    let parts: Vec<&str> = arn.split(':').collect();
-    // ARN parts: arn:partition:service:region:account:resource
-    // For IAM root: arn:aws:iam::ACCOUNT:root (6 parts, region is empty)
-    if parts.len() == 6 && parts[0] == "arn" && parts[2] == "iam" && parts[5] == "root" {
-        let account = parts[4];
-        if !account.is_empty() {
-            return Some(account);
-        }
-    }
-    None
-}
-
-/// Check if a specific principal type matches.
-fn principal_type_matches(
-    principal_type: &str,
-    principals: &Principal,
-    context: &RequestContext,
-    allow_account: bool,
-) -> Result<bool> {
-    let principal_values = principals.to_vec();
-
-    for value in principal_values {
-        if value == "*" {
-            return Ok(true);
-        }
-
-        match principal_type.to_uppercase().as_str() {
-            "AWS" => {
-                // Can be account ID, ARN, or "*"
-                if let Some(principal_arn) = &context.principal_arn {
-                    // Check if it matches the full ARN
-                    if glob_match(value, principal_arn) {
-                        return Ok(true);
-                    }
-                    // A role ARN in Principal covers that role's sessions. AWS:
-                    // "When you specify a role principal in a resource-based
-                    // policy, the effective permissions for the principal are
-                    // limited by any policy types that limit permissions for the
-                    // role" (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html).
-                    if super::principal::session_is_of_role(principal_arn, value) {
-                        return Ok(true);
-                    }
-                }
-
-                // Check if principal account matches
-                if let Some(account) = &context.principal_account
-                    && allow_account
-                {
-                    // Direct account ID match
-                    if value == *account {
-                        return Ok(true);
-                    }
-
-                    // If policy specifies arn:aws:iam::ACCOUNT:root, it matches ANY principal from that account
-                    // Parse the root ARN pattern: arn:aws:iam::ACCOUNT:root or arn:aws-*:iam::ACCOUNT:root
-                    if let Some(root_account) = extract_root_account_from_arn(value)
-                        && root_account == *account
-                    {
-                        return Ok(true);
-                    }
-                }
+            (None, Some(not_action)) => {
+                let patterns = not_action.to_vec().join(", ");
+                let matched = !not_action.matches(&context.action)?;
+                (
+                    matched,
+                    format!("Action '{}' vs NotAction [{}]", context.action, patterns),
+                )
             }
-            "SERVICE" => {
-                // Service principals like "s3.amazonaws.com"
-                if let Some(ctx_service) = context.get_condition_value("aws:principalservicename") {
-                    for svc in &ctx_service {
-                        if glob_match(value, svc) {
-                            return Ok(true);
-                        }
-                    }
-                }
+            _ => {
+                let bd = breakdown.with_action(false, "No Action or NotAction in statement");
+                return Ok(MatchResult::not_matched(
+                    "Statement has no Action or NotAction",
+                    bd,
+                ));
             }
-            "FEDERATED" => {
-                // Federated identity providers
-                if let Some(ctx_fed) = context.get_condition_value("aws:federatedprovider") {
-                    for fed in &ctx_fed {
-                        if glob_match(value, fed) {
-                            return Ok(true);
-                        }
-                    }
-                }
-            }
-            "CANONICALUSER" => {
-                // S3 canonical user ID
-                if let Some(ctx_canonical) = context.get_context_key("aws:canonicaluser") {
-                    for canonical in ctx_canonical {
-                        if value == canonical {
-                            return Ok(true);
-                        }
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
+        };
+        breakdown = breakdown.with_action(action_match, &action_detail);
 
-    Ok(false)
-}
-
-/// Check if all conditions in the condition block are satisfied.
-#[allow(dead_code)]
-fn conditions_match(conditions: &ConditionBlock, context: &RequestContext) -> Result<bool> {
-    let (matched, _) = conditions_match_with_details(conditions, context, true)?;
-    Ok(matched)
-}
-
-/// Check if all conditions in the condition block are satisfied, returning detailed results.
-///
-/// With `variables`, policy variables are substituted in the values of string
-/// and ARN operators. A value with a variable that has no value is null.
-fn conditions_match_with_details(
-    conditions: &ConditionBlock,
-    context: &RequestContext,
-    variables: bool,
-) -> Result<(bool, Vec<ConditionMatchDetail>)> {
-    let mut details = Vec::new();
-    let mut all_matched = true;
-
-    // All condition operators must match (AND logic)
-    for (operator, condition_map) in conditions {
-        for (key, values) in condition_map {
-            // Get context values for this key
-            let context_values = get_condition_context_values(key, context);
-
-            // Convert condition values to strings
-            // Note: With #[serde(untagged)], arrays may be parsed as Single(Array(...))
-            // so we need to handle that case specially
-            let policy_values: Vec<String> = match values {
-                crate::policy::Condition::Single(v) => {
-                    // If the single value is actually an array, expand it
-                    if let serde_json::Value::Array(arr) = v {
-                        arr.iter().map(value_to_string).collect()
-                    } else {
-                        vec![value_to_string(v)]
-                    }
-                }
-                crate::policy::Condition::Multiple(vs) => vs.iter().map(value_to_string).collect(),
-            };
-
-            // Resolve variables in policy values, for the operators that allow them
-            let substitute = variables
-                && VARIABLE_OPERATORS.contains(&ConditionOperator::parse(operator).base.as_str());
-            let resolved: Vec<PolicyValue> = policy_values
-                .iter()
-                .map(|v| {
-                    if substitute {
-                        resolve_policy_value(v, context).unwrap_or_else(|| PolicyValue::null(v))
-                    } else {
-                        PolicyValue::new(v.as_str())
-                    }
-                })
-                .collect();
-
-            // Evaluate the condition
-            let matched =
-                ConditionEvaluator::evaluate_values(operator, context_values.as_ref(), &resolved)?;
-            let resolved_values: Vec<String> =
-                resolved.iter().map(|v| v.text().to_string()).collect();
-
-            // Record the detail
-            details.push(ConditionMatchDetail::new(
-                operator.to_string(),
-                key.clone(),
-                resolved_values,
-                context_values.clone(),
-                matched,
+        if !action_match {
+            return Ok(MatchResult::not_matched(
+                format!("Action '{}' does not match", context.action),
+                breakdown,
             ));
+        }
 
-            if !matched {
-                all_matched = false;
+        // 2. Check resource match
+        let (resource_match, resource_detail) = match (&self.resource, &self.not_resource) {
+            (Some(resource), None) => {
+                let patterns = resource.to_vec().join(", ");
+                let matched = resource.matches(context, variables)?;
+                (
+                    matched,
+                    format!("Resource '{}' vs pattern [{}]", context.resource, patterns),
+                )
             }
+            (None, Some(not_resource)) => {
+                let patterns = not_resource.to_vec().join(", ");
+                let matched = !not_resource.matches(context, variables)?;
+                (
+                    matched,
+                    format!(
+                        "Resource '{}' vs NotResource [{}]",
+                        context.resource, patterns
+                    ),
+                )
+            }
+            // A role trust policy statement has a Principal and no Resource: the
+            // role it is attached to is the resource.
+            (None, None) if self.is_trust_statement_without_resource() => (
+                true,
+                "No Resource element (trust policy): applies to the attached role".to_string(),
+            ),
+            _ => {
+                let bd = breakdown.with_resource(false, "No Resource or NotResource in statement");
+                return Ok(MatchResult::not_matched(
+                    "Statement has no Resource or NotResource",
+                    bd,
+                ));
+            }
+        };
+        breakdown = breakdown.with_resource(resource_match, &resource_detail);
+
+        if !resource_match {
+            return Ok(MatchResult::not_matched(
+                format!("Resource '{}' does not match", context.resource),
+                breakdown,
+            ));
+        }
+
+        // 3. Check principal match (if present - only for resource-based policies)
+        if let Some(principal) = &self.principal {
+            let principal_match = principal.matches(context, true)?;
+            let principal_detail = format!(
+                "Principal {:?} vs {:?}",
+                context.principal_arn.as_deref().unwrap_or("(none)"),
+                principal
+            );
+            breakdown = breakdown.with_principal(principal_match, principal_detail);
+            if !principal_match {
+                return Ok(MatchResult::not_matched(
+                    "Principal does not match",
+                    breakdown,
+                ));
+            }
+        }
+        if let Some(not_principal) = &self.not_principal {
+            let principal_match = not_principal.matches(context, true)?;
+            let principal_detail = format!(
+                "Principal {:?} vs NotPrincipal {:?}",
+                context.principal_arn.as_deref().unwrap_or("(none)"),
+                not_principal
+            );
+            // For NotPrincipal, if it matches, we should NOT match the statement
+            breakdown = breakdown.with_principal(!principal_match, principal_detail);
+            if principal_match {
+                return Ok(MatchResult::not_matched(
+                    "NotPrincipal excludes this principal",
+                    breakdown,
+                ));
+            }
+        }
+
+        // 4. Check condition match (if present)
+        if let Some(conditions) = &self.condition {
+            let (condition_match, condition_details) =
+                Self::conditions_match(conditions, context, variables)?;
+            for detail in condition_details {
+                breakdown.add_condition(detail);
+            }
+            breakdown = breakdown.with_conditions_result(condition_match);
+
+            if !condition_match {
+                let missing_keys = breakdown.missing_keys();
+                let detail_msg = if !missing_keys.is_empty() {
+                    format!(
+                        "Condition not satisfied (missing keys: {})",
+                        missing_keys.join(", ")
+                    )
+                } else {
+                    "Condition not satisfied".to_string()
+                };
+                return Ok(MatchResult::not_matched(detail_msg, breakdown));
+            }
+        }
+
+        Ok(MatchResult::matched(
+            "All statement elements match",
+            breakdown,
+        ))
+    }
+
+    /// Classify how this statement, whose principal already matched, grants to
+    /// the caller.
+    pub fn principal_grant(&self, context: &RequestContext) -> PrincipalGrant {
+        let Some(block) = &self.principal else {
+            return PrincipalGrant::Other;
+        };
+        if let (PrincipalBlock::Map(map), Some(caller)) = (block, &context.principal_arn) {
+            let names_caller = map.iter().any(|(t, p)| {
+                t.eq_ignore_ascii_case("AWS") && p.to_vec().iter().any(|v| *v == caller)
+            });
+            if PrincipalArn::new(caller).is_user_or_session() && names_caller {
+                return PrincipalGrant::Direct;
+            }
+        }
+        if block.matches(context, false).unwrap_or(false) {
+            PrincipalGrant::Other
+        } else {
+            PrincipalGrant::Account
         }
     }
 
-    Ok((all_matched, details))
+    /// Check if all conditions in the condition block are satisfied, returning
+    /// detailed results.
+    ///
+    /// With `variables`, policy variables are substituted in the values of string
+    /// and ARN operators. A value with a variable that has no value is null.
+    fn conditions_match(
+        conditions: &crate::policy::ConditionBlock,
+        context: &RequestContext,
+        variables: bool,
+    ) -> Result<(bool, Vec<ConditionMatchDetail>)> {
+        let mut details = Vec::new();
+        let mut all_matched = true;
+
+        // All condition operators must match (AND logic)
+        for (operator, condition_map) in conditions {
+            for (key, values) in condition_map {
+                // Get context values for this key
+                let context_values = context.get_condition_value(key);
+
+                let policy_values = values.to_strings();
+
+                // Resolve variables in policy values, for the operators that allow them
+                let substitute =
+                    variables && ConditionOperator::parse(operator).supports_variables();
+                let resolved: Vec<PolicyValue> = policy_values
+                    .iter()
+                    .map(|v| {
+                        if substitute {
+                            PolicyValue::resolve(v, context).unwrap_or_else(|| PolicyValue::null(v))
+                        } else {
+                            PolicyValue::new(v.as_str())
+                        }
+                    })
+                    .collect();
+
+                // Evaluate the condition
+                let matched = ConditionEvaluator::evaluate_values(
+                    operator,
+                    context_values.as_ref(),
+                    &resolved,
+                )?;
+                let resolved_values: Vec<String> =
+                    resolved.iter().map(|v| v.text().to_string()).collect();
+
+                // Record the detail
+                details.push(ConditionMatchDetail::new(
+                    operator.to_string(),
+                    key.clone(),
+                    resolved_values,
+                    context_values.clone(),
+                    matched,
+                ));
+
+                if !matched {
+                    all_matched = false;
+                }
+            }
+        }
+
+        Ok((all_matched, details))
+    }
 }
 
-/// Get context values for a condition key.
-///
-/// Delegates to the unified context bags lookup via `RequestContext::get_condition_value()`.
-fn get_condition_context_values(key: &str, context: &RequestContext) -> Option<Vec<String>> {
-    context.get_condition_value(key)
+impl ActionBlock {
+    /// Check if this action block matches the request action.
+    ///
+    /// For the `"*"` wildcard shortcut, the request action must still be a valid
+    /// `service:action` string. This mirrors `ActionPattern::matches`, which parses
+    /// the request action and returns `false` for malformed strings.
+    pub(crate) fn matches(&self, request_action: &str) -> Result<bool> {
+        let patterns = self.to_vec();
+
+        for pattern_str in patterns {
+            // Handle "*" wildcard — but only for well-formed `service:action` strings.
+            // Delegating to ActionPattern::parse ensures consistent validation: the
+            // parse call fails for anything without exactly one colon and non-empty
+            // parts on both sides, so malformed actions are rejected here just as
+            // they are in the non-wildcard path below.
+            if pattern_str == "*" {
+                return Ok(ActionPattern::parse(request_action).is_ok());
+            }
+
+            // Parse and match
+            if let Ok(pattern) = ActionPattern::parse(pattern_str)
+                && pattern.matches(request_action)
+            {
+                return Ok(true);
+            }
+        }
+
+        Ok(false)
+    }
 }
 
-/// Convert a JSON value to a string for comparison.
-fn value_to_string(value: &serde_json::Value) -> String {
-    match value {
-        serde_json::Value::String(s) => s.clone(),
-        serde_json::Value::Number(n) => n.to_string(),
-        serde_json::Value::Bool(b) => b.to_string(),
-        serde_json::Value::Null => String::new(),
-        other => other.to_string(),
+impl ResourceBlock {
+    /// Check if this resource block matches the request resource.
+    ///
+    /// With `variables`, policy variables in each pattern are substituted. A
+    /// pattern with a variable that has no value matches no resource (AWS: "the
+    /// resource that includes a policy variable with no value will not match any
+    /// resource").
+    pub(crate) fn matches(&self, context: &RequestContext, variables: bool) -> Result<bool> {
+        let patterns = self.to_vec();
+
+        for pattern_str in patterns {
+            // Resolve any policy variables in the pattern. `${*}` and `${?}`
+            // resolve to a literal `*` and `?`, not wildcards.
+            let value = if variables {
+                match PolicyValue::resolve(pattern_str, context) {
+                    Some(value) => value,
+                    None => continue,
+                }
+            } else {
+                PolicyValue::new(pattern_str)
+            };
+            let resolved = value.glob();
+
+            // Handle "*" wildcard
+            if resolved.is_match_all() {
+                return Ok(true);
+            }
+
+            // Match segment by segment as an ARN pattern (a request resource that
+            // isn't an ARN never matches one); if the pattern isn't an ARN pattern,
+            // fall back to a simple glob match.
+            let matched = if resolved.is_arn_pattern() {
+                Arn::parse(&context.resource)
+                    .ok()
+                    .and_then(|arn| resolved.matches_arn(&arn))
+                    .unwrap_or(false)
+            } else {
+                resolved.matches(&context.resource)
+            };
+            if matched {
+                return Ok(true);
+            }
+        }
+
+        Ok(false)
+    }
+}
+
+impl PrincipalBlock {
+    /// Check if this principal block matches the request principal.
+    ///
+    /// With `allow_account` false, an account principal (account ID or
+    /// `:root` ARN) does not count as a match.
+    pub(crate) fn matches(&self, context: &RequestContext, allow_account: bool) -> Result<bool> {
+        match self {
+            PrincipalBlock::Wildcard(s) if s == "*" => Ok(true),
+            PrincipalBlock::Wildcard(_) => Ok(false),
+            PrincipalBlock::Map(map) => {
+                // Check each principal type
+                for (principal_type, principals) in map {
+                    if principals.matches(principal_type, context, allow_account)? {
+                        return Ok(true);
+                    }
+                }
+                Ok(false)
+            }
+        }
+    }
+}
+
+impl Principal {
+    /// Check if these principals, listed under `principal_type` (`AWS`,
+    /// `Service`, ...), match the request principal.
+    fn matches(
+        &self,
+        principal_type: &str,
+        context: &RequestContext,
+        allow_account: bool,
+    ) -> Result<bool> {
+        let principal_values = self.to_vec();
+
+        for value in principal_values {
+            if value == "*" {
+                return Ok(true);
+            }
+
+            match principal_type.to_uppercase().as_str() {
+                "AWS" => {
+                    // Can be account ID, ARN, or "*"
+                    if let Some(principal_arn) = &context.principal_arn {
+                        // Check if it matches the full ARN
+                        if Glob::new(value).matches(principal_arn) {
+                            return Ok(true);
+                        }
+                        // A role ARN in Principal covers that role's sessions. AWS:
+                        // "When you specify a role principal in a resource-based
+                        // policy, the effective permissions for the principal are
+                        // limited by any policy types that limit permissions for the
+                        // role" (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html).
+                        if PrincipalArn::new(principal_arn).is_session_of_role(value) {
+                            return Ok(true);
+                        }
+                    }
+
+                    // Check if principal account matches
+                    if let Some(account) = &context.principal_account
+                        && allow_account
+                    {
+                        // Direct account ID match
+                        if value == *account {
+                            return Ok(true);
+                        }
+
+                        // If policy specifies arn:aws:iam::ACCOUNT:root, it matches ANY principal from that account
+                        // Parse the root ARN pattern: arn:aws:iam::ACCOUNT:root or arn:aws-*:iam::ACCOUNT:root
+                        if let Some(root_account) = PrincipalArn::new(value).root_account()
+                            && root_account == *account
+                        {
+                            return Ok(true);
+                        }
+                    }
+                }
+                "SERVICE" => {
+                    // Service principals like "s3.amazonaws.com"
+                    if let Some(ctx_service) =
+                        context.get_condition_value("aws:principalservicename")
+                    {
+                        for svc in &ctx_service {
+                            if Glob::new(value).matches(svc) {
+                                return Ok(true);
+                            }
+                        }
+                    }
+                }
+                "FEDERATED" => {
+                    // Federated identity providers
+                    if let Some(ctx_fed) = context.get_condition_value("aws:federatedprovider") {
+                        for fed in &ctx_fed {
+                            if Glob::new(value).matches(fed) {
+                                return Ok(true);
+                            }
+                        }
+                    }
+                }
+                "CANONICALUSER" => {
+                    // S3 canonical user ID
+                    if let Some(ctx_canonical) = context.get_context_key("aws:canonicaluser") {
+                        for canonical in ctx_canonical {
+                            if value == canonical {
+                                return Ok(true);
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        Ok(false)
+    }
+}
+
+impl Condition {
+    /// The condition values as strings, for comparison.
+    ///
+    /// With `#[serde(untagged)]`, an array may be parsed as `Single(Array(...))`,
+    /// which is expanded here.
+    pub fn to_strings(&self) -> Vec<String> {
+        match self {
+            Condition::Single(serde_json::Value::Array(values)) | Condition::Multiple(values) => {
+                values.iter().map(Self::value_to_string).collect()
+            }
+            Condition::Single(value) => vec![Self::value_to_string(value)],
+        }
+    }
+
+    /// Convert a JSON value to a string for comparison.
+    fn value_to_string(value: &serde_json::Value) -> String {
+        match value {
+            serde_json::Value::String(s) => s.clone(),
+            serde_json::Value::Number(n) => n.to_string(),
+            serde_json::Value::Bool(b) => b.to_string(),
+            serde_json::Value::Null => String::new(),
+            other => other.to_string(),
+        }
     }
 }
 
@@ -776,15 +727,15 @@ mod tests {
     #[test]
     fn test_action_exact_match() {
         let action_block = ActionBlock::Single("s3:GetObject".to_string());
-        assert!(action_matches(&action_block, "s3:GetObject").unwrap());
-        assert!(!action_matches(&action_block, "s3:PutObject").unwrap());
+        assert!(action_block.matches("s3:GetObject").unwrap());
+        assert!(!action_block.matches("s3:PutObject").unwrap());
     }
 
     #[test]
     fn test_action_wildcard_all() {
         let action_block = ActionBlock::Single("*".to_string());
-        assert!(action_matches(&action_block, "s3:GetObject").unwrap());
-        assert!(action_matches(&action_block, "ec2:RunInstances").unwrap());
+        assert!(action_block.matches("s3:GetObject").unwrap());
+        assert!(action_block.matches("ec2:RunInstances").unwrap());
     }
 
     #[test]
@@ -792,37 +743,37 @@ mod tests {
         let action_block = ActionBlock::Single("*".to_string());
 
         // Valid actions should match
-        assert!(action_matches(&action_block, "s3:GetObject").unwrap());
-        assert!(action_matches(&action_block, "custom:MyAction").unwrap());
-        assert!(action_matches(&action_block, "s3:GetObjct").unwrap()); // typo but valid format
+        assert!(action_block.matches("s3:GetObject").unwrap());
+        assert!(action_block.matches("custom:MyAction").unwrap());
+        assert!(action_block.matches("s3:GetObjct").unwrap()); // typo but valid format
 
         // Invalid format should NOT match
-        assert!(!action_matches(&action_block, "invalid").unwrap());
+        assert!(!action_block.matches("invalid").unwrap());
     }
 
     #[test]
     fn test_action_wildcard_service() {
         let action_block = ActionBlock::Single("s3:*".to_string());
-        assert!(action_matches(&action_block, "s3:GetObject").unwrap());
-        assert!(action_matches(&action_block, "s3:PutObject").unwrap());
-        assert!(!action_matches(&action_block, "ec2:RunInstances").unwrap());
+        assert!(action_block.matches("s3:GetObject").unwrap());
+        assert!(action_block.matches("s3:PutObject").unwrap());
+        assert!(!action_block.matches("ec2:RunInstances").unwrap());
     }
 
     #[test]
     fn test_action_wildcard_prefix() {
         let action_block = ActionBlock::Single("s3:Get*".to_string());
-        assert!(action_matches(&action_block, "s3:GetObject").unwrap());
-        assert!(action_matches(&action_block, "s3:GetBucketLocation").unwrap());
-        assert!(!action_matches(&action_block, "s3:PutObject").unwrap());
+        assert!(action_block.matches("s3:GetObject").unwrap());
+        assert!(action_block.matches("s3:GetBucketLocation").unwrap());
+        assert!(!action_block.matches("s3:PutObject").unwrap());
     }
 
     #[test]
     fn test_action_multiple() {
         let action_block =
             ActionBlock::Multiple(vec!["s3:GetObject".to_string(), "s3:PutObject".to_string()]);
-        assert!(action_matches(&action_block, "s3:GetObject").unwrap());
-        assert!(action_matches(&action_block, "s3:PutObject").unwrap());
-        assert!(!action_matches(&action_block, "s3:DeleteObject").unwrap());
+        assert!(action_block.matches("s3:GetObject").unwrap());
+        assert!(action_block.matches("s3:PutObject").unwrap());
+        assert!(!action_block.matches("s3:DeleteObject").unwrap());
     }
 
     // ===================
@@ -833,30 +784,30 @@ mod tests {
     fn test_resource_exact_match() {
         let resource_block = ResourceBlock::Single("arn:aws:s3:::my-bucket".to_string());
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket");
-        assert!(resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
+        assert!(resource_block.matches(&ctx, true).unwrap());
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::other-bucket");
-        assert!(!resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
+        assert!(!resource_block.matches(&ctx, true).unwrap());
     }
 
     #[test]
     fn test_resource_wildcard_all() {
         let resource_block = ResourceBlock::Single("*".to_string());
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket/file.txt");
-        assert!(resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
+        assert!(resource_block.matches(&ctx, true).unwrap());
     }
 
     #[test]
     fn test_resource_wildcard_suffix() {
         let resource_block = ResourceBlock::Single("arn:aws:s3:::my-bucket/*".to_string());
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket/file.txt");
-        assert!(resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
+        assert!(resource_block.matches(&ctx, true).unwrap());
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket/path/to/file.txt");
-        assert!(resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
+        assert!(resource_block.matches(&ctx, true).unwrap());
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::other-bucket/file.txt");
-        assert!(!resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
+        assert!(!resource_block.matches(&ctx, true).unwrap());
     }
 
     #[test]
@@ -869,7 +820,7 @@ mod tests {
             .principal_account("123456789012")
             .build()
             .unwrap();
-        assert!(resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
+        assert!(resource_block.matches(&ctx, true).unwrap());
 
         let ctx = RequestContext::builder()
             .action("s3:GetObject")
@@ -877,7 +828,7 @@ mod tests {
             .principal_account("123456789012")
             .build()
             .unwrap();
-        assert!(!resource_matches(&resource_block, &ctx.resource, &ctx, true).unwrap());
+        assert!(!resource_block.matches(&ctx, true).unwrap());
     }
 
     // ===================
@@ -897,7 +848,7 @@ mod tests {
         );
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket/file.txt");
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
     }
 
@@ -914,7 +865,7 @@ mod tests {
         );
 
         let ctx = make_context("s3:PutObject", "arn:aws:s3:::my-bucket/file.txt");
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(!result.matches);
         assert!(result.details.contains("Action"));
     }
@@ -932,7 +883,7 @@ mod tests {
         );
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::other-bucket/file.txt");
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(!result.matches);
         assert!(result.details.contains("Resource"));
     }
@@ -951,11 +902,11 @@ mod tests {
 
         // NotAction: anything except s3:GetObject
         let ctx = make_context("s3:PutObject", "arn:aws:s3:::my-bucket/file.txt");
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket/file.txt");
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(!result.matches);
     }
 
@@ -973,11 +924,11 @@ mod tests {
 
         // NotResource: anything except protected-bucket
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::other-bucket/file.txt");
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::protected-bucket/file.txt");
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(!result.matches);
     }
 
@@ -1004,7 +955,7 @@ mod tests {
             .principal_account("123456789012")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
 
         let ctx = RequestContext::builder()
@@ -1013,7 +964,7 @@ mod tests {
             .principal_account("999999999999")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(!result.matches);
     }
 
@@ -1040,7 +991,7 @@ mod tests {
             .context_key("aws:SourceIp", "192.168.1.100")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
 
         let ctx = RequestContext::builder()
@@ -1049,7 +1000,7 @@ mod tests {
             .context_key("aws:SourceIp", "10.0.0.1")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(!result.matches);
     }
 
@@ -1067,7 +1018,7 @@ mod tests {
         );
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::bucket/key");
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
     }
 
@@ -1092,7 +1043,7 @@ mod tests {
             .principal_account("123456789012")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
 
         let ctx = RequestContext::builder()
@@ -1101,7 +1052,7 @@ mod tests {
             .principal_account("999999999999")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(!result.matches);
     }
 
@@ -1126,7 +1077,7 @@ mod tests {
             .principal_arn("arn:aws:iam::123456789012:user/johndoe")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
 
         let ctx = RequestContext::builder()
@@ -1135,7 +1086,7 @@ mod tests {
             .principal_arn("arn:aws:iam::123456789012:user/alice")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(!result.matches);
     }
 
@@ -1168,7 +1119,7 @@ mod tests {
             .principal_account("123456789012")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
     }
 
@@ -1196,7 +1147,7 @@ mod tests {
             .principal_account("123456789012")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
     }
 
@@ -1224,7 +1175,7 @@ mod tests {
             .principal_account("999999999999")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(!result.matches);
     }
 
@@ -1252,7 +1203,7 @@ mod tests {
             .principal_account("123456789012")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
     }
 
@@ -1280,7 +1231,7 @@ mod tests {
             .principal_account("123456789012")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
     }
 
@@ -1308,7 +1259,7 @@ mod tests {
             .context_key("aws:principalservicename", "lambda.amazonaws.com")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
     }
 
@@ -1335,7 +1286,7 @@ mod tests {
             .context_key("aws:principalservicename", "ec2.amazonaws.com")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
     }
 
@@ -1363,7 +1314,7 @@ mod tests {
             .principal_service_name("lambda.amazonaws.com")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
     }
 
@@ -1391,7 +1342,7 @@ mod tests {
             .federated_provider("cognito-identity.amazonaws.com")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
     }
 
@@ -1422,7 +1373,7 @@ mod tests {
             .principal_account("111111111111")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
 
         // User from second account should match
@@ -1433,7 +1384,7 @@ mod tests {
             .principal_account("222222222222")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(result.matches);
 
         // User from third account should NOT match
@@ -1444,7 +1395,7 @@ mod tests {
             .principal_account("333333333333")
             .build()
             .unwrap();
-        let result = statement_matches(&policy.statement[0], &ctx).unwrap();
+        let result = policy.statement[0].matches(&ctx).unwrap();
         assert!(!result.matches);
     }
 
@@ -1456,13 +1407,9 @@ mod tests {
             ))
             .unwrap()
         };
-        assert!(policy_supports_variables(&policy(
-            r#""Version": "2012-10-17","#
-        )));
-        assert!(!policy_supports_variables(&policy(
-            r#""Version": "2008-10-17","#
-        )));
-        assert!(!policy_supports_variables(&policy("")));
+        assert!(policy(r#""Version": "2012-10-17","#).supports_variables());
+        assert!(!policy(r#""Version": "2008-10-17","#).supports_variables());
+        assert!(!policy("").supports_variables());
     }
 
     #[test]
@@ -1484,7 +1431,9 @@ mod tests {
             .resource("arn:aws:s3:::bucket-${aws:PrincipalTag/team}")
             .build()
             .unwrap();
-        let result = policy_statement_matches(&policy, &policy.statement[0], &ctx).unwrap();
+        let result = policy
+            .statement_matches(&policy.statement[0], &ctx)
+            .unwrap();
         assert!(result.matches);
     }
 
@@ -1506,7 +1455,9 @@ mod tests {
             .resource("arn:aws:s3:::bucket/${anything}")
             .build()
             .unwrap();
-        let result = policy_statement_matches(&policy, &policy.statement[0], &ctx).unwrap();
+        let result = policy
+            .statement_matches(&policy.statement[0], &ctx)
+            .unwrap();
         assert!(result.matches);
     }
 }

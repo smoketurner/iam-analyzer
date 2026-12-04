@@ -7,5 +7,5 @@
 pub mod pattern;
 mod types;
 
-pub use pattern::{ArnPattern, glob_match};
+pub use pattern::{ArnPattern, Glob};
 pub use types::Arn;

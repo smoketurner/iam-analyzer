@@ -16,6 +16,10 @@ Never implement or change IAM behavior from memory. Before changing evaluation l
 
 If no decisive AWS sentence exists, do not change the behavior. Conveniences that are not AWS behavior (e.g. deriving `aws:RequestedRegion` from the resource ARN) must be labeled as assumptions in the code.
 
+## Code Style
+
+Model the domain with structs, enums and named types, and put behavior in `impl` blocks on them. Avoid free-standing helper functions: a new helper belongs as a method or associated function on the type it works with (for example `PrincipalArn::is_service_linked_role`, `Statement::matches`, `BaseOperator::is_negated`). Prefer an enum over matching on strings (`BaseOperator` rather than `"StringEquals"`). The only free functions in `src/` are `main` and `cli::run`.
+
 ## Build Commands
 
 ```bash

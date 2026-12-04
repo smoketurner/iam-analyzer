@@ -3,7 +3,7 @@
 //! IAM action format: `service:action_name`
 //! Supports wildcards: `*` (zero or more) and `?` (exactly one)
 
-use crate::arn::pattern::glob_match;
+use crate::arn::pattern::Glob;
 use crate::error::{Error, Result};
 
 /// A parsed action pattern.
@@ -100,10 +100,11 @@ impl ActionPattern {
 
         // Match service pattern (case-insensitive for service names)
         let service_match =
-            glob_match(&self.service.to_lowercase(), &target.service.to_lowercase());
+            Glob::new(&self.service.to_lowercase()).matches(&target.service.to_lowercase());
 
         // Match action pattern (case-insensitive for action names)
-        let action_match = glob_match(&self.action.to_lowercase(), &target.action.to_lowercase());
+        let action_match =
+            Glob::new(&self.action.to_lowercase()).matches(&target.action.to_lowercase());
 
         service_match && action_match
     }

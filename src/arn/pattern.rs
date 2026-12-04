@@ -96,11 +96,11 @@ impl ArnPattern {
     /// assert!(!pattern.matches(&other));
     /// ```
     pub fn matches(&self, arn: &super::Arn) -> bool {
-        glob_match(&self.partition, &arn.partition)
-            && glob_match(&self.service, &arn.service)
-            && glob_match(&self.region, &arn.region)
-            && glob_match(&self.account, &arn.account)
-            && glob_match(&self.resource, &arn.resource)
+        Glob::new(&self.partition).matches(&arn.partition)
+            && Glob::new(&self.service).matches(&arn.service)
+            && Glob::new(&self.region).matches(&arn.region)
+            && Glob::new(&self.account).matches(&arn.account)
+            && Glob::new(&self.resource).matches(&arn.resource)
     }
 
     /// Check if a string ARN matches this pattern (parses the ARN first).
@@ -141,18 +141,6 @@ impl std::str::FromStr for ArnPattern {
     fn from_str(s: &str) -> Result<Self> {
         Self::parse(s)
     }
-}
-
-/// Match a glob pattern against text.
-///
-/// Supports:
-/// - `*` - matches zero or more characters
-/// - `?` - matches exactly one character
-///
-/// Uses an iterative two-pointer algorithm to avoid the O(2^n) blowup of
-/// naive recursive backtracking on adversarial patterns like `*a*a*a*...*X`.
-pub fn glob_match(pattern: &str, text: &str) -> bool {
-    Glob::new(pattern).matches(text)
 }
 
 /// One element of a compiled [`Glob`].
@@ -221,9 +209,13 @@ impl Glob {
     }
 
     /// Check whether `text` matches this pattern.
+    ///
+    /// `*` matches zero or more characters and `?` exactly one. Uses an
+    /// iterative two-pointer algorithm to avoid the O(2^n) blowup of naive
+    /// recursive backtracking on adversarial patterns like `*a*a*a*...*X`.
     pub fn matches(&self, text: &str) -> bool {
         let text: Vec<char> = text.chars().collect();
-        glob_match_tokens(&self.tokens, &text)
+        Self::match_tokens(&self.tokens, &text)
     }
 
     /// Split on literal `:` characters into at most `n` parts; the last part
@@ -283,61 +275,61 @@ impl Glob {
         ];
         Some(parts[1..].iter().zip(fields).all(|(pattern, field)| {
             let text: Vec<char> = field.chars().collect();
-            glob_match_tokens(pattern, &text)
+            Self::match_tokens(pattern, &text)
         }))
     }
-}
 
-/// Iterative two-pointer glob matcher.
-///
-/// Tracks the position of the last `*` in the pattern (`star_pat`) and the
-/// text position at the time that `*` was consumed (`star_txt`).  When a
-/// mismatch occurs we backtrack only to those two saved positions, advancing
-/// `star_txt` by one — equivalent to letting the last `*` absorb one more
-/// character.  This gives O(|pattern| * |text|) worst-case (two-pass) rather
-/// than O(2^n) for pathological inputs.
-fn glob_match_tokens(pattern: &[GlobToken], text: &[char]) -> bool {
-    let mut pi = 0usize; // pattern index
-    let mut ti = 0usize; // text index
-    let mut star_pat: Option<usize> = None; // index of last '*' in pattern
-    let mut star_txt = 0usize; // text index when '*' was seen
+    /// Iterative two-pointer glob matcher.
+    ///
+    /// Tracks the position of the last `*` in the pattern (`star_pat`) and the
+    /// text position at the time that `*` was consumed (`star_txt`).  When a
+    /// mismatch occurs we backtrack only to those two saved positions, advancing
+    /// `star_txt` by one — equivalent to letting the last `*` absorb one more
+    /// character.  This gives O(|pattern| * |text|) worst-case (two-pass) rather
+    /// than O(2^n) for pathological inputs.
+    fn match_tokens(pattern: &[GlobToken], text: &[char]) -> bool {
+        let mut pi = 0usize; // pattern index
+        let mut ti = 0usize; // text index
+        let mut star_pat: Option<usize> = None; // index of last '*' in pattern
+        let mut star_txt = 0usize; // text index when '*' was seen
 
-    while ti < text.len() {
-        match pattern.get(pi) {
-            Some(GlobToken::AnyOne) => {
-                pi += 1;
-                ti += 1;
-            }
-            Some(GlobToken::Char(c)) if *c == text[ti] => {
-                pi += 1;
-                ti += 1;
-            }
-            Some(GlobToken::AnyMany) => {
-                // '*' can match zero or more characters; record this position and
-                // try matching zero characters first (do not advance ti yet).
-                star_pat = Some(pi);
-                star_txt = ti;
-                pi += 1;
-            }
-            _ => match star_pat {
-                Some(sp) => {
-                    // Mismatch — backtrack: let the previously seen '*' consume one
-                    // more text character and retry from just after that '*'.
-                    star_txt += 1;
-                    ti = star_txt;
-                    pi = sp + 1;
+        while ti < text.len() {
+            match pattern.get(pi) {
+                Some(GlobToken::AnyOne) => {
+                    pi += 1;
+                    ti += 1;
                 }
-                None => return false,
-            },
+                Some(GlobToken::Char(c)) if *c == text[ti] => {
+                    pi += 1;
+                    ti += 1;
+                }
+                Some(GlobToken::AnyMany) => {
+                    // '*' can match zero or more characters; record this position and
+                    // try matching zero characters first (do not advance ti yet).
+                    star_pat = Some(pi);
+                    star_txt = ti;
+                    pi += 1;
+                }
+                _ => match star_pat {
+                    Some(sp) => {
+                        // Mismatch — backtrack: let the previously seen '*' consume one
+                        // more text character and retry from just after that '*'.
+                        star_txt += 1;
+                        ti = star_txt;
+                        pi = sp + 1;
+                    }
+                    None => return false,
+                },
+            }
         }
-    }
 
-    // Consume any trailing '*'s in the pattern (they match the empty suffix).
-    while pattern.get(pi) == Some(&GlobToken::AnyMany) {
-        pi += 1;
-    }
+        // Consume any trailing '*'s in the pattern (they match the empty suffix).
+        while pattern.get(pi) == Some(&GlobToken::AnyMany) {
+            pi += 1;
+        }
 
-    pi == pattern.len()
+        pi == pattern.len()
+    }
 }
 
 #[cfg(test)]
@@ -351,93 +343,93 @@ mod tests {
 
     #[test]
     fn test_glob_exact_match() {
-        assert!(glob_match("hello", "hello"));
-        assert!(!glob_match("hello", "world"));
-        assert!(!glob_match("hello", "hell"));
-        assert!(!glob_match("hell", "hello"));
+        assert!(Glob::new("hello").matches("hello"));
+        assert!(!Glob::new("hello").matches("world"));
+        assert!(!Glob::new("hello").matches("hell"));
+        assert!(!Glob::new("hell").matches("hello"));
     }
 
     #[test]
     fn test_glob_empty() {
-        assert!(glob_match("", ""));
-        assert!(!glob_match("", "a"));
-        assert!(!glob_match("a", ""));
+        assert!(Glob::new("").matches(""));
+        assert!(!Glob::new("").matches("a"));
+        assert!(!Glob::new("a").matches(""));
     }
 
     #[test]
     fn test_glob_star_basic() {
-        assert!(glob_match("*", ""));
-        assert!(glob_match("*", "anything"));
-        assert!(glob_match("*", "a/b/c"));
+        assert!(Glob::new("*").matches(""));
+        assert!(Glob::new("*").matches("anything"));
+        assert!(Glob::new("*").matches("a/b/c"));
     }
 
     #[test]
     fn test_glob_star_prefix() {
-        assert!(glob_match("prefix*", "prefix"));
-        assert!(glob_match("prefix*", "prefix-suffix"));
-        assert!(glob_match("prefix*", "prefixanything"));
-        assert!(!glob_match("prefix*", "notprefix"));
+        assert!(Glob::new("prefix*").matches("prefix"));
+        assert!(Glob::new("prefix*").matches("prefix-suffix"));
+        assert!(Glob::new("prefix*").matches("prefixanything"));
+        assert!(!Glob::new("prefix*").matches("notprefix"));
     }
 
     #[test]
     fn test_glob_star_suffix() {
-        assert!(glob_match("*suffix", "suffix"));
-        assert!(glob_match("*suffix", "prefix-suffix"));
-        assert!(glob_match("*suffix", "anythingsuffix"));
-        assert!(!glob_match("*suffix", "suffixnot"));
+        assert!(Glob::new("*suffix").matches("suffix"));
+        assert!(Glob::new("*suffix").matches("prefix-suffix"));
+        assert!(Glob::new("*suffix").matches("anythingsuffix"));
+        assert!(!Glob::new("*suffix").matches("suffixnot"));
     }
 
     #[test]
     fn test_glob_star_middle() {
-        assert!(glob_match("pre*fix", "prefix"));
-        assert!(glob_match("pre*fix", "pre-middle-fix"));
-        assert!(glob_match("pre*fix", "preANYTHINGfix"));
-        assert!(!glob_match("pre*fix", "pre"));
-        assert!(!glob_match("pre*fix", "fix"));
+        assert!(Glob::new("pre*fix").matches("prefix"));
+        assert!(Glob::new("pre*fix").matches("pre-middle-fix"));
+        assert!(Glob::new("pre*fix").matches("preANYTHINGfix"));
+        assert!(!Glob::new("pre*fix").matches("pre"));
+        assert!(!Glob::new("pre*fix").matches("fix"));
     }
 
     #[test]
     fn test_glob_multiple_stars() {
-        assert!(glob_match("*/*", "a/b"));
-        assert!(glob_match("*/*", "anything/else"));
-        assert!(glob_match("**", "anything"));
-        assert!(glob_match("a*b*c", "abc"));
-        assert!(glob_match("a*b*c", "aXXbYYc"));
+        assert!(Glob::new("*/*").matches("a/b"));
+        assert!(Glob::new("*/*").matches("anything/else"));
+        assert!(Glob::new("**").matches("anything"));
+        assert!(Glob::new("a*b*c").matches("abc"));
+        assert!(Glob::new("a*b*c").matches("aXXbYYc"));
     }
 
     #[test]
     fn test_glob_question_mark() {
-        assert!(glob_match("?", "a"));
-        assert!(glob_match("?", "X"));
-        assert!(!glob_match("?", ""));
-        assert!(!glob_match("?", "ab"));
+        assert!(Glob::new("?").matches("a"));
+        assert!(Glob::new("?").matches("X"));
+        assert!(!Glob::new("?").matches(""));
+        assert!(!Glob::new("?").matches("ab"));
     }
 
     #[test]
     fn test_glob_question_mark_multiple() {
-        assert!(glob_match("???", "abc"));
-        assert!(glob_match("???", "123"));
-        assert!(!glob_match("???", "ab"));
-        assert!(!glob_match("???", "abcd"));
+        assert!(Glob::new("???").matches("abc"));
+        assert!(Glob::new("???").matches("123"));
+        assert!(!Glob::new("???").matches("ab"));
+        assert!(!Glob::new("???").matches("abcd"));
     }
 
     #[test]
     fn test_glob_question_and_star() {
-        assert!(glob_match("?*", "a"));
-        assert!(glob_match("?*", "abc"));
-        assert!(!glob_match("?*", ""));
-        assert!(glob_match("*?", "a"));
-        assert!(glob_match("*?", "abc"));
-        assert!(!glob_match("*?", ""));
+        assert!(Glob::new("?*").matches("a"));
+        assert!(Glob::new("?*").matches("abc"));
+        assert!(!Glob::new("?*").matches(""));
+        assert!(Glob::new("*?").matches("a"));
+        assert!(Glob::new("*?").matches("abc"));
+        assert!(!Glob::new("*?").matches(""));
     }
 
     #[test]
     fn test_glob_complex_patterns() {
-        assert!(glob_match("user/*", "user/johndoe"));
-        assert!(glob_match("user/*", "user/"));
-        assert!(!glob_match("user/*", "user"));
-        assert!(glob_match("bucket/*/file.txt", "bucket/any/file.txt"));
-        assert!(!glob_match("bucket/*/file.txt", "bucket/file.txt"));
+        assert!(Glob::new("user/*").matches("user/johndoe"));
+        assert!(Glob::new("user/*").matches("user/"));
+        assert!(!Glob::new("user/*").matches("user"));
+        assert!(Glob::new("bucket/*/file.txt").matches("bucket/any/file.txt"));
+        assert!(!Glob::new("bucket/*/file.txt").matches("bucket/file.txt"));
     }
 
     // ===================
@@ -597,7 +589,7 @@ mod tests {
         let pattern = "*a*a*a*a*a*a*a*a*a*a*a*X";
         let text = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"; // 35 a's
         let start = std::time::Instant::now();
-        let result = glob_match(pattern, text);
+        let result = Glob::new(pattern).matches(text);
         let elapsed = start.elapsed();
         assert!(!result, "pattern should not match text without trailing X");
         assert!(

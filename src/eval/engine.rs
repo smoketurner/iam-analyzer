@@ -4,10 +4,7 @@
 
 use super::context::RequestContext;
 use super::decision::{EvaluationResult, PolicyType, ReasoningStep};
-use super::hierarchy::{
-    check_allows, check_explicit_deny, evaluate_rcp_hierarchy, evaluate_scp_hierarchy,
-};
-use super::matchers::{PrincipalGrant, classify_principal_grant, policy_statement_matches};
+use super::matchers::PrincipalGrant;
 use crate::error::Result;
 use crate::policy::{Effect, Policy};
 
@@ -328,7 +325,7 @@ impl EvaluationEngine {
                 };
                 all_reasoning.push(step);
             } else {
-                let result = evaluate_scp_hierarchy(scp_hierarchy, context)?;
+                let result = scp_hierarchy.evaluate_scps(context)?;
                 all_reasoning.extend(result.reasoning);
 
                 if result.explicit_deny {
@@ -352,7 +349,7 @@ impl EvaluationEngine {
         if !context.is_service_linked_role
             && let Some(rcp_hierarchy) = &policies.rcp_hierarchy
         {
-            let result = evaluate_rcp_hierarchy(rcp_hierarchy, context)?;
+            let result = rcp_hierarchy.evaluate_rcps(context)?;
             all_reasoning.extend(result.reasoning);
 
             if result.explicit_deny {
@@ -373,7 +370,7 @@ impl EvaluationEngine {
 
         // Step 4: Check VPC endpoint policies (if present)
         if !policies.vpc_endpoint_policies.is_empty() {
-            let (has_allow, reasoning) = check_allows(
+            let (has_allow, reasoning) = NamedPolicy::check_allows(
                 &policies.vpc_endpoint_policies,
                 context,
                 PolicyType::VpcEndpoint,
@@ -406,9 +403,9 @@ impl EvaluationEngine {
         if !policies.permission_boundaries.is_empty()
             && !is_anonymous
             && !direct_grant
-            && !is_root_user(context)
+            && !context.is_root_user()
         {
-            let (has_allow, reasoning) = check_allows(
+            let (has_allow, reasoning) = NamedPolicy::check_allows(
                 &policies.permission_boundaries,
                 context,
                 PolicyType::PermissionBoundary,
@@ -426,7 +423,7 @@ impl EvaluationEngine {
         // Step 6: Check session policies (if present)
         // Anonymous requests bypass session policies (no session)
         if !policies.session_policies.is_empty() && !is_anonymous && !direct_grant {
-            let (has_allow, reasoning) = check_allows(
+            let (has_allow, reasoning) = NamedPolicy::check_allows(
                 &policies.session_policies,
                 context,
                 PolicyType::SessionPolicy,
@@ -449,7 +446,7 @@ impl EvaluationEngine {
         // "SCPs affect all users and roles in attached accounts, including the
         // root user" (https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html).
         let identity_allow = self.check_identity_allows(context, policies, &mut all_reasoning)?
-            || is_root_user(context);
+            || context.is_root_user();
         all_reasoning.extend(resource_reasoning);
 
         let action_lower = context.action.to_lowercase();
@@ -565,7 +562,7 @@ impl EvaluationEngine {
                 .collect();
 
             if let Some((policy, sid, reasoning)) =
-                check_explicit_deny(&all_scps, context, PolicyType::Scp)?
+                NamedPolicy::check_explicit_deny(&all_scps, context, PolicyType::Scp)?
             {
                 return Ok(Some((PolicyType::Scp, policy, sid, reasoning)));
             }
@@ -586,14 +583,14 @@ impl EvaluationEngine {
                 .collect();
 
             if let Some((policy, sid, reasoning)) =
-                check_explicit_deny(&all_rcps, context, PolicyType::Rcp)?
+                NamedPolicy::check_explicit_deny(&all_rcps, context, PolicyType::Rcp)?
             {
                 return Ok(Some((PolicyType::Rcp, policy, sid, reasoning)));
             }
         }
 
         // Check VPC endpoint policies (still apply to anonymous - network level)
-        if let Some((policy, sid, reasoning)) = check_explicit_deny(
+        if let Some((policy, sid, reasoning)) = NamedPolicy::check_explicit_deny(
             &policies.vpc_endpoint_policies,
             context,
             PolicyType::VpcEndpoint,
@@ -603,7 +600,7 @@ impl EvaluationEngine {
 
         // Check identity policies (skip for anonymous - no identity)
         if !is_anonymous
-            && let Some((policy, sid, reasoning)) = check_explicit_deny(
+            && let Some((policy, sid, reasoning)) = NamedPolicy::check_explicit_deny(
                 &policies.identity_policies,
                 context,
                 PolicyType::IdentityBased,
@@ -613,7 +610,7 @@ impl EvaluationEngine {
         }
 
         // Check resource policies (applies to anonymous)
-        if let Some((policy, sid, reasoning)) = check_explicit_deny(
+        if let Some((policy, sid, reasoning)) = NamedPolicy::check_explicit_deny(
             &policies.resource_policies,
             context,
             PolicyType::ResourceBased,
@@ -623,7 +620,7 @@ impl EvaluationEngine {
 
         // Check permission boundaries (skip for anonymous - no principal)
         if !is_anonymous
-            && let Some((policy, sid, reasoning)) = check_explicit_deny(
+            && let Some((policy, sid, reasoning)) = NamedPolicy::check_explicit_deny(
                 &policies.permission_boundaries,
                 context,
                 PolicyType::PermissionBoundary,
@@ -639,7 +636,7 @@ impl EvaluationEngine {
 
         // Check session policies (skip for anonymous - no session)
         if !is_anonymous
-            && let Some((policy, sid, reasoning)) = check_explicit_deny(
+            && let Some((policy, sid, reasoning)) = NamedPolicy::check_explicit_deny(
                 &policies.session_policies,
                 context,
                 PolicyType::SessionPolicy,
@@ -664,8 +661,7 @@ impl EvaluationEngine {
                     continue;
                 }
 
-                let match_result =
-                    policy_statement_matches(&named_policy.policy, statement, context)?;
+                let match_result = named_policy.policy.statement_matches(statement, context)?;
 
                 let step = ReasoningStep {
                     policy_type: PolicyType::IdentityBased,
@@ -702,8 +698,7 @@ impl EvaluationEngine {
                     continue;
                 }
 
-                let match_result =
-                    policy_statement_matches(&named_policy.policy, statement, context)?;
+                let match_result = named_policy.policy.statement_matches(statement, context)?;
 
                 reasoning.push(ReasoningStep {
                     policy_type: PolicyType::ResourceBased,
@@ -716,7 +711,7 @@ impl EvaluationEngine {
                 });
 
                 if match_result.matches {
-                    grant = grant.max(Some(classify_principal_grant(statement, context)));
+                    grant = grant.max(Some(statement.principal_grant(context)));
                 }
             }
         }
@@ -725,11 +720,35 @@ impl EvaluationEngine {
     }
 }
 
-/// True if the caller is an account root user (`arn:...:iam::ACCOUNT:root`).
-fn is_root_user(context: &RequestContext) -> bool {
-    context.principal_arn.as_deref().is_some_and(|arn| {
-        arn.starts_with("arn:") && arn.ends_with(":root") && arn.contains(":iam::")
-    })
+impl OrganizationHierarchy {
+    /// True if no policies are attached at any level.
+    pub fn is_empty(&self) -> bool {
+        self.policies().next().is_none()
+    }
+
+    /// Every policy in the hierarchy, from the root down to the account.
+    pub fn policies(&self) -> impl Iterator<Item = &NamedPolicy> {
+        self.root_policies
+            .iter()
+            .chain(self.ou_policies.iter().flat_map(|ou| &ou.policies))
+            .chain(&self.account_policies)
+    }
+}
+
+impl PolicySet {
+    /// Every policy document in the set, including SCP and RCP hierarchies.
+    pub fn all_policies(&self) -> Vec<&Policy> {
+        self.identity_policies
+            .iter()
+            .chain(&self.resource_policies)
+            .chain(&self.permission_boundaries)
+            .chain(&self.session_policies)
+            .chain(&self.vpc_endpoint_policies)
+            .chain(self.scp_hierarchy.iter().flat_map(|h| h.policies()))
+            .chain(self.rcp_hierarchy.iter().flat_map(|h| h.policies()))
+            .map(|named| &named.policy)
+            .collect()
+    }
 }
 
 impl NamedPolicy {
