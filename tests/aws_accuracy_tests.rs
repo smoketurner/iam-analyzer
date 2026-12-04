@@ -15,6 +15,8 @@
 //! - reference_policies_elements_statement.html (Statement object or array)
 //! - reference-arns.html, the fault-isolation whitepaper's partitions.html, and the
 //!   docs.aws.eu / docs.amazonaws.cn editions (partitions, service principal domains)
+//! - Not AWS documentation: botocore partitions.json and aws-cdk principals.ts /
+//!   region-info default.ts (isolated partitions, which the public docs omit)
 //! - Organizations: orgs_manage_policies_scps.html, orgs_manage_policies_rcps.html,
 //!   orgs_manage_policies_rcps_evaluation.html (SCP/RCP exemptions, RCPFullAWSAccess)
 
@@ -433,4 +435,20 @@ fn eusc_account_principal_matches_callers_in_that_account() {
 fn china_service_principal_domain_is_recognized() {
     assert!(Partition::AwsCn.has_service_principal("ecs.amazonaws.com.cn"));
     assert!(!Partition::Aws.has_service_principal("ecs.amazonaws.com.cn"));
+}
+
+#[test]
+fn isolated_partitions_are_modeled() {
+    for (name, partition) in [
+        ("aws-iso", Partition::AwsIso),
+        ("aws-iso-b", Partition::AwsIsoB),
+        ("aws-iso-e", Partition::AwsIsoE),
+        ("aws-iso-f", Partition::AwsIsoF),
+    ] {
+        let arn = Arn::parse(&format!("arn:{name}:iam::111122223333:role/R")).unwrap();
+        assert_eq!(arn.known_partition(), Some(partition));
+        assert!(partition.has_service_principal("ec2.amazonaws.com"));
+    }
+    assert!(Partition::AwsIso.has_service_principal("config.c2s.ic.gov"));
+    assert!(Partition::AwsIsoB.has_service_principal("dms.sc2s.sgov.gov"));
 }

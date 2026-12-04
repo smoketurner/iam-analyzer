@@ -85,7 +85,7 @@ impl Arn {
         })
     }
 
-    /// The partition, if it is one in AWS's public documentation.
+    /// The partition, if it is a known one.
     pub fn known_partition(&self) -> Option<super::Partition> {
         super::Partition::parse(&self.partition)
     }

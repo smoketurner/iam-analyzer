@@ -16,6 +16,12 @@ use std::fmt;
 /// and the AWS European Sovereign Cloud User Guide gives its ARN syntax as
 /// `arn:aws-eusc`
 /// (<https://docs.aws.eu/esc/latest/userguide/endpoints.html>).
+///
+/// The isolated partitions (`aws-iso`, `aws-iso-b`, `aws-iso-e`, `aws-iso-f`)
+/// are not in AWS's public documentation. They are taken from AWS-maintained
+/// source instead: the AWS SDK's partition data
+/// (<https://github.com/boto/botocore/blob/develop/botocore/data/partitions.json>),
+/// which lists each with its Regions and DNS suffix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Partition {
     /// `aws` - AWS commercial Regions.
@@ -26,19 +32,31 @@ pub enum Partition {
     AwsUsGov,
     /// `aws-eusc` - AWS European Sovereign Cloud.
     AwsEusc,
+    /// `aws-iso` - isolated `us-iso-*` Regions (DNS suffix `c2s.ic.gov`).
+    AwsIso,
+    /// `aws-iso-b` - isolated `us-isob-*` Regions (DNS suffix `sc2s.sgov.gov`).
+    AwsIsoB,
+    /// `aws-iso-e` - isolated `eu-isoe-*` Regions (DNS suffix `cloud.adc-e.uk`).
+    AwsIsoE,
+    /// `aws-iso-f` - isolated `us-isof-*` Regions (DNS suffix `csp.hci.ic.gov`).
+    AwsIsoF,
 }
 
 impl Partition {
-    /// Every partition in AWS's public documentation.
-    pub const ALL: [Partition; 4] = [
+    /// Every known partition.
+    pub const ALL: [Partition; 8] = [
         Partition::Aws,
         Partition::AwsCn,
         Partition::AwsUsGov,
         Partition::AwsEusc,
+        Partition::AwsIso,
+        Partition::AwsIsoB,
+        Partition::AwsIsoE,
+        Partition::AwsIsoF,
     ];
 
-    /// Parse the partition field of an ARN. `None` if it is not a partition
-    /// in AWS's public documentation.
+    /// Parse the partition field of an ARN. `None` if it is not a known
+    /// partition.
     pub fn parse(s: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|p| p.as_str() == s)
     }
@@ -50,6 +68,10 @@ impl Partition {
             Partition::AwsCn => "aws-cn",
             Partition::AwsUsGov => "aws-us-gov",
             Partition::AwsEusc => "aws-eusc",
+            Partition::AwsIso => "aws-iso",
+            Partition::AwsIsoB => "aws-iso-b",
+            Partition::AwsIsoE => "aws-iso-e",
+            Partition::AwsIsoF => "aws-iso-f",
         }
     }
 
@@ -69,10 +91,26 @@ impl Partition {
     /// (<https://docs.aws.eu/IAM/latest/UserGuide/reference_policies_elements_principal.html>);
     /// `amazonaws.eu` is that partition's endpoint domain, not a documented
     /// service principal domain, so it is not listed here.
+    ///
+    /// For the isolated partitions there is no public documentation. The AWS
+    /// CDK source says "all service principal names are standardized, and
+    /// they are all of the form `<servicename>.amazonaws.com`", and keeps
+    /// legacy handling for `s3.c2s.ic.gov` and `s3.sc2s.sgov.gov`
+    /// (<https://github.com/aws/aws-cdk/blob/main/packages/aws-cdk-lib/aws-iam/lib/principals.ts>):
+    /// a few services use the partition's DNS suffix in `us-iso-*` and
+    /// `us-isob-*` Regions
+    /// (<https://github.com/aws/aws-cdk/blob/main/packages/aws-cdk-lib/region-info/lib/default.ts>).
+    /// It has no such handling for `aws-iso-e` or `aws-iso-f`.
     pub fn service_principal_domains(self) -> &'static [&'static str] {
         match self {
-            Partition::Aws | Partition::AwsUsGov | Partition::AwsEusc => &["amazonaws.com"],
+            Partition::Aws
+            | Partition::AwsUsGov
+            | Partition::AwsEusc
+            | Partition::AwsIsoE
+            | Partition::AwsIsoF => &["amazonaws.com"],
             Partition::AwsCn => &["amazonaws.com", "amazonaws.com.cn"],
+            Partition::AwsIso => &["amazonaws.com", "c2s.ic.gov"],
+            Partition::AwsIsoB => &["amazonaws.com", "sc2s.sgov.gov"],
         }
     }
 
@@ -107,6 +145,10 @@ mod tests {
             assert_eq!(Partition::parse(partition.as_str()), Some(partition));
         }
         assert_eq!(Partition::parse("aws-eusc"), Some(Partition::AwsEusc));
+        assert_eq!(Partition::parse("aws-iso"), Some(Partition::AwsIso));
+        assert_eq!(Partition::parse("aws-iso-b"), Some(Partition::AwsIsoB));
+        assert_eq!(Partition::parse("aws-iso-e"), Some(Partition::AwsIsoE));
+        assert_eq!(Partition::parse("aws-iso-f"), Some(Partition::AwsIsoF));
         assert_eq!(Partition::parse("aws-unknown"), None);
         assert_eq!(Partition::parse(""), None);
     }
@@ -119,6 +161,10 @@ mod tests {
         assert!(Partition::AwsCn.has_service_principal("s3.amazonaws.com.cn"));
         assert!(Partition::AwsCn.has_service_principal("s3.amazonaws.com"));
         assert!(Partition::AwsEusc.has_service_principal("rds.amazonaws.com"));
+        assert!(Partition::AwsIso.has_service_principal("config.c2s.ic.gov"));
+        assert!(Partition::AwsIsoB.has_service_principal("dms.sc2s.sgov.gov"));
+        assert!(!Partition::AwsIsoB.has_service_principal("dms.c2s.ic.gov"));
+        assert!(Partition::AwsIsoF.has_service_principal("s3.amazonaws.com"));
     }
 
     #[test]

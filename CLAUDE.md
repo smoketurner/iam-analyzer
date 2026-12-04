@@ -14,7 +14,7 @@ Never implement or change IAM behavior from memory. Before changing evaluation l
 2. Quote it, with its URL, in a comment at the implementation.
 3. Pin it with a test in `tests/aws_accuracy_tests.rs` and list the source in that file's header.
 
-If no decisive AWS sentence exists, do not change the behavior. Conveniences that are not AWS behavior (e.g. deriving `aws:RequestedRegion` from the resource ARN) must be labeled as assumptions in the code.
+If no decisive AWS sentence exists, do not change the behavior. The one exception is where AWS's public documentation is silent by design (the isolated `aws-iso*` partitions): there, AWS-maintained source such as botocore's `partitions.json` or the AWS CDK may be cited, labeled in the comment as not being AWS documentation. Conveniences that are not AWS behavior (e.g. deriving `aws:RequestedRegion` from the resource ARN) must be labeled as assumptions in the code.
 
 ## Code Style
 
@@ -64,7 +64,7 @@ cargo test -- --nocapture
 - **`src/arn/`** - ARN parsing and pattern matching
   - `arn.rs` - `Arn` struct for parsed ARNs
   - `pattern.rs` - `ArnPattern` for wildcard matching
-  - `partition.rs` - `Partition` enum (`aws`, `aws-cn`, `aws-us-gov`, `aws-eusc`) and each partition's service principal domains
+  - `partition.rs` - `Partition` enum (`aws`, `aws-cn`, `aws-us-gov`, `aws-eusc`, `aws-iso`, `aws-iso-b`, `aws-iso-e`, `aws-iso-f`) and each partition's service principal domains
 
 - **`src/cli/`** - CLI implementation
   - `args.rs` - Clap argument definitions
