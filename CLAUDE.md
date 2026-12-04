@@ -64,6 +64,7 @@ cargo test -- --nocapture
 - **`src/arn/`** - ARN parsing and pattern matching
   - `arn.rs` - `Arn` struct for parsed ARNs
   - `pattern.rs` - `ArnPattern` for wildcard matching
+  - `partition.rs` - `Partition` enum (`aws`, `aws-cn`, `aws-us-gov`, `aws-eusc`) and each partition's service principal domains
 
 - **`src/cli/`** - CLI implementation
   - `args.rs` - Clap argument definitions

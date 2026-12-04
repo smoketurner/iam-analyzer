@@ -13,13 +13,15 @@
 //! - access_policies_boundaries.html (direct resource-policy grants)
 //! - id_root-user.html (root user access)
 //! - reference_policies_elements_statement.html (Statement object or array)
+//! - reference-arns.html, the fault-isolation whitepaper's partitions.html, and the
+//!   docs.aws.eu / docs.amazonaws.cn editions (partitions, service principal domains)
 //! - Organizations: orgs_manage_policies_scps.html, orgs_manage_policies_rcps.html,
 //!   orgs_manage_policies_rcps_evaluation.html (SCP/RCP exemptions, RCPFullAWSAccess)
 
 use iam_analyzer::eval::RequestContextBuilder;
 use iam_analyzer::{
-    Decision, EvaluationEngine, NamedPolicy, OrganizationHierarchy, Policy, PolicySet,
-    RequestContext,
+    Arn, Decision, EvaluationEngine, NamedPolicy, OrganizationHierarchy, Partition, Policy,
+    PolicySet, RequestContext,
 };
 
 const USER: &str = "arn:aws:iam::111122223333:user/alice";
@@ -393,4 +395,42 @@ fn trailing_star_in_arn_segment_expands_past_colon() {
         decide(request("sqs:SendMessage", queue, USER), identity(&[p])),
         Decision::Allow
     );
+}
+
+#[test]
+fn eusc_partition_is_modeled() {
+    assert_eq!(Partition::parse("aws-eusc"), Some(Partition::AwsEusc));
+    let arn = Arn::parse("arn:aws-eusc:iam::111122223333:role/R").unwrap();
+    assert_eq!(arn.known_partition(), Some(Partition::AwsEusc));
+    // The EUSC edition of the IAM guide documents service-name.amazonaws.com.
+    assert!(Partition::AwsEusc.has_service_principal("ecs.amazonaws.com"));
+}
+
+#[test]
+fn eusc_account_principal_matches_callers_in_that_account() {
+    let bucket_policy = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow",
+        "Principal":{"AWS":"arn:aws-eusc:iam::111122223333:root"},
+        "Action":"s3:GetObject","Resource":"arn:aws-eusc:s3:::b/*"}]}"#;
+    let ctx = request(
+        "s3:GetObject",
+        "arn:aws-eusc:s3:::b/k",
+        "arn:aws-eusc:sts::111122223333:assumed-role/R/sess",
+    )
+    .build()
+    .unwrap();
+    let policies = PolicySet {
+        identity_policies: vec![policy(ALLOW_ALL)],
+        resource_policies: vec![policy(bucket_policy)],
+        ..Default::default()
+    };
+    assert_eq!(
+        EvaluationEngine::new().evaluate(&ctx, &policies).decision,
+        Decision::Allow
+    );
+}
+
+#[test]
+fn china_service_principal_domain_is_recognized() {
+    assert!(Partition::AwsCn.has_service_principal("ecs.amazonaws.com.cn"));
+    assert!(!Partition::Aws.has_service_principal("ecs.amazonaws.com.cn"));
 }

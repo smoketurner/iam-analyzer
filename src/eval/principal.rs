@@ -3,6 +3,8 @@
 //! Determines the principal type (User, Role, Root, FederatedUser, Service, AssumedRole)
 //! from the principal ARN format.
 
+use crate::arn::Partition;
+
 /// Types of IAM principals.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PrincipalType {
@@ -46,7 +48,7 @@ impl PrincipalType {
     /// Infer the principal type from an ARN or principal identifier.
     pub fn infer(principal: &str) -> Self {
         // Check if it's a service principal (e.g., s3.amazonaws.com)
-        if principal.ends_with(".amazonaws.com") || principal.ends_with(".amazonaws.com.cn") {
+        if Partition::is_service_principal(principal) {
             return PrincipalType::Service;
         }
 
