@@ -397,6 +397,7 @@ impl EvaluationEngine {
         // AWS: within the same account, a resource-based policy that grants to
         // the IAM user ARN or the role-session ARN is "not limited by an implicit
         // deny in an identity-based policy, a permissions boundary, or session policy".
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html
         let direct_grant =
             !context.is_cross_account && resource_grant == Some(PrincipalGrant::Direct);
 
@@ -443,8 +444,10 @@ impl EvaluationEngine {
         // Step 7: Check identity + resource policies
         // Same-account: UNION (either can allow)
         // Cross-account: INTERSECTION (both must allow)
-        // The account root user has full access to its account by default; only
-        // SCPs, RCPs and explicit denies limit it.
+        // AWS: the root user "has complete access to all AWS services and
+        // resources in the account" (https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html);
+        // "SCPs affect all users and roles in attached accounts, including the
+        // root user" (https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html).
         let identity_allow = self.check_identity_allows(context, policies, &mut all_reasoning)?
             || is_root_user(context);
         all_reasoning.extend(resource_reasoning);
@@ -503,7 +506,11 @@ impl EvaluationEngine {
             {
                 // AWS: "IAM role trust policies and KMS key policies are exceptions
                 // to this logic, because they must explicitly allow access for
-                // principals." Naming the account only delegates to IAM policies.
+                // principals." (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html)
+                // Naming the account only delegates: the KMS default key policy
+                // "gives the AWS account that owns the KMS key permission to use
+                // IAM policies to allow access"
+                // (https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html).
                 let allowed = match resource_grant {
                     Some(PrincipalGrant::Account) => identity_allow,
                     Some(_) => true,
@@ -543,7 +550,9 @@ impl EvaluationEngine {
         is_anonymous: bool,
     ) -> DenyCheckResult {
         // Check SCP hierarchy for denies (skip for anonymous - no principal in org)
-        // SCPs do not affect the management account or service-linked roles.
+        // AWS: "SCPs don't affect users or roles in the management account" and
+        // "SCPs do not affect any service-linked role".
+        // https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html
         let scp_exempt =
             is_anonymous || context.is_management_account || context.is_service_linked_role;
         if !scp_exempt && let Some(hierarchy) = &policies.scp_hierarchy {
@@ -563,7 +572,8 @@ impl EvaluationEngine {
         }
 
         // Check RCP hierarchy for denies (RCPs still apply to anonymous - they protect resources)
-        // RCPs do not apply to calls made by service-linked roles.
+        // AWS: "RCPs do not apply to calls made by service-linked roles."
+        // https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html
         if !context.is_service_linked_role
             && let Some(hierarchy) = &policies.rcp_hierarchy
         {

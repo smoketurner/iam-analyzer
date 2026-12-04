@@ -28,8 +28,9 @@ impl std::fmt::Display for PrincipalType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             PrincipalType::User => write!(f, "User"),
-            // AWS values for aws:PrincipalType: a role is "AssumedRole" and
-            // the root user is "Account".
+            // AWS "Principal key values" table: root user = "Account", IAM
+            // user = "User", federated user = "FederatedUser", role = "AssumedRole".
+            // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html#principaltable
             PrincipalType::Role => write!(f, "AssumedRole"),
             PrincipalType::Root => write!(f, "Account"),
             PrincipalType::AssumedRole => write!(f, "AssumedRole"),
@@ -103,10 +104,12 @@ pub fn is_service_linked_role(principal_arn: &str) -> bool {
     let service = parts[2];
     let resource = parts[5];
 
-    // Service-linked roles are IAM roles with path /aws-service-role/. Their
-    // session ARNs drop the path, so recognise the reserved role-name prefix.
-    (service == "iam" && resource.starts_with("role/aws-service-role/"))
-        || (service == "sts" && resource.starts_with("assumed-role/AWSServiceRoleFor"))
+    // Service-linked roles are IAM roles with path /aws-service-role/
+    // (arn:aws:iam::*:role/aws-service-role/SERVICE-NAME.amazonaws.com/...,
+    // https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create-service-linked-role.html).
+    // A session ARN drops the path, so it cannot be recognised here; set
+    // `service_linked_role(true)` explicitly for that case.
+    service == "iam" && resource.starts_with("role/aws-service-role/")
 }
 
 /// Split an assumed-role session ARN into (partition, account, role name).
@@ -120,9 +123,11 @@ fn session_parts(session_arn: &str) -> Option<(&str, &str, &str)> {
     Some((parts[1], parts[4], role))
 }
 
-/// The IAM role ARN for an assumed-role session ARN. AWS: for IAM roles,
+/// The IAM role ARN for an assumed-role session ARN
+/// (`arn:aws:sts::account:assumed-role/role-name/role-session-name`,
+/// https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html). AWS: for IAM roles,
 /// `aws:PrincipalArn` is "the ARN of the role, not the ARN of the user that
-/// assumed the role". The session ARN drops the role path, so a role with a
+/// assumed the role" (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html). The session ARN drops the role path, so a role with a
 /// path cannot be reconstructed; set the ARN explicitly in that case.
 pub fn role_arn_for_session(session_arn: &str) -> Option<String> {
     let (partition, account, role) = session_parts(session_arn)?;

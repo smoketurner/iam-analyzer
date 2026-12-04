@@ -138,6 +138,8 @@ impl ConditionEvaluator {
         // right key is not present, the condition is true." ForAllValues "also
         // returns true if there are no context keys in the request";
         // ForAnyValue returns false. Otherwise the values do not match.
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html
         let context_values = match context_values {
             Some(v) => v,
             None => {
@@ -396,6 +398,7 @@ impl ConditionEvaluator {
             // ARN operators
             // AWS: "The ArnEquals and ArnLike condition operators behave
             // identically", as do ArnNotEquals and ArnNotLike.
+            // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html
             "ArnEquals" | "ArnLike" => {
                 // Match segment by segment as an ARN pattern
                 match crate::arn::Arn::parse(context_val) {

@@ -6,6 +6,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 IAM Analyzer is a Rust CLI tool and library for evaluating AWS IAM policies. It implements the exact AWS IAM policy evaluation logic, supporting all policy types: SCPs, RCPs, VPC endpoint policies, identity-based policies, resource-based policies, permission boundaries, and session policies.
 
+## Source of Truth: AWS Documentation
+
+Never implement or change IAM behavior from memory. Before changing evaluation logic, a condition-key default, or a validation rule:
+
+1. Fetch the current page on docs.aws.amazon.com and read the governing sentence.
+2. Quote it, with its URL, in a comment at the implementation.
+3. Pin it with a test in `tests/aws_accuracy_tests.rs` and list the source in that file's header.
+
+If no decisive AWS sentence exists, do not change the behavior. Conveniences that are not AWS behavior (e.g. deriving `aws:RequestedRegion` from the resource ARN) must be labeled as assumptions in the code.
+
 ## Build Commands
 
 ```bash

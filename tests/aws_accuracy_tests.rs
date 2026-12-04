@@ -1,4 +1,20 @@
-//! Regression tests for behaviors checked against the AWS IAM documentation.
+//! Regression tests for behaviors checked against the AWS documentation.
+//!
+//! Every test here pins a sentence from docs.aws.amazon.com; the quote and
+//! URL are in the comment at the implementation. Sources (IAM User Guide
+//! unless noted):
+//! - reference_policies_elements_condition_operators.html (missing keys, ARN operators)
+//! - reference_policies_condition-single-vs-multi-valued-context-keys.html (ForAllValues / ForAnyValue)
+//! - reference_policies_condition-keys.html (key availability, aws:PrincipalArn for roles)
+//! - reference_policies_variables.html#principaltable (aws:username, aws:PrincipalType values)
+//! - access_tags.html (tag-key case in condition keys)
+//! - reference_policies_elements_principal.html (role and role-session principals)
+//! - reference_policies_evaluation-logic_policy-eval-denyallow.html (trust and key policies)
+//! - access_policies_boundaries.html (direct resource-policy grants)
+//! - id_root-user.html (root user access)
+//! - reference_policies_elements_statement.html (Statement object or array)
+//! - Organizations: orgs_manage_policies_scps.html, orgs_manage_policies_rcps.html,
+//!   orgs_manage_policies_rcps_evaluation.html (SCP/RCP exemptions, RCPFullAWSAccess)
 
 use iam_analyzer::eval::RequestContextBuilder;
 use iam_analyzer::{

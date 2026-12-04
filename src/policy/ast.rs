@@ -28,6 +28,7 @@ pub struct Policy {
     pub id: Option<String>,
     /// Policy statements. AWS: "The Statement element can contain a single
     /// statement or an array of individual statements."
+    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_statement.html>
     #[serde(deserialize_with = "one_or_many_statements")]
     pub statement: Vec<Statement>,
 }
@@ -210,6 +211,30 @@ impl Principal {
             Principal::Single(s) => vec![s.as_str()],
             Principal::Multiple(v) => v.iter().map(|s| s.as_str()).collect(),
         }
+    }
+}
+
+impl Statement {
+    /// True for a role trust policy statement that may omit `Resource`.
+    ///
+    /// AWS: "Statements must include either a Resource or a NotResource
+    /// element" (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html),
+    /// but AWS's own role trust policy examples have a `Principal`, an
+    /// `sts:AssumeRole` action and no `Resource`
+    /// (https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-user.html).
+    /// So the exception is limited to statements with a principal whose
+    /// actions are all STS actions.
+    pub fn is_trust_statement_without_resource(&self) -> bool {
+        self.resource.is_none()
+            && self.not_resource.is_none()
+            && (self.principal.is_some() || self.not_principal.is_some())
+            && self.action.as_ref().is_some_and(|a| {
+                let actions = a.to_vec();
+                !actions.is_empty()
+                    && actions
+                        .iter()
+                        .all(|x| x.to_ascii_lowercase().starts_with("sts:"))
+            })
     }
 }
 

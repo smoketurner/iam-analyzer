@@ -325,7 +325,7 @@ fn statement_matches_impl(
         }
         // A role trust policy statement has a Principal and no Resource: the
         // role it is attached to is the resource.
-        (None, None) if statement.principal.is_some() || statement.not_principal.is_some() => (
+        (None, None) if statement.is_trust_statement_without_resource() => (
             true,
             "No Resource element (trust policy): applies to the attached role".to_string(),
         ),
@@ -591,7 +591,11 @@ fn principal_type_matches(
                     if glob_match(value, principal_arn) {
                         return Ok(true);
                     }
-                    // A role ARN in Principal covers that role's sessions.
+                    // A role ARN in Principal covers that role's sessions. AWS:
+                    // "When you specify a role principal in a resource-based
+                    // policy, the effective permissions for the principal are
+                    // limited by any policy types that limit permissions for the
+                    // role" (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html).
                     if super::principal::session_is_of_role(principal_arn, value) {
                         return Ok(true);
                     }

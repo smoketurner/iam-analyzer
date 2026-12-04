@@ -160,6 +160,7 @@ pub fn evaluate_scp_hierarchy(
 /// Unlike SCPs, RCPs never implicitly deny: the AWS managed `RCPFullAWSAccess`
 /// policy "is automatically attached to the organization root, every OU, and
 /// every account" and cannot be detached, so only Deny statements matter.
+/// <https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps_evaluation.html>
 pub fn evaluate_rcp_hierarchy(
     hierarchy: &OrganizationHierarchy,
     context: &RequestContext,

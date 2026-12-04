@@ -183,6 +183,7 @@ impl RequestContext {
         // Tag keys: AWS says "Key names are not case sensitive in policy
         // conditions", including the tag-key part, so fall back to a
         // case-insensitive match on the tag name.
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/access_tags.html
         if let Some(rest) = strip_prefix_case_insensitive(key, "aws:principaltag/") {
             return self
                 .principal_ctx
@@ -928,8 +929,9 @@ impl RequestContextBuilder {
         let resource_account = self.resource_account.or_else(|| {
             // Try to parse the resource as an ARN and extract the account
             if resource.starts_with("arn:") {
-                // Only a real account ID counts: AWS-owned resources use "aws"
-                // and wildcards are not accounts.
+                // Only a 12-digit account ID counts. AWS-owned resources carry
+                // "aws" in the account field (e.g. arn:aws:iam::aws:contextProvider/...,
+                // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html).
                 crate::arn::Arn::parse(&resource)
                     .ok()
                     .and_then(|arn| arn.account_id().map(|s| s.to_string()))
@@ -939,7 +941,11 @@ impl RequestContextBuilder {
             }
         });
 
-        // Auto-detect requested region from resource ARN if not explicitly set
+        // Auto-detect requested region from resource ARN if not explicitly set.
+        // This is a convenience ASSUMPTION, not AWS behavior: AWS defines
+        // aws:RequestedRegion as "the AWS Region that was called in the request"
+        // (global services such as IAM are always us-east-1). Set it explicitly
+        // when it matters.
         let requested_region = self.requested_region.or_else(|| {
             if resource.starts_with("arn:") {
                 crate::arn::Arn::parse(&resource).ok().and_then(|arn| {
@@ -998,7 +1004,10 @@ impl RequestContextBuilder {
             principal_ctx.set("aws:principalaccount", ConditionValue::String(acct.clone()));
         }
 
-        // aws:username is always included for IAM users.
+        // AWS: aws:username "is always included in the request context for IAM
+        // users. Anonymous requests and requests that are made using the AWS
+        // account root user or IAM roles do not include this key."
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html
         if !principal_ctx.contains("aws:username")
             && let Some(name) = self
                 .principal_arn
@@ -1008,7 +1017,8 @@ impl RequestContextBuilder {
             principal_ctx.set("aws:username", ConditionValue::String(name));
         }
 
-        // aws:ResourceAccount follows the resource's account.
+        // AWS: aws:ResourceAccount "is always included in the request context
+        // for most service actions." (same page)
         let mut resource_ctx = self.resource_ctx;
         if !resource_ctx.contains("aws:resourceaccount")
             && let Some(ref acct) = resource_account
@@ -1016,7 +1026,10 @@ impl RequestContextBuilder {
             resource_ctx.set("aws:resourceaccount", ConditionValue::String(acct.clone()));
         }
 
-        // Keys AWS includes in every signed request default to false.
+        // AWS: aws:PrincipalIsAWSService "is present in the request context for
+        // all signed API requests that use AWS credentials" and is "set to
+        // false if the service uses the credentials of an IAM principal".
+        // (same page)
         if (self.principal_arn.is_some() || principal_account.is_some())
             && !principal_ctx.contains("aws:principalisawsservice")
         {
@@ -1025,7 +1038,9 @@ impl RequestContextBuilder {
 
         // Populate request context with auto-detected values
         let mut request_ctx = self.request_ctx;
-        // aws:CurrentTime and aws:EpochTime are always included.
+        // AWS: aws:CurrentTime, aws:EpochTime and aws:ViaAWSService are each
+        // "always included in the request context"; aws:ViaAWSService "returns
+        // false when the principal makes the call directly". (same page)
         if !request_ctx.contains("aws:currenttime") {
             request_ctx.set(
                 "aws:currenttime",
