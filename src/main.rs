@@ -10,25 +10,15 @@
 
 mod cli;
 
-use iam_analyzer::Decision;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
     match cli::run() {
-        Ok(Some(decision)) => decision_to_exit_code(decision),
+        Ok(Some(decision)) => decision.into(),
         Ok(None) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("Error: {e}");
             ExitCode::FAILURE
         }
-    }
-}
-
-/// Map a decision to an exit code.
-fn decision_to_exit_code(decision: Decision) -> ExitCode {
-    match decision {
-        Decision::Allow => ExitCode::SUCCESS,
-        Decision::ExplicitDeny => ExitCode::from(2),
-        Decision::ImplicitDeny => ExitCode::from(3),
     }
 }

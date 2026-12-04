@@ -6,6 +6,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 IAM Analyzer is a Rust CLI tool and library for evaluating AWS IAM policies. It implements the exact AWS IAM policy evaluation logic, supporting all policy types: SCPs, RCPs, VPC endpoint policies, identity-based policies, resource-based policies, permission boundaries, and session policies.
 
+## Source of Truth: AWS Documentation
+
+Never implement or change IAM behavior from memory. Before changing evaluation logic, a condition-key default, or a validation rule:
+
+1. Fetch the current page on docs.aws.amazon.com and read the governing sentence.
+2. Quote it, with its URL, in a comment at the implementation.
+3. Pin it with a test in `tests/aws_accuracy_tests.rs` and list the source in that file's header.
+
+If no decisive AWS sentence exists, do not change the behavior. The one exception is where AWS's public documentation is silent by design (the isolated `aws-iso*` partitions): there, AWS-maintained source such as botocore's `partitions.json` or the AWS CDK may be cited, labeled in the comment as not being AWS documentation. Conveniences that are not AWS behavior (e.g. deriving `aws:RequestedRegion` from the resource ARN) must be labeled as assumptions in the code.
+
+## Code Style
+
+Model the domain with structs, enums and named types, and put behavior in `impl` blocks on them. Avoid free-standing helper functions: a new helper belongs as a method or associated function on the type it works with (for example `PrincipalArn::is_service_linked_role`, `Statement::matches`, `BaseOperator::is_negated`). Prefer an enum over matching on strings (`BaseOperator` rather than `"StringEquals"`). The only free functions in `src/` are `main` and `cli::run`.
+
 ## Build Commands
 
 ```bash
@@ -50,6 +64,7 @@ cargo test -- --nocapture
 - **`src/arn/`** - ARN parsing and pattern matching
   - `arn.rs` - `Arn` struct for parsed ARNs
   - `pattern.rs` - `ArnPattern` for wildcard matching
+  - `partition.rs` - `Partition` enum (`aws`, `aws-cn`, `aws-us-gov`, `aws-eusc`, `aws-iso`, `aws-iso-b`, `aws-iso-e`, `aws-iso-f`) and each partition's service principal domains
 
 - **`src/cli/`** - CLI implementation
   - `args.rs` - Clap argument definitions
@@ -61,7 +76,7 @@ cargo test -- --nocapture
 The engine follows AWS IAM evaluation order (see `engine.rs:86`):
 1. Check explicit deny in ALL policies
 2. Check SCP hierarchy (every level must allow)
-3. Check RCP hierarchy (every level must allow)
+3. Check RCP hierarchy (only explicit Deny blocks; RCPFullAWSAccess is always attached)
 4. Check VPC endpoint policy
 5. Check permission boundaries
 6. Check session policies

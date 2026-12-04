@@ -4,10 +4,7 @@
 
 use super::context::RequestContext;
 use super::decision::{EvaluationResult, PolicyType, ReasoningStep};
-use super::hierarchy::{
-    check_allows, check_explicit_deny, evaluate_rcp_hierarchy, evaluate_scp_hierarchy,
-};
-use super::matchers::policy_statement_matches;
+use super::matchers::PrincipalGrant;
 use crate::error::Result;
 use crate::policy::{Effect, Policy};
 
@@ -180,7 +177,7 @@ impl EvaluationEngine {
     /// Follows the AWS IAM evaluation flow:
     /// 1. Check for explicit deny in ALL policies
     /// 2. Check SCP hierarchy (every level must allow)
-    /// 3. Check RCP hierarchy (every level must allow)
+    /// 3. Check RCP hierarchy (explicit Deny only)
     /// 4. Check VPC endpoint policy
     /// 5. Check permission boundaries
     /// 6. Check session policies
@@ -328,7 +325,7 @@ impl EvaluationEngine {
                 };
                 all_reasoning.push(step);
             } else {
-                let result = evaluate_scp_hierarchy(scp_hierarchy, context)?;
+                let result = scp_hierarchy.evaluate_scps(context)?;
                 all_reasoning.extend(result.reasoning);
 
                 if result.explicit_deny {
@@ -349,8 +346,10 @@ impl EvaluationEngine {
         }
 
         // Step 3: Check RCP hierarchy (if present)
-        if let Some(rcp_hierarchy) = &policies.rcp_hierarchy {
-            let result = evaluate_rcp_hierarchy(rcp_hierarchy, context)?;
+        if !context.is_service_linked_role
+            && let Some(rcp_hierarchy) = &policies.rcp_hierarchy
+        {
+            let result = rcp_hierarchy.evaluate_rcps(context)?;
             all_reasoning.extend(result.reasoning);
 
             if result.explicit_deny {
@@ -371,7 +370,7 @@ impl EvaluationEngine {
 
         // Step 4: Check VPC endpoint policies (if present)
         if !policies.vpc_endpoint_policies.is_empty() {
-            let (has_allow, reasoning) = check_allows(
+            let (has_allow, reasoning) = NamedPolicy::check_allows(
                 &policies.vpc_endpoint_policies,
                 context,
                 PolicyType::VpcEndpoint,
@@ -386,10 +385,27 @@ impl EvaluationEngine {
             }
         }
 
+        // Resource-based policies are evaluated here because how they name the
+        // caller decides whether boundaries and session policies can limit them.
+        let mut resource_reasoning = Vec::new();
+        let resource_grant =
+            self.check_resource_allows(context, policies, &mut resource_reasoning)?;
+        let resource_allow = resource_grant.is_some();
+        // AWS: within the same account, a resource-based policy that grants to
+        // the IAM user ARN or the role-session ARN is "not limited by an implicit
+        // deny in an identity-based policy, a permissions boundary, or session policy".
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html
+        let direct_grant =
+            !context.is_cross_account && resource_grant == Some(PrincipalGrant::Direct);
+
         // Step 5: Check permission boundaries (if present)
         // Anonymous requests bypass permission boundaries (no principal to attach boundary to)
-        if !policies.permission_boundaries.is_empty() && !is_anonymous {
-            let (has_allow, reasoning) = check_allows(
+        if !policies.permission_boundaries.is_empty()
+            && !is_anonymous
+            && !direct_grant
+            && !context.is_root_user()
+        {
+            let (has_allow, reasoning) = NamedPolicy::check_allows(
                 &policies.permission_boundaries,
                 context,
                 PolicyType::PermissionBoundary,
@@ -406,8 +422,8 @@ impl EvaluationEngine {
 
         // Step 6: Check session policies (if present)
         // Anonymous requests bypass session policies (no session)
-        if !policies.session_policies.is_empty() && !is_anonymous {
-            let (has_allow, reasoning) = check_allows(
+        if !policies.session_policies.is_empty() && !is_anonymous && !direct_grant {
+            let (has_allow, reasoning) = NamedPolicy::check_allows(
                 &policies.session_policies,
                 context,
                 PolicyType::SessionPolicy,
@@ -425,14 +441,19 @@ impl EvaluationEngine {
         // Step 7: Check identity + resource policies
         // Same-account: UNION (either can allow)
         // Cross-account: INTERSECTION (both must allow)
-        let identity_allow = self.check_identity_allows(context, policies, &mut all_reasoning)?;
-        let resource_allow = self.check_resource_allows(context, policies, &mut all_reasoning)?;
+        // AWS: the root user "has complete access to all AWS services and
+        // resources in the account" (https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html);
+        // "SCPs affect all users and roles in attached accounts, including the
+        // root user" (https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html).
+        let identity_allow = self.check_identity_allows(context, policies, &mut all_reasoning)?
+            || context.is_root_user();
+        all_reasoning.extend(resource_reasoning);
 
+        let action_lower = context.action.to_lowercase();
         if context.is_cross_account {
             // Special case: federated sts:AssumeRoleWith* actions - trust policy alone
             // grants access. Plain sts:AssumeRole is a standard cross-account action that
             // still requires an identity policy on the calling principal.
-            let action_lower = context.action.to_lowercase();
             let is_role_assumption = action_lower == "sts:assumerolewithsaml"
                 || action_lower == "sts:assumerolewithwebidentity";
 
@@ -478,6 +499,33 @@ impl EvaluationEngine {
                         all_reasoning,
                     ))
                 }
+            } else if action_lower.starts_with("sts:assumerole") || action_lower.starts_with("kms:")
+            {
+                // AWS: "IAM role trust policies and KMS key policies are exceptions
+                // to this logic, because they must explicitly allow access for
+                // principals." (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html)
+                // Naming the account only delegates: the KMS default key policy
+                // "gives the AWS account that owns the KMS key permission to use
+                // IAM policies to allow access"
+                // (https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html).
+                let allowed = match resource_grant {
+                    Some(PrincipalGrant::Account) => identity_allow,
+                    Some(_) => true,
+                    None => false,
+                };
+                if allowed {
+                    Ok(EvaluationResult::allow(all_reasoning))
+                } else if resource_allow {
+                    Ok(EvaluationResult::implicit_deny(
+                        PolicyType::IdentityBased,
+                        all_reasoning,
+                    ))
+                } else {
+                    Ok(EvaluationResult::implicit_deny(
+                        PolicyType::ResourceBased,
+                        all_reasoning,
+                    ))
+                }
             } else if identity_allow || resource_allow {
                 Ok(EvaluationResult::allow(all_reasoning))
             } else {
@@ -499,7 +547,12 @@ impl EvaluationEngine {
         is_anonymous: bool,
     ) -> DenyCheckResult {
         // Check SCP hierarchy for denies (skip for anonymous - no principal in org)
-        if !is_anonymous && let Some(hierarchy) = &policies.scp_hierarchy {
+        // AWS: "SCPs don't affect users or roles in the management account" and
+        // "SCPs do not affect any service-linked role".
+        // https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html
+        let scp_exempt =
+            is_anonymous || context.is_management_account || context.is_service_linked_role;
+        if !scp_exempt && let Some(hierarchy) = &policies.scp_hierarchy {
             let all_scps: Vec<_> = hierarchy
                 .root_policies
                 .iter()
@@ -509,14 +562,18 @@ impl EvaluationEngine {
                 .collect();
 
             if let Some((policy, sid, reasoning)) =
-                check_explicit_deny(&all_scps, context, PolicyType::Scp)?
+                NamedPolicy::check_explicit_deny(&all_scps, context, PolicyType::Scp)?
             {
                 return Ok(Some((PolicyType::Scp, policy, sid, reasoning)));
             }
         }
 
         // Check RCP hierarchy for denies (RCPs still apply to anonymous - they protect resources)
-        if let Some(hierarchy) = &policies.rcp_hierarchy {
+        // AWS: "RCPs do not apply to calls made by service-linked roles."
+        // https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html
+        if !context.is_service_linked_role
+            && let Some(hierarchy) = &policies.rcp_hierarchy
+        {
             let all_rcps: Vec<_> = hierarchy
                 .root_policies
                 .iter()
@@ -526,14 +583,14 @@ impl EvaluationEngine {
                 .collect();
 
             if let Some((policy, sid, reasoning)) =
-                check_explicit_deny(&all_rcps, context, PolicyType::Rcp)?
+                NamedPolicy::check_explicit_deny(&all_rcps, context, PolicyType::Rcp)?
             {
                 return Ok(Some((PolicyType::Rcp, policy, sid, reasoning)));
             }
         }
 
         // Check VPC endpoint policies (still apply to anonymous - network level)
-        if let Some((policy, sid, reasoning)) = check_explicit_deny(
+        if let Some((policy, sid, reasoning)) = NamedPolicy::check_explicit_deny(
             &policies.vpc_endpoint_policies,
             context,
             PolicyType::VpcEndpoint,
@@ -543,7 +600,7 @@ impl EvaluationEngine {
 
         // Check identity policies (skip for anonymous - no identity)
         if !is_anonymous
-            && let Some((policy, sid, reasoning)) = check_explicit_deny(
+            && let Some((policy, sid, reasoning)) = NamedPolicy::check_explicit_deny(
                 &policies.identity_policies,
                 context,
                 PolicyType::IdentityBased,
@@ -553,7 +610,7 @@ impl EvaluationEngine {
         }
 
         // Check resource policies (applies to anonymous)
-        if let Some((policy, sid, reasoning)) = check_explicit_deny(
+        if let Some((policy, sid, reasoning)) = NamedPolicy::check_explicit_deny(
             &policies.resource_policies,
             context,
             PolicyType::ResourceBased,
@@ -563,7 +620,7 @@ impl EvaluationEngine {
 
         // Check permission boundaries (skip for anonymous - no principal)
         if !is_anonymous
-            && let Some((policy, sid, reasoning)) = check_explicit_deny(
+            && let Some((policy, sid, reasoning)) = NamedPolicy::check_explicit_deny(
                 &policies.permission_boundaries,
                 context,
                 PolicyType::PermissionBoundary,
@@ -579,7 +636,7 @@ impl EvaluationEngine {
 
         // Check session policies (skip for anonymous - no session)
         if !is_anonymous
-            && let Some((policy, sid, reasoning)) = check_explicit_deny(
+            && let Some((policy, sid, reasoning)) = NamedPolicy::check_explicit_deny(
                 &policies.session_policies,
                 context,
                 PolicyType::SessionPolicy,
@@ -604,8 +661,7 @@ impl EvaluationEngine {
                     continue;
                 }
 
-                let match_result =
-                    policy_statement_matches(&named_policy.policy, statement, context)?;
+                let match_result = named_policy.policy.statement_matches(statement, context)?;
 
                 let step = ReasoningStep {
                     policy_type: PolicyType::IdentityBased,
@@ -627,23 +683,24 @@ impl EvaluationEngine {
         Ok(false)
     }
 
-    /// Check if resource-based policies allow the request.
+    /// Check if resource-based policies allow the request, and how the
+    /// strongest matching Allow statement names the caller.
     fn check_resource_allows(
         &self,
         context: &RequestContext,
         policies: &PolicySet,
         reasoning: &mut Vec<ReasoningStep>,
-    ) -> Result<bool> {
+    ) -> Result<Option<PrincipalGrant>> {
+        let mut grant = None;
         for named_policy in &policies.resource_policies {
             for statement in &named_policy.policy.statement {
                 if statement.effect != Effect::Allow {
                     continue;
                 }
 
-                let match_result =
-                    policy_statement_matches(&named_policy.policy, statement, context)?;
+                let match_result = named_policy.policy.statement_matches(statement, context)?;
 
-                let step = ReasoningStep {
+                reasoning.push(ReasoningStep {
                     policy_type: PolicyType::ResourceBased,
                     policy_name: named_policy.name.clone(),
                     statement_sid: statement.sid.clone(),
@@ -651,16 +708,46 @@ impl EvaluationEngine {
                     effect: Some(Effect::Allow),
                     details: match_result.details.clone(),
                     breakdown: Some(match_result.breakdown.clone()),
-                };
-                reasoning.push(step);
+                });
 
                 if match_result.matches {
-                    return Ok(true);
+                    grant = grant.max(Some(statement.principal_grant(context)));
                 }
             }
         }
 
-        Ok(false)
+        Ok(grant)
+    }
+}
+
+impl OrganizationHierarchy {
+    /// True if no policies are attached at any level.
+    pub fn is_empty(&self) -> bool {
+        self.policies().next().is_none()
+    }
+
+    /// Every policy in the hierarchy, from the root down to the account.
+    pub fn policies(&self) -> impl Iterator<Item = &NamedPolicy> {
+        self.root_policies
+            .iter()
+            .chain(self.ou_policies.iter().flat_map(|ou| &ou.policies))
+            .chain(&self.account_policies)
+    }
+}
+
+impl PolicySet {
+    /// Every policy document in the set, including SCP and RCP hierarchies.
+    pub fn all_policies(&self) -> Vec<&Policy> {
+        self.identity_policies
+            .iter()
+            .chain(&self.resource_policies)
+            .chain(&self.permission_boundaries)
+            .chain(&self.session_policies)
+            .chain(&self.vpc_endpoint_policies)
+            .chain(self.scp_hierarchy.iter().flat_map(|h| h.policies()))
+            .chain(self.rcp_hierarchy.iter().flat_map(|h| h.policies()))
+            .map(|named| &named.policy)
+            .collect()
     }
 }
 

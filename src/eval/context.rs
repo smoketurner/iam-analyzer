@@ -2,6 +2,8 @@
 
 use rustc_hash::FxHashMap;
 
+use super::principal::PrincipalArn;
+
 use super::context_bags::{
     ConditionValue, NetworkContext, PrincipalContext, RequestBag, ResourceContext, SessionContext,
 };
@@ -145,8 +147,8 @@ impl RequestContext {
     /// Get a context key value.
     pub fn get_context_key(&self, key: &str) -> Option<&Vec<String>> {
         // Match the storage normalization used by `context_key`/`context_key_multi`
-        // so case-sensitive tag keys (e.g. `aws:PrincipalTag/Department`) round-trip.
-        let normalized = normalize_context_key(key);
+        // so tag keys (e.g. `aws:PrincipalTag/Department`) round-trip.
+        let normalized = Self::normalize_context_key(key);
         self.context_keys.get(&normalized)
     }
 
@@ -176,27 +178,31 @@ impl RequestContext {
     /// - All other keys -> request_ctx
     ///
     /// Note: Tag keys (aws:PrincipalTag/*, aws:ResourceTag/*, aws:RequestTag/*) preserve
-    /// case for the tag key portion because AWS treats tag keys as case-sensitive.
+    /// case for the tag key portion in storage; lookups fall back to a case-insensitive match.
     pub fn get_condition_value(&self, key: &str) -> Option<Vec<String>> {
         let lower = key.to_lowercase();
 
-        // Handle tag keys specially - they have case-sensitive tag key portion
-        // The prefix (aws:PrincipalTag/) is case-insensitive, but the tag key is case-sensitive
-        if let Some(rest) = strip_prefix_case_insensitive(key, "aws:principaltag/") {
-            // Lookup with the original case of the tag key
+        // Tag keys: AWS says "Key names are not case sensitive in policy
+        // conditions", including the tag-key part, so fall back to a
+        // case-insensitive match on the tag name.
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/access_tags.html
+        if let Some(rest) = Self::strip_prefix_case_insensitive(key, "aws:principaltag/") {
             return self
                 .principal_ctx
-                .get_strings(&format!("aws:principaltag/{}", rest));
+                .get_strings(&format!("aws:principaltag/{}", rest))
+                .or_else(|| Self::tag_ignore_case(&self.principal_tags, rest));
         }
-        if let Some(rest) = strip_prefix_case_insensitive(key, "aws:resourcetag/") {
+        if let Some(rest) = Self::strip_prefix_case_insensitive(key, "aws:resourcetag/") {
             return self
                 .resource_ctx
-                .get_strings(&format!("aws:resourcetag/{}", rest));
+                .get_strings(&format!("aws:resourcetag/{}", rest))
+                .or_else(|| Self::tag_ignore_case(&self.resource_tags, rest));
         }
-        if let Some(rest) = strip_prefix_case_insensitive(key, "aws:requesttag/") {
+        if let Some(rest) = Self::strip_prefix_case_insensitive(key, "aws:requesttag/") {
             return self
                 .request_ctx
-                .get_strings(&format!("aws:requesttag/{}", rest));
+                .get_strings(&format!("aws:requesttag/{}", rest))
+                .or_else(|| Self::tag_ignore_case(&self.request_tags, rest));
         }
 
         // Route to appropriate bag based on key prefix
@@ -224,33 +230,49 @@ impl RequestContext {
             self.request_ctx.get_strings(&lower)
         }
     }
-}
 
-/// Strip a prefix case-insensitively, returning the remainder with original case.
-fn strip_prefix_case_insensitive<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
-    let lower_s = s.to_lowercase();
-    let lower_prefix = prefix.to_lowercase();
-    if lower_s.starts_with(&lower_prefix) {
-        Some(&s[prefix.len()..])
-    } else {
-        None
+    /// Look up a tag by name, ignoring case.
+    fn tag_ignore_case<'a, I>(tags: I, name: &str) -> Option<Vec<String>>
+    where
+        I: IntoIterator<Item = (&'a String, &'a String)>,
+    {
+        tags.into_iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| vec![v.clone()])
     }
-}
 
-/// Normalize a context key for storage.
-///
-/// For tag keys (`aws:PrincipalTag/*`, `aws:ResourceTag/*`, `aws:RequestTag/*`), lowercases
-/// only the prefix and preserves the tag key portion, because AWS treats tag keys as
-/// case-sensitive. All other keys are fully lowercased.
-fn normalize_context_key(key: &str) -> String {
-    // These prefixes are stored fully lowercased; the tag key portion after '/' is case-sensitive.
-    const TAG_PREFIXES: &[&str] = &["aws:principaltag/", "aws:resourcetag/", "aws:requesttag/"];
-    for prefix in TAG_PREFIXES {
-        if let Some(rest) = strip_prefix_case_insensitive(key, prefix) {
-            return format!("{}{}", prefix, rest);
+    /// Strip a prefix case-insensitively, returning the remainder with original case.
+    fn strip_prefix_case_insensitive<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
+        let lower_s = s.to_lowercase();
+        let lower_prefix = prefix.to_lowercase();
+        if lower_s.starts_with(&lower_prefix) {
+            Some(&s[prefix.len()..])
+        } else {
+            None
         }
     }
-    key.to_lowercase()
+
+    /// Normalize a context key for storage.
+    ///
+    /// For tag keys (`aws:PrincipalTag/*`, `aws:ResourceTag/*`, `aws:RequestTag/*`), lowercases
+    /// only the prefix and preserves the tag key portion as written. All other keys are fully lowercased.
+    fn normalize_context_key(key: &str) -> String {
+        // These prefixes are stored fully lowercased; the tag key portion after '/' keeps its case.
+        const TAG_PREFIXES: &[&str] = &["aws:principaltag/", "aws:resourcetag/", "aws:requesttag/"];
+        for prefix in TAG_PREFIXES {
+            if let Some(rest) = Self::strip_prefix_case_insensitive(key, prefix) {
+                return format!("{}{}", prefix, rest);
+            }
+        }
+        key.to_lowercase()
+    }
+
+    /// True if the caller is an account root user (`arn:...:iam::ACCOUNT:root`).
+    pub fn is_root_user(&self) -> bool {
+        self.principal_arn
+            .as_deref()
+            .is_some_and(|arn| PrincipalArn::new(arn).is_root_user())
+    }
 }
 
 /// Builder for RequestContext.
@@ -361,8 +383,10 @@ impl RequestContextBuilder {
     pub fn principal_arn(mut self, principal: impl Into<String>) -> Self {
         let arn = principal.into();
         self.principal_arn = Some(arn.clone());
+        // For a role session, aws:PrincipalArn is the role ARN, not the session ARN.
+        let key_arn = PrincipalArn::new(&arn).session_role_arn().unwrap_or(arn);
         self.principal_ctx
-            .set("aws:principalarn", ConditionValue::String(arn));
+            .set("aws:principalarn", ConditionValue::String(key_arn));
         self
     }
 
@@ -762,7 +786,7 @@ impl RequestContextBuilder {
     pub fn context_key(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         let key_str = key.into();
         let val_str = value.into();
-        let normalized_key = normalize_context_key(&key_str);
+        let normalized_key = RequestContext::normalize_context_key(&key_str);
         self.context_keys
             .entry(normalized_key.clone())
             .or_default()
@@ -784,7 +808,7 @@ impl RequestContextBuilder {
     ) -> Self {
         let key_str = key.into();
         let vals: Vec<String> = values.into_iter().map(|v| v.into()).collect();
-        let normalized_key = normalize_context_key(&key_str);
+        let normalized_key = RequestContext::normalize_context_key(&key_str);
         let entry = self.context_keys.entry(normalized_key.clone()).or_default();
         entry.extend(vals.clone());
         // Also add to appropriate bag
@@ -794,12 +818,12 @@ impl RequestContextBuilder {
 
     /// Add a principal tag.
     ///
-    /// Note: Tag keys are case-sensitive in AWS, so "Department" != "department".
+    /// Condition keys match the tag key case-insensitively.
     pub fn principal_tag(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         let k = key.into();
         let v = value.into();
         self.principal_tags.insert(k.clone(), v.clone());
-        // Store with original case for tag key (AWS treats tag keys as case-sensitive)
+        // Store with original case for tag key
         self.principal_ctx.set(
             &format!("aws:principaltag/{}", k),
             ConditionValue::String(v),
@@ -809,12 +833,12 @@ impl RequestContextBuilder {
 
     /// Add a resource tag.
     ///
-    /// Note: Tag keys are case-sensitive in AWS, so "Environment" != "environment".
+    /// Condition keys match the tag key case-insensitively.
     pub fn resource_tag(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         let k = key.into();
         let v = value.into();
         self.resource_tags.insert(k.clone(), v.clone());
-        // Store with original case for tag key (AWS treats tag keys as case-sensitive)
+        // Store with original case for tag key
         self.resource_ctx
             .set(&format!("aws:resourcetag/{}", k), ConditionValue::String(v));
         self
@@ -822,13 +846,13 @@ impl RequestContextBuilder {
 
     /// Add a request tag.
     ///
-    /// Note: Tag keys are case-sensitive in AWS, so "CostCenter" != "costcenter".
+    /// Condition keys match the tag key case-insensitively.
     /// Adding a request tag also updates `aws:TagKeys` to include the new key.
     pub fn request_tag(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         let k = key.into();
         let v = value.into();
         self.request_tags.insert(k.clone(), v.clone());
-        // Store with original case for tag key (AWS treats tag keys as case-sensitive)
+        // Store with original case for tag key
         self.request_ctx
             .set(&format!("aws:requesttag/{}", k), ConditionValue::String(v));
         // Also update aws:TagKeys
@@ -914,19 +938,27 @@ impl RequestContextBuilder {
         let resource_account = self.resource_account.or_else(|| {
             // Try to parse the resource as an ARN and extract the account
             if resource.starts_with("arn:") {
+                // Only a 12-digit account ID counts. AWS-owned resources carry
+                // "aws" in the account field (e.g. arn:aws:iam::aws:contextProvider/...,
+                // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html).
                 crate::arn::Arn::parse(&resource)
                     .ok()
                     .and_then(|arn| arn.account_id().map(|s| s.to_string()))
+                    .filter(|a| a.len() == 12 && a.bytes().all(|b| b.is_ascii_digit()))
             } else {
                 None
             }
         });
 
-        // Auto-detect requested region from resource ARN if not explicitly set
+        // Auto-detect requested region from resource ARN if not explicitly set.
+        // This is a convenience ASSUMPTION, not AWS behavior: AWS defines
+        // aws:RequestedRegion as "the AWS Region that was called in the request"
+        // (global services such as IAM are always us-east-1). Set it explicitly
+        // when it matters.
         let requested_region = self.requested_region.or_else(|| {
             if resource.starts_with("arn:") {
                 crate::arn::Arn::parse(&resource).ok().and_then(|arn| {
-                    if arn.region.is_empty() {
+                    if arn.region.is_empty() || arn.region.contains(['*', '?']) {
                         None
                     } else {
                         Some(arn.region)
@@ -962,12 +994,14 @@ impl RequestContextBuilder {
             || self
                 .principal_arn
                 .as_ref()
-                .is_some_and(|arn| super::principal::is_service_linked_role(arn));
+                .is_some_and(|arn| PrincipalArn::new(arn).is_service_linked_role());
 
         // Populate aws:PrincipalType based on principal ARN
         let mut principal_ctx = self.principal_ctx;
-        if let Some(ref arn) = self.principal_arn {
-            let principal_type = super::principal::infer_principal_type(arn);
+        if let Some(ref arn) = self.principal_arn
+            && !principal_ctx.contains("aws:principaltype")
+        {
+            let principal_type = PrincipalArn::new(arn).principal_type();
             principal_ctx.set(
                 "aws:principaltype",
                 ConditionValue::String(principal_type.to_string()),
@@ -979,8 +1013,61 @@ impl RequestContextBuilder {
             principal_ctx.set("aws:principalaccount", ConditionValue::String(acct.clone()));
         }
 
+        // AWS: aws:username "is always included in the request context for IAM
+        // users. Anonymous requests and requests that are made using the AWS
+        // account root user or IAM roles do not include this key."
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html
+        if !principal_ctx.contains("aws:username")
+            && let Some(name) = self
+                .principal_arn
+                .as_deref()
+                .and_then(|arn| PrincipalArn::new(arn).username())
+        {
+            principal_ctx.set("aws:username", ConditionValue::String(name.to_string()));
+        }
+
+        // AWS: aws:ResourceAccount "is always included in the request context
+        // for most service actions." (same page)
+        let mut resource_ctx = self.resource_ctx;
+        if !resource_ctx.contains("aws:resourceaccount")
+            && let Some(ref acct) = resource_account
+        {
+            resource_ctx.set("aws:resourceaccount", ConditionValue::String(acct.clone()));
+        }
+
+        // AWS: aws:PrincipalIsAWSService "is present in the request context for
+        // all signed API requests that use AWS credentials" and is "set to
+        // false if the service uses the credentials of an IAM principal".
+        // (same page)
+        if (self.principal_arn.is_some() || principal_account.is_some())
+            && !principal_ctx.contains("aws:principalisawsservice")
+        {
+            principal_ctx.set("aws:principalisawsservice", ConditionValue::Bool(false));
+        }
+
         // Populate request context with auto-detected values
         let mut request_ctx = self.request_ctx;
+        // AWS: aws:CurrentTime, aws:EpochTime and aws:ViaAWSService are each
+        // "always included in the request context"; aws:ViaAWSService "returns
+        // false when the principal makes the call directly". (same page)
+        if !request_ctx.contains("aws:currenttime") {
+            request_ctx.set(
+                "aws:currenttime",
+                ConditionValue::DateTime(RequestContext::current_time()),
+            );
+        }
+        if !request_ctx.contains("aws:epochtime") {
+            request_ctx.set(
+                "aws:epochtime",
+                ConditionValue::String(RequestContext::epoch_time()),
+            );
+        }
+        if !request_ctx.contains("aws:viaawsservice") {
+            request_ctx.set(
+                "aws:viaawsservice",
+                ConditionValue::Bool(!self.called_via_chain.is_empty()),
+            );
+        }
         if let Some(ref region) = requested_region {
             request_ctx.set(
                 "aws:requestedregion",
@@ -1030,7 +1117,7 @@ impl RequestContextBuilder {
             request_tags: self.request_tags,
             // Context bags (new architecture)
             principal_ctx,
-            resource_ctx: self.resource_ctx,
+            resource_ctx,
             request_ctx,
             network_ctx: self.network_ctx,
             session_ctx: self.session_ctx,

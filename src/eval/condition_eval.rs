@@ -13,7 +13,7 @@
 
 use crate::arn::pattern::Glob;
 use crate::error::{Error, Result};
-use crate::policy::ConditionOperator;
+use crate::policy::{BaseOperator, ConditionOperator};
 use ipnet::IpNet;
 use std::net::IpAddr;
 
@@ -60,7 +60,7 @@ impl PolicyValue {
     }
 
     /// A value with a separately built pattern, as from
-    /// [`resolve_policy_value`](super::variables::resolve_policy_value).
+    /// [`PolicyValue::resolve`].
     pub fn with_glob(text: impl Into<String>, glob: Glob) -> Self {
         Self {
             text: text.into(),
@@ -124,7 +124,7 @@ impl ConditionEvaluator {
         let parsed = ConditionOperator::parse(operator);
 
         // Handle Null operator specially
-        if parsed.base == "Null" {
+        if parsed.kind == Some(BaseOperator::Null) {
             return Self::evaluate_null(context_values, policy_values);
         }
 
@@ -133,23 +133,37 @@ impl ConditionEvaluator {
             return Ok(true); // Condition is satisfied if key doesn't exist with IfExists
         }
 
-        // If key doesn't exist and no IfExists, condition fails
+        // Key absent, no IfExists. AWS: "If the policy condition requires that
+        // the key is not matched, such as StringNotLike or ArnNotLike, and the
+        // right key is not present, the condition is true." ForAllValues "also
+        // returns true if there are no context keys in the request";
+        // ForAnyValue returns false. Otherwise the values do not match.
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html
         let context_values = match context_values {
             Some(v) => v,
-            None => return Ok(false),
+            None => {
+                return Ok(if parsed.for_all_values {
+                    true
+                } else if parsed.for_any_value {
+                    false
+                } else {
+                    parsed.is_negated()
+                });
+            }
         };
 
         // Handle set operators
         if parsed.for_all_values {
-            Self::evaluate_for_all_values(&parsed.base, context_values, policy_values)
+            Self::evaluate_for_all_values(&parsed, context_values, policy_values)
         } else if parsed.for_any_value {
-            Self::evaluate_for_any_value(&parsed.base, context_values, policy_values)
-        } else if Self::is_negated_operator(&parsed.base) {
+            Self::evaluate_for_any_value(&parsed, context_values, policy_values)
+        } else if parsed.is_negated() {
             // Negated operators use AND/NOR logic for multiple policy values
-            Self::evaluate_negated_match(&parsed.base, context_values, policy_values)
+            Self::evaluate_negated_match(&parsed, context_values, policy_values)
         } else {
             // Default: any context value must match any policy value (OR logic)
-            Self::evaluate_any_match(&parsed.base, context_values, policy_values)
+            Self::evaluate_any_match(&parsed, context_values, policy_values)
         }
     }
 
@@ -160,7 +174,7 @@ impl ConditionEvaluator {
     /// — the condition is true only when no context value matches any policy value via
     /// the corresponding positive operator.
     fn evaluate_for_all_values(
-        base_operator: &str,
+        operator: &ConditionOperator,
         context_values: &[String],
         policy_values: &[PolicyValue],
     ) -> Result<bool> {
@@ -172,10 +186,10 @@ impl ConditionEvaluator {
         // For negated operators, apply NOR semantics: return true only if no context
         // value matches any policy value via the positive counterpart operator.
         // This implements: ForAllValues:NegOp(C,P) = NOT(ForAnyValue:PosOp(C,P)).
-        if let Some(positive) = Self::positive_counterpart(base_operator) {
+        if let Some(positive) = operator.kind.and_then(BaseOperator::positive_counterpart) {
             for ctx_val in context_values {
                 for policy_val in policy_values {
-                    if Self::compare_single(positive, ctx_val, policy_val)? {
+                    if Self::compare(positive, ctx_val, policy_val)? {
                         return Ok(false);
                     }
                 }
@@ -186,7 +200,7 @@ impl ConditionEvaluator {
         for ctx_val in context_values {
             let mut found_match = false;
             for policy_val in policy_values {
-                if Self::compare_single(base_operator, ctx_val, policy_val)? {
+                if Self::compare_single(operator, ctx_val, policy_val)? {
                     found_match = true;
                     break;
                 }
@@ -205,18 +219,18 @@ impl ConditionEvaluator {
     /// — the condition is true when at least one context value differs from every
     /// policy value via the corresponding positive operator.
     fn evaluate_for_any_value(
-        base_operator: &str,
+        operator: &ConditionOperator,
         context_values: &[String],
         policy_values: &[PolicyValue],
     ) -> Result<bool> {
         // For negated operators, apply NOR semantics: true iff there exists a context
         // value that does not match ANY policy value via the positive counterpart.
         // This implements: ForAnyValue:NegOp(C,P) = NOT(ForAllValues:PosOp(C,P)).
-        if let Some(positive) = Self::positive_counterpart(base_operator) {
+        if let Some(positive) = operator.kind.and_then(BaseOperator::positive_counterpart) {
             for ctx_val in context_values {
                 let mut matched_any = false;
                 for policy_val in policy_values {
-                    if Self::compare_single(positive, ctx_val, policy_val)? {
+                    if Self::compare(positive, ctx_val, policy_val)? {
                         matched_any = true;
                         break;
                     }
@@ -230,7 +244,7 @@ impl ConditionEvaluator {
 
         for ctx_val in context_values {
             for policy_val in policy_values {
-                if Self::compare_single(base_operator, ctx_val, policy_val)? {
+                if Self::compare_single(operator, ctx_val, policy_val)? {
                     return Ok(true);
                 }
             }
@@ -240,49 +254,18 @@ impl ConditionEvaluator {
 
     /// Default evaluation: at least one context value must match at least one policy value.
     fn evaluate_any_match(
-        base_operator: &str,
+        operator: &ConditionOperator,
         context_values: &[String],
         policy_values: &[PolicyValue],
     ) -> Result<bool> {
         for ctx_val in context_values {
             for policy_val in policy_values {
-                if Self::compare_single(base_operator, ctx_val, policy_val)? {
+                if Self::compare_single(operator, ctx_val, policy_val)? {
                     return Ok(true);
                 }
             }
         }
         Ok(false)
-    }
-
-    /// Return the positive counterpart of a negated operator, or `None` if the
-    /// operator is not a negated operator.
-    ///
-    /// Negated operators (e.g., `StringNotEquals`) use NOR semantics for multi-value
-    /// conditions: the condition matches only if the context value is different from
-    /// ALL policy values. The positive counterpart is used to implement
-    /// `ForAllValues:NegOp(C,P) = NOT(ForAnyValue:PosOp(C,P))` and
-    /// `ForAnyValue:NegOp(C,P) = NOT(ForAllValues:PosOp(C,P))`.
-    ///
-    /// Adding a new negated variant requires only this single match arm; there is
-    /// no separate `is_negated_operator` predicate that can drift out of sync.
-    fn positive_counterpart(operator: &str) -> Option<&'static str> {
-        match operator {
-            "StringNotEquals" => Some("StringEquals"),
-            "StringNotEqualsIgnoreCase" => Some("StringEqualsIgnoreCase"),
-            "StringNotLike" => Some("StringLike"),
-            "NumericNotEquals" => Some("NumericEquals"),
-            "DateNotEquals" => Some("DateEquals"),
-            "ArnNotEquals" => Some("ArnEquals"),
-            "ArnNotLike" => Some("ArnLike"),
-            "NotIpAddress" => Some("IpAddress"),
-            _ => None,
-        }
-    }
-
-    /// Check if an operator is a negated operator that requires AND logic
-    /// for multiple policy values (NOR semantics).
-    fn is_negated_operator(operator: &str) -> bool {
-        Self::positive_counterpart(operator).is_some()
     }
 
     /// Evaluate negated operators with NOR semantics:
@@ -291,7 +274,7 @@ impl ConditionEvaluator {
     ///
     /// This differs from positive operators which use OR logic (match ANY policy value).
     fn evaluate_negated_match(
-        base_operator: &str,
+        operator: &ConditionOperator,
         context_values: &[String],
         policy_values: &[PolicyValue],
     ) -> Result<bool> {
@@ -303,7 +286,7 @@ impl ConditionEvaluator {
         for ctx_val in context_values {
             let mut all_pass = true;
             for policy_val in policy_values {
-                if !Self::compare_single(base_operator, ctx_val, policy_val)? {
+                if !Self::compare_single(operator, ctx_val, policy_val)? {
                     // This context value matched a policy value it shouldn't have
                     all_pass = false;
                     break;
@@ -335,262 +318,285 @@ impl ConditionEvaluator {
     }
 
     /// Compare a single context value against a single policy value.
-    fn compare_single(operator: &str, context_val: &str, policy: &PolicyValue) -> Result<bool> {
+    fn compare_single(
+        operator: &ConditionOperator,
+        context_val: &str,
+        policy: &PolicyValue,
+    ) -> Result<bool> {
         // A null policy value is neither equal to nor like anything: positive
         // operators fail and negated operators pass.
         if policy.is_null() {
-            return Ok(Self::is_negated_operator(operator));
+            return Ok(operator.is_negated());
+        }
+        let kind = operator
+            .kind
+            .ok_or_else(|| Error::UnknownOperator(operator.base.clone()))?;
+        Self::compare(kind, context_val, policy)
+    }
+
+    /// Compare a single context value against a single policy value with a
+    /// known base operator.
+    fn compare(operator: BaseOperator, context_val: &str, policy: &PolicyValue) -> Result<bool> {
+        use BaseOperator as Op;
+        if policy.is_null() {
+            return Ok(operator.is_negated());
         }
         let policy_val = policy.text();
         match operator {
             // String operators
-            "StringEquals" => Ok(context_val == policy_val),
-            "StringNotEquals" => Ok(context_val != policy_val),
-            "StringEqualsIgnoreCase" => Ok(context_val.eq_ignore_ascii_case(policy_val)),
-            "StringNotEqualsIgnoreCase" => Ok(!context_val.eq_ignore_ascii_case(policy_val)),
-            "StringLike" => Ok(policy.glob().matches(context_val)),
-            "StringNotLike" => Ok(!policy.glob().matches(context_val)),
+            Op::StringEquals => Ok(context_val == policy_val),
+            Op::StringNotEquals => Ok(context_val != policy_val),
+            Op::StringEqualsIgnoreCase => Ok(context_val.eq_ignore_ascii_case(policy_val)),
+            Op::StringNotEqualsIgnoreCase => Ok(!context_val.eq_ignore_ascii_case(policy_val)),
+            Op::StringLike => Ok(policy.glob().matches(context_val)),
+            Op::StringNotLike => Ok(!policy.glob().matches(context_val)),
 
             // Numeric operators
-            "NumericEquals" => compare_numeric(context_val, policy_val, |a, b| a == b),
-            "NumericNotEquals" => compare_numeric(context_val, policy_val, |a, b| a != b),
-            "NumericLessThan" => compare_numeric(context_val, policy_val, |a, b| a < b),
-            "NumericLessThanEquals" => compare_numeric(context_val, policy_val, |a, b| a <= b),
-            "NumericGreaterThan" => compare_numeric(context_val, policy_val, |a, b| a > b),
-            "NumericGreaterThanEquals" => compare_numeric(context_val, policy_val, |a, b| a >= b),
+            Op::NumericEquals => Self::compare_numeric(context_val, policy_val, |a, b| a == b),
+            Op::NumericNotEquals => Self::compare_numeric(context_val, policy_val, |a, b| a != b),
+            Op::NumericLessThan => Self::compare_numeric(context_val, policy_val, |a, b| a < b),
+            Op::NumericLessThanEquals => {
+                Self::compare_numeric(context_val, policy_val, |a, b| a <= b)
+            }
+            Op::NumericGreaterThan => Self::compare_numeric(context_val, policy_val, |a, b| a > b),
+            Op::NumericGreaterThanEquals => {
+                Self::compare_numeric(context_val, policy_val, |a, b| a >= b)
+            }
 
             // Date operators
-            "DateEquals" => compare_date(context_val, policy_val, |a, b| a == b),
-            "DateNotEquals" => compare_date(context_val, policy_val, |a, b| a != b),
-            "DateLessThan" => compare_date(context_val, policy_val, |a, b| a < b),
-            "DateLessThanEquals" => compare_date(context_val, policy_val, |a, b| a <= b),
-            "DateGreaterThan" => compare_date(context_val, policy_val, |a, b| a > b),
-            "DateGreaterThanEquals" => compare_date(context_val, policy_val, |a, b| a >= b),
+            Op::DateEquals => Self::compare_date(context_val, policy_val, |a, b| a == b),
+            Op::DateNotEquals => Self::compare_date(context_val, policy_val, |a, b| a != b),
+            Op::DateLessThan => Self::compare_date(context_val, policy_val, |a, b| a < b),
+            Op::DateLessThanEquals => Self::compare_date(context_val, policy_val, |a, b| a <= b),
+            Op::DateGreaterThan => Self::compare_date(context_val, policy_val, |a, b| a > b),
+            Op::DateGreaterThanEquals => Self::compare_date(context_val, policy_val, |a, b| a >= b),
 
             // Boolean operator
-            "Bool" => {
-                let ctx_bool = parse_bool(context_val)?;
-                let policy_bool = parse_bool(policy_val)?;
+            Op::Bool => {
+                let ctx_bool = Self::parse_bool(context_val)?;
+                let policy_bool = Self::parse_bool(policy_val)?;
                 Ok(ctx_bool == policy_bool)
             }
 
             // Binary operator (base64 comparison)
-            "BinaryEquals" => Ok(context_val == policy_val),
+            Op::BinaryEquals => Ok(context_val == policy_val),
 
             // IP address operators
-            "IpAddress" => ip_in_cidr(context_val, policy_val),
-            "NotIpAddress" => ip_in_cidr(context_val, policy_val).map(|r| !r),
+            Op::IpAddress => Self::ip_in_cidr(context_val, policy_val),
+            Op::NotIpAddress => Self::ip_in_cidr(context_val, policy_val).map(|r| !r),
 
             // ARN operators
-            "ArnEquals" => Ok(context_val == policy_val),
-            "ArnNotEquals" => Ok(context_val != policy_val),
-            "ArnLike" => {
+            // AWS: "The ArnEquals and ArnLike condition operators behave
+            // identically", as do ArnNotEquals and ArnNotLike.
+            // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html
+            Op::ArnEquals | Op::ArnLike => {
                 // Match segment by segment as an ARN pattern
                 match crate::arn::Arn::parse(context_val) {
                     Ok(arn) => Ok(policy.glob().matches_arn(&arn).unwrap_or(false)),
                     Err(_) => Ok(false),
                 }
             }
-            "ArnNotLike" => match crate::arn::Arn::parse(context_val) {
+            Op::ArnNotEquals | Op::ArnNotLike => match crate::arn::Arn::parse(context_val) {
                 Ok(arn) => Ok(policy.glob().matches_arn(&arn).is_none_or(|m| !m)),
                 Err(_) => Ok(true),
             },
 
-            _ => Err(Error::UnknownOperator(operator.to_string())),
+            // Handled by `evaluate_null` before any comparison.
+            Op::Null => Err(Error::UnknownOperator(operator.to_string())),
         }
     }
-}
 
-/// Compare two numeric values.
-fn compare_numeric<F>(context_val: &str, policy_val: &str, cmp: F) -> Result<bool>
-where
-    F: Fn(f64, f64) -> bool,
-{
-    let ctx: f64 = context_val
-        .parse()
-        .map_err(|_| Error::InvalidConditionValue {
-            operator: "Numeric".to_string(),
-            message: format!("cannot parse '{}' as number", context_val),
-        })?;
-    let policy: f64 = policy_val
-        .parse()
-        .map_err(|_| Error::InvalidConditionValue {
-            operator: "Numeric".to_string(),
-            message: format!("cannot parse '{}' as number", policy_val),
-        })?;
-    Ok(cmp(ctx, policy))
-}
-
-/// Parse a Date condition value to epoch seconds.
-///
-/// AWS: date/time values must use "one of the W3C implementations of the ISO
-/// 8601 date formats" or epoch (UNIX) time. An integer is read as epoch
-/// seconds; anything else must be exactly one of the W3C profile's forms (see
-/// [`parse_w3c_datetime`]).
-fn parse_date_to_epoch(s: &str) -> Result<i64> {
-    if let Ok(epoch) = s.parse::<i64>() {
-        return Ok(epoch);
+    /// Compare two numeric values.
+    fn compare_numeric<F>(context_val: &str, policy_val: &str, cmp: F) -> Result<bool>
+    where
+        F: Fn(f64, f64) -> bool,
+    {
+        let ctx: f64 = context_val
+            .parse()
+            .map_err(|_| Error::InvalidConditionValue {
+                operator: "Numeric".to_string(),
+                message: format!("cannot parse '{}' as number", context_val),
+            })?;
+        let policy: f64 = policy_val
+            .parse()
+            .map_err(|_| Error::InvalidConditionValue {
+                operator: "Numeric".to_string(),
+                message: format!("cannot parse '{}' as number", policy_val),
+            })?;
+        Ok(cmp(ctx, policy))
     }
-    parse_w3c_datetime(s).ok_or_else(|| Error::InvalidConditionValue {
-        operator: "Date".to_string(),
-        message: format!(
-            "invalid date '{}': expected epoch seconds or a W3C ISO 8601 date \
-             (YYYY-MM-DD, YYYY-MM-DDThh:mm:ssZ, ...)",
-            s
-        ),
-    })
-}
 
-/// Parse a date in the W3C profile of ISO 8601
-/// (<https://www.w3.org/TR/NOTE-datetime>) to epoch seconds.
-///
-/// The profile allows exactly these forms, with exactly this punctuation:
-///
-/// | Form | Example |
-/// |---|---|
-/// | `YYYY` | `1997` |
-/// | `YYYY-MM` | `1997-07` |
-/// | `YYYY-MM-DD` | `1997-07-16` |
-/// | `YYYY-MM-DDThh:mmTZD` | `1997-07-16T19:20+01:00` |
-/// | `YYYY-MM-DDThh:mm:ssTZD` | `1997-07-16T19:20:30+01:00` |
-/// | `YYYY-MM-DDThh:mm:ss.sTZD` | `1997-07-16T19:20:30.45+01:00` |
-///
-/// `TZD` is `Z` or `+hh:mm` / `-hh:mm`; hours are 00-23, minutes and seconds
-/// 00-59, and the fraction is one or more digits. A date without a time is the
-/// start of that period in UTC. A bare `YYYY` never reaches this function,
-/// since [`parse_date_to_epoch`] reads integers as epoch seconds first.
-///
-/// Comparisons are to the second: a fraction of a second is dropped, which
-/// rounds toward the earlier second.
-fn parse_w3c_datetime(s: &str) -> Option<i64> {
-    let b = s.as_bytes();
-    let digits = |start: usize, len: usize| -> Option<i64> {
-        let field = b.get(start..start + len)?;
-        field.iter().try_fold(0i64, |n, d| {
-            d.is_ascii_digit().then(|| n * 10 + i64::from(d - b'0'))
+    /// Parse a Date condition value to epoch seconds.
+    ///
+    /// AWS: date/time values must use "one of the W3C implementations of the ISO
+    /// 8601 date formats" or epoch (UNIX) time. An integer is read as epoch
+    /// seconds; anything else must be exactly one of the W3C profile's forms (see
+    /// [`Self::parse_w3c_datetime`]).
+    fn parse_date_to_epoch(s: &str) -> Result<i64> {
+        if let Ok(epoch) = s.parse::<i64>() {
+            return Ok(epoch);
+        }
+        Self::parse_w3c_datetime(s).ok_or_else(|| Error::InvalidConditionValue {
+            operator: "Date".to_string(),
+            message: format!(
+                "invalid date '{}': expected epoch seconds or a W3C ISO 8601 date \
+                 (YYYY-MM-DD, YYYY-MM-DDThh:mm:ssZ, ...)",
+                s
+            ),
         })
-    };
-    let expect = |at: usize, c: u8| (b.get(at) == Some(&c)).then_some(());
+    }
 
-    let year = digits(0, 4)?;
-    let (month, day) = if b.len() == 4 {
-        // Only reachable for a year that isn't a valid epoch integer, which
-        // four ASCII digits always are; kept so the forms read as the spec.
-        (1, 1)
-    } else {
-        expect(4, b'-')?;
-        let month = digits(5, 2)?;
-        if b.len() == 7 {
-            (month, 1)
+    /// Parse a date in the W3C profile of ISO 8601
+    /// (<https://www.w3.org/TR/NOTE-datetime>) to epoch seconds.
+    ///
+    /// The profile allows exactly these forms, with exactly this punctuation:
+    ///
+    /// | Form | Example |
+    /// |---|---|
+    /// | `YYYY` | `1997` |
+    /// | `YYYY-MM` | `1997-07` |
+    /// | `YYYY-MM-DD` | `1997-07-16` |
+    /// | `YYYY-MM-DDThh:mmTZD` | `1997-07-16T19:20+01:00` |
+    /// | `YYYY-MM-DDThh:mm:ssTZD` | `1997-07-16T19:20:30+01:00` |
+    /// | `YYYY-MM-DDThh:mm:ss.sTZD` | `1997-07-16T19:20:30.45+01:00` |
+    ///
+    /// `TZD` is `Z` or `+hh:mm` / `-hh:mm`; hours are 00-23, minutes and seconds
+    /// 00-59, and the fraction is one or more digits. A date without a time is the
+    /// start of that period in UTC. A bare `YYYY` never reaches this function,
+    /// since [`Self::parse_date_to_epoch`] reads integers as epoch seconds first.
+    ///
+    /// Comparisons are to the second: a fraction of a second is dropped, which
+    /// rounds toward the earlier second.
+    fn parse_w3c_datetime(s: &str) -> Option<i64> {
+        let b = s.as_bytes();
+        let digits = |start: usize, len: usize| -> Option<i64> {
+            let field = b.get(start..start + len)?;
+            field.iter().try_fold(0i64, |n, d| {
+                d.is_ascii_digit().then(|| n * 10 + i64::from(d - b'0'))
+            })
+        };
+        let expect = |at: usize, c: u8| (b.get(at) == Some(&c)).then_some(());
+
+        let year = digits(0, 4)?;
+        let (month, day) = if b.len() == 4 {
+            // Only reachable for a year that isn't a valid epoch integer, which
+            // four ASCII digits always are; kept so the forms read as the spec.
+            (1, 1)
         } else {
-            expect(7, b'-')?;
-            (month, digits(8, 2)?)
-        }
-    };
-    let date = jiff::civil::Date::new(
-        i16::try_from(year).ok()?,
-        i8::try_from(month).ok()?,
-        i8::try_from(day).ok()?,
-    )
-    .ok()?;
-    let days = date
-        .since(jiff::civil::Date::constant(1970, 1, 1))
-        .ok()?
-        .get_days();
-    let midnight = i64::from(days) * 86_400;
-    // YYYY, YYYY-MM and YYYY-MM-DD end here; anything longer has a time
-    if matches!(b.len(), 4 | 7 | 10) {
-        return Some(midnight);
-    }
-
-    expect(10, b'T')?;
-    let hour = digits(11, 2)?;
-    expect(13, b':')?;
-    let minute = digits(14, 2)?;
-    let mut at = 16;
-    let mut second = 0;
-    if b.get(at) == Some(&b':') {
-        second = digits(17, 2)?;
-        at = 19;
-        if b.get(at) == Some(&b'.') {
-            let fraction = b[at + 1..]
-                .iter()
-                .take_while(|d| d.is_ascii_digit())
-                .count();
-            if fraction == 0 {
-                return None;
+            expect(4, b'-')?;
+            let month = digits(5, 2)?;
+            if b.len() == 7 {
+                (month, 1)
+            } else {
+                expect(7, b'-')?;
+                (month, digits(8, 2)?)
             }
-            at += 1 + fraction;
+        };
+        let date = jiff::civil::Date::new(
+            i16::try_from(year).ok()?,
+            i8::try_from(month).ok()?,
+            i8::try_from(day).ok()?,
+        )
+        .ok()?;
+        let days = date
+            .since(jiff::civil::Date::constant(1970, 1, 1))
+            .ok()?
+            .get_days();
+        let midnight = i64::from(days) * 86_400;
+        // YYYY, YYYY-MM and YYYY-MM-DD end here; anything longer has a time
+        if matches!(b.len(), 4 | 7 | 10) {
+            return Some(midnight);
         }
-    }
-    if hour > 23 || minute > 59 || second > 59 {
-        return None;
-    }
 
-    let offset = match &b[at..] {
-        b"Z" => 0,
-        [sign @ (b'+' | b'-'), _, _, b':', _, _] => {
-            let (hours, minutes) = (digits(at + 1, 2)?, digits(at + 4, 2)?);
-            if hours > 23 || minutes > 59 {
-                return None;
+        expect(10, b'T')?;
+        let hour = digits(11, 2)?;
+        expect(13, b':')?;
+        let minute = digits(14, 2)?;
+        let mut at = 16;
+        let mut second = 0;
+        if b.get(at) == Some(&b':') {
+            second = digits(17, 2)?;
+            at = 19;
+            if b.get(at) == Some(&b'.') {
+                let fraction = b[at + 1..]
+                    .iter()
+                    .take_while(|d| d.is_ascii_digit())
+                    .count();
+                if fraction == 0 {
+                    return None;
+                }
+                at += 1 + fraction;
             }
-            let offset = hours * 3_600 + minutes * 60;
-            if *sign == b'-' { -offset } else { offset }
         }
-        _ => return None,
-    };
+        if hour > 23 || minute > 59 || second > 59 {
+            return None;
+        }
 
-    Some(midnight + hour * 3_600 + minute * 60 + second - offset)
-}
+        let offset = match &b[at..] {
+            b"Z" => 0,
+            [sign @ (b'+' | b'-'), _, _, b':', _, _] => {
+                let (hours, minutes) = (digits(at + 1, 2)?, digits(at + 4, 2)?);
+                if hours > 23 || minutes > 59 {
+                    return None;
+                }
+                let offset = hours * 3_600 + minutes * 60;
+                if *sign == b'-' { -offset } else { offset }
+            }
+            _ => return None,
+        };
 
-/// Compare two date values.
-fn compare_date<F>(context_val: &str, policy_val: &str, cmp: F) -> Result<bool>
-where
-    F: Fn(i64, i64) -> bool,
-{
-    let ctx = parse_date_to_epoch(context_val)?;
-    let policy = parse_date_to_epoch(policy_val)?;
-    Ok(cmp(ctx, policy))
-}
-
-/// Parse a boolean value.
-fn parse_bool(s: &str) -> Result<bool> {
-    match s.to_lowercase().as_str() {
-        "true" | "1" => Ok(true),
-        "false" | "0" => Ok(false),
-        _ => Err(Error::InvalidConditionValue {
-            operator: "Bool".to_string(),
-            message: format!("cannot parse '{}' as boolean", s),
-        }),
+        Some(midnight + hour * 3_600 + minute * 60 + second - offset)
     }
-}
 
-/// Check if an IP address is within a CIDR range.
-pub fn ip_in_cidr(ip_str: &str, cidr: &str) -> Result<bool> {
-    let ip: IpAddr = ip_str.parse().map_err(|_| Error::InvalidConditionValue {
-        operator: "IpAddress".to_string(),
-        message: format!("invalid IP address: {}", ip_str),
-    })?;
+    /// Compare two date values.
+    fn compare_date<F>(context_val: &str, policy_val: &str, cmp: F) -> Result<bool>
+    where
+        F: Fn(i64, i64) -> bool,
+    {
+        let ctx = Self::parse_date_to_epoch(context_val)?;
+        let policy = Self::parse_date_to_epoch(policy_val)?;
+        Ok(cmp(ctx, policy))
+    }
 
-    // Handle CIDR with or without prefix length
-    let network: IpNet = if cidr.contains('/') {
-        cidr.parse().map_err(|_| Error::InvalidConditionValue {
+    /// Parse a boolean value.
+    fn parse_bool(s: &str) -> Result<bool> {
+        match s.to_lowercase().as_str() {
+            "true" | "1" => Ok(true),
+            "false" | "0" => Ok(false),
+            _ => Err(Error::InvalidConditionValue {
+                operator: "Bool".to_string(),
+                message: format!("cannot parse '{}' as boolean", s),
+            }),
+        }
+    }
+
+    /// Check if an IP address is within a CIDR range.
+    pub fn ip_in_cidr(ip_str: &str, cidr: &str) -> Result<bool> {
+        let ip: IpAddr = ip_str.parse().map_err(|_| Error::InvalidConditionValue {
             operator: "IpAddress".to_string(),
-            message: format!("invalid CIDR network: {}", cidr),
-        })?
-    } else {
-        // No prefix, treat as single host (/32 for IPv4, /128 for IPv6)
-        let addr: IpAddr = cidr.parse().map_err(|_| Error::InvalidConditionValue {
-            operator: "IpAddress".to_string(),
-            message: format!("invalid CIDR network: {}", cidr),
+            message: format!("invalid IP address: {}", ip_str),
         })?;
-        match addr {
-            IpAddr::V4(v4) => IpNet::V4(ipnet::Ipv4Net::from(v4)),
-            IpAddr::V6(v6) => IpNet::V6(ipnet::Ipv6Net::from(v6)),
-        }
-    };
 
-    Ok(network.contains(&ip))
+        // Handle CIDR with or without prefix length
+        let network: IpNet = if cidr.contains('/') {
+            cidr.parse().map_err(|_| Error::InvalidConditionValue {
+                operator: "IpAddress".to_string(),
+                message: format!("invalid CIDR network: {}", cidr),
+            })?
+        } else {
+            // No prefix, treat as single host (/32 for IPv4, /128 for IPv6)
+            let addr: IpAddr = cidr.parse().map_err(|_| Error::InvalidConditionValue {
+                operator: "IpAddress".to_string(),
+                message: format!("invalid CIDR network: {}", cidr),
+            })?;
+            match addr {
+                IpAddr::V4(v4) => IpNet::V4(ipnet::Ipv4Net::from(v4)),
+                IpAddr::V6(v6) => IpNet::V6(ipnet::Ipv6Net::from(v6)),
+            }
+        };
+
+        Ok(network.contains(&ip))
+    }
 }
 
 #[cfg(test)]
@@ -1112,39 +1118,45 @@ mod tests {
 
     #[test]
     fn test_ip_in_cidr_basic() {
-        assert!(ip_in_cidr("192.168.1.1", "192.168.1.0/24").unwrap());
-        assert!(ip_in_cidr("192.168.1.254", "192.168.1.0/24").unwrap());
-        assert!(!ip_in_cidr("192.168.2.1", "192.168.1.0/24").unwrap());
+        assert!(ConditionEvaluator::ip_in_cidr("192.168.1.1", "192.168.1.0/24").unwrap());
+        assert!(ConditionEvaluator::ip_in_cidr("192.168.1.254", "192.168.1.0/24").unwrap());
+        assert!(!ConditionEvaluator::ip_in_cidr("192.168.2.1", "192.168.1.0/24").unwrap());
     }
 
     #[test]
     fn test_ip_in_cidr_smaller_range() {
-        assert!(ip_in_cidr("10.0.0.1", "10.0.0.0/30").unwrap());
-        assert!(ip_in_cidr("10.0.0.2", "10.0.0.0/30").unwrap());
-        assert!(!ip_in_cidr("10.0.0.4", "10.0.0.0/30").unwrap());
+        assert!(ConditionEvaluator::ip_in_cidr("10.0.0.1", "10.0.0.0/30").unwrap());
+        assert!(ConditionEvaluator::ip_in_cidr("10.0.0.2", "10.0.0.0/30").unwrap());
+        assert!(!ConditionEvaluator::ip_in_cidr("10.0.0.4", "10.0.0.0/30").unwrap());
     }
 
     #[test]
     fn test_ip_in_cidr_single_host() {
-        assert!(ip_in_cidr("192.168.1.100", "192.168.1.100/32").unwrap());
-        assert!(!ip_in_cidr("192.168.1.101", "192.168.1.100/32").unwrap());
+        assert!(ConditionEvaluator::ip_in_cidr("192.168.1.100", "192.168.1.100/32").unwrap());
+        assert!(!ConditionEvaluator::ip_in_cidr("192.168.1.101", "192.168.1.100/32").unwrap());
     }
 
     #[test]
     fn test_ip_in_cidr_ipv6() {
-        assert!(ip_in_cidr("2001:db8::1", "2001:db8::/32").unwrap());
-        assert!(ip_in_cidr("2001:db8:ffff:ffff:ffff:ffff:ffff:ffff", "2001:db8::/32").unwrap());
-        assert!(!ip_in_cidr("2001:db9::1", "2001:db8::/32").unwrap());
+        assert!(ConditionEvaluator::ip_in_cidr("2001:db8::1", "2001:db8::/32").unwrap());
+        assert!(
+            ConditionEvaluator::ip_in_cidr(
+                "2001:db8:ffff:ffff:ffff:ffff:ffff:ffff",
+                "2001:db8::/32"
+            )
+            .unwrap()
+        );
+        assert!(!ConditionEvaluator::ip_in_cidr("2001:db9::1", "2001:db8::/32").unwrap());
     }
 
     #[test]
     fn test_ip_in_cidr_invalid_ip() {
-        assert!(ip_in_cidr("not-an-ip", "192.168.1.0/24").is_err());
+        assert!(ConditionEvaluator::ip_in_cidr("not-an-ip", "192.168.1.0/24").is_err());
     }
 
     #[test]
     fn test_ip_in_cidr_invalid_cidr() {
-        assert!(ip_in_cidr("192.168.1.1", "not-a-cidr").is_err());
+        assert!(ConditionEvaluator::ip_in_cidr("192.168.1.1", "not-a-cidr").is_err());
     }
 
     // ===================
@@ -1607,7 +1619,11 @@ mod tests {
             ("", None),
         ];
         for (input, expected) in cases {
-            assert_eq!(parse_date_to_epoch(input).ok(), *expected, "{input:?}");
+            assert_eq!(
+                ConditionEvaluator::parse_date_to_epoch(input).ok(),
+                *expected,
+                "{input:?}"
+            );
         }
     }
 
@@ -1620,10 +1636,10 @@ mod tests {
             .resource("arn:aws:s3:::bucket/key")
             .build()
             .unwrap();
-        let current = crate::eval::variables::resolve_variables("${aws:CurrentTime}", &ctx);
-        let epoch = crate::eval::variables::resolve_variables("${aws:EpochTime}", &ctx);
-        let current = parse_date_to_epoch(&current).unwrap();
-        let epoch = parse_date_to_epoch(&epoch).unwrap();
+        let current = ctx.resolve_variables("${aws:CurrentTime}");
+        let epoch = ctx.resolve_variables("${aws:EpochTime}");
+        let current = ConditionEvaluator::parse_date_to_epoch(&current).unwrap();
+        let epoch = ConditionEvaluator::parse_date_to_epoch(&epoch).unwrap();
         assert!(current > 1_700_000_000);
         assert!((epoch - current).abs() <= 1);
     }

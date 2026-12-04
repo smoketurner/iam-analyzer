@@ -26,7 +26,10 @@ pub struct Policy {
     /// Optional policy ID
     #[serde(default)]
     pub id: Option<String>,
-    /// Policy statements
+    /// Policy statements. AWS: "The Statement element can contain a single
+    /// statement or an array of individual statements."
+    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_statement.html>
+    #[serde(deserialize_with = "Statement::deserialize_one_or_many")]
     pub statement: Vec<Statement>,
 }
 
@@ -136,11 +139,171 @@ pub enum Condition {
     Multiple(Vec<serde_json::Value>),
 }
 
+/// A condition operator without its `ForAllValues:` / `ForAnyValue:` prefix
+/// or `IfExists` suffix.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BaseOperator {
+    StringEquals,
+    StringNotEquals,
+    StringEqualsIgnoreCase,
+    StringNotEqualsIgnoreCase,
+    StringLike,
+    StringNotLike,
+    NumericEquals,
+    NumericNotEquals,
+    NumericLessThan,
+    NumericLessThanEquals,
+    NumericGreaterThan,
+    NumericGreaterThanEquals,
+    DateEquals,
+    DateNotEquals,
+    DateLessThan,
+    DateLessThanEquals,
+    DateGreaterThan,
+    DateGreaterThanEquals,
+    Bool,
+    BinaryEquals,
+    IpAddress,
+    NotIpAddress,
+    ArnEquals,
+    ArnNotEquals,
+    ArnLike,
+    ArnNotLike,
+    Null,
+}
+
+impl BaseOperator {
+    /// Parse a base operator name. `None` if it is not a known operator.
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "StringEquals" => Self::StringEquals,
+            "StringNotEquals" => Self::StringNotEquals,
+            "StringEqualsIgnoreCase" => Self::StringEqualsIgnoreCase,
+            "StringNotEqualsIgnoreCase" => Self::StringNotEqualsIgnoreCase,
+            "StringLike" => Self::StringLike,
+            "StringNotLike" => Self::StringNotLike,
+            "NumericEquals" => Self::NumericEquals,
+            "NumericNotEquals" => Self::NumericNotEquals,
+            "NumericLessThan" => Self::NumericLessThan,
+            "NumericLessThanEquals" => Self::NumericLessThanEquals,
+            "NumericGreaterThan" => Self::NumericGreaterThan,
+            "NumericGreaterThanEquals" => Self::NumericGreaterThanEquals,
+            "DateEquals" => Self::DateEquals,
+            "DateNotEquals" => Self::DateNotEquals,
+            "DateLessThan" => Self::DateLessThan,
+            "DateLessThanEquals" => Self::DateLessThanEquals,
+            "DateGreaterThan" => Self::DateGreaterThan,
+            "DateGreaterThanEquals" => Self::DateGreaterThanEquals,
+            "Bool" => Self::Bool,
+            "BinaryEquals" => Self::BinaryEquals,
+            "IpAddress" => Self::IpAddress,
+            "NotIpAddress" => Self::NotIpAddress,
+            "ArnEquals" => Self::ArnEquals,
+            "ArnNotEquals" => Self::ArnNotEquals,
+            "ArnLike" => Self::ArnLike,
+            "ArnNotLike" => Self::ArnNotLike,
+            "Null" => Self::Null,
+            _ => return None,
+        })
+    }
+
+    /// The operator name as written in a policy.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::StringEquals => "StringEquals",
+            Self::StringNotEquals => "StringNotEquals",
+            Self::StringEqualsIgnoreCase => "StringEqualsIgnoreCase",
+            Self::StringNotEqualsIgnoreCase => "StringNotEqualsIgnoreCase",
+            Self::StringLike => "StringLike",
+            Self::StringNotLike => "StringNotLike",
+            Self::NumericEquals => "NumericEquals",
+            Self::NumericNotEquals => "NumericNotEquals",
+            Self::NumericLessThan => "NumericLessThan",
+            Self::NumericLessThanEquals => "NumericLessThanEquals",
+            Self::NumericGreaterThan => "NumericGreaterThan",
+            Self::NumericGreaterThanEquals => "NumericGreaterThanEquals",
+            Self::DateEquals => "DateEquals",
+            Self::DateNotEquals => "DateNotEquals",
+            Self::DateLessThan => "DateLessThan",
+            Self::DateLessThanEquals => "DateLessThanEquals",
+            Self::DateGreaterThan => "DateGreaterThan",
+            Self::DateGreaterThanEquals => "DateGreaterThanEquals",
+            Self::Bool => "Bool",
+            Self::BinaryEquals => "BinaryEquals",
+            Self::IpAddress => "IpAddress",
+            Self::NotIpAddress => "NotIpAddress",
+            Self::ArnEquals => "ArnEquals",
+            Self::ArnNotEquals => "ArnNotEquals",
+            Self::ArnLike => "ArnLike",
+            Self::ArnNotLike => "ArnNotLike",
+            Self::Null => "Null",
+        }
+    }
+
+    /// The positive counterpart of a negated operator, or `None` if this is
+    /// not a negated operator.
+    ///
+    /// Negated operators (e.g., `StringNotEquals`) use NOR semantics for
+    /// multi-value conditions: the condition matches only if the context value
+    /// is different from ALL policy values. The positive counterpart is used
+    /// to implement `ForAllValues:NegOp(C,P) = NOT(ForAnyValue:PosOp(C,P))` and
+    /// `ForAnyValue:NegOp(C,P) = NOT(ForAllValues:PosOp(C,P))`.
+    pub fn positive_counterpart(self) -> Option<Self> {
+        match self {
+            Self::StringNotEquals => Some(Self::StringEquals),
+            Self::StringNotEqualsIgnoreCase => Some(Self::StringEqualsIgnoreCase),
+            Self::StringNotLike => Some(Self::StringLike),
+            Self::NumericNotEquals => Some(Self::NumericEquals),
+            Self::DateNotEquals => Some(Self::DateEquals),
+            Self::ArnNotEquals => Some(Self::ArnEquals),
+            Self::ArnNotLike => Some(Self::ArnLike),
+            Self::NotIpAddress => Some(Self::IpAddress),
+            _ => None,
+        }
+    }
+
+    /// True for a negated operator, which requires AND logic for multiple
+    /// policy values (NOR semantics).
+    pub fn is_negated(self) -> bool {
+        self.positive_counterpart().is_some()
+    }
+
+    /// True if this operator's values can contain policy variables.
+    ///
+    /// AWS: "You can use a policy variable for `Condition` values in any condition
+    /// that involves the string operators or the ARN operators ... You can't use a
+    /// policy variable with other operators, such as `Numeric`, `Date`, `Boolean`,
+    /// `Binary`, `IP Address`, or `Null` operators."
+    pub fn supports_variables(self) -> bool {
+        matches!(
+            self,
+            Self::StringEquals
+                | Self::StringNotEquals
+                | Self::StringEqualsIgnoreCase
+                | Self::StringNotEqualsIgnoreCase
+                | Self::StringLike
+                | Self::StringNotLike
+                | Self::ArnEquals
+                | Self::ArnNotEquals
+                | Self::ArnLike
+                | Self::ArnNotLike
+        )
+    }
+}
+
+impl std::fmt::Display for BaseOperator {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// Parsed condition operator with modifiers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConditionOperator {
-    /// The base operator (StringEquals, NumericLessThan, etc.)
+    /// The base operator as written (StringEquals, NumericLessThan, etc.)
     pub base: String,
+    /// The base operator, or `None` if `base` is not a known operator.
+    pub kind: Option<BaseOperator>,
     /// ForAllValues modifier
     pub for_all_values: bool,
     /// ForAnyValue modifier
@@ -166,18 +329,28 @@ impl ConditionOperator {
         }
 
         // Check for IfExists suffix
-        let (base, if_exists) = if let Some(base) = remaining.strip_suffix("IfExists") {
-            (base.to_string(), true)
-        } else {
-            (remaining.to_string(), false)
+        let (base, if_exists) = match remaining.strip_suffix("IfExists") {
+            Some(base) => (base, true),
+            None => (remaining, false),
         };
 
         Self {
-            base,
+            base: base.to_string(),
+            kind: BaseOperator::parse(base),
             for_all_values,
             for_any_value,
             if_exists,
         }
+    }
+
+    /// True if the base operator is a negated operator.
+    pub fn is_negated(&self) -> bool {
+        self.kind.is_some_and(BaseOperator::is_negated)
+    }
+
+    /// True if the operator's values can contain policy variables.
+    pub fn supports_variables(&self) -> bool {
+        self.kind.is_some_and(BaseOperator::supports_variables)
     }
 }
 
@@ -208,6 +381,47 @@ impl Principal {
             Principal::Single(s) => vec![s.as_str()],
             Principal::Multiple(v) => v.iter().map(|s| s.as_str()).collect(),
         }
+    }
+}
+
+impl Statement {
+    /// True for a role trust policy statement that may omit `Resource`.
+    ///
+    /// AWS: "Statements must include either a Resource or a NotResource
+    /// element" (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html),
+    /// but AWS's own role trust policy examples have a `Principal`, an
+    /// `sts:AssumeRole` action and no `Resource`
+    /// (https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_create_for-user.html).
+    /// So the exception is limited to statements with a principal whose
+    /// actions are all STS actions.
+    pub fn is_trust_statement_without_resource(&self) -> bool {
+        self.resource.is_none()
+            && self.not_resource.is_none()
+            && (self.principal.is_some() || self.not_principal.is_some())
+            && self.action.as_ref().is_some_and(|a| {
+                let actions = a.to_vec();
+                !actions.is_empty()
+                    && actions
+                        .iter()
+                        .all(|x| x.to_ascii_lowercase().starts_with("sts:"))
+            })
+    }
+
+    /// Deserialize `Statement` given as either a single object or an array.
+    fn deserialize_one_or_many<'de, D>(deserializer: D) -> Result<Vec<Statement>, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum OneOrMany {
+            Many(Vec<Statement>),
+            One(Box<Statement>),
+        }
+        Ok(match OneOrMany::deserialize(deserializer)? {
+            OneOrMany::Many(v) => v,
+            OneOrMany::One(s) => vec![*s],
+        })
     }
 }
 

@@ -1,0 +1,454 @@
+//! Regression tests for behaviors checked against the AWS documentation.
+//!
+//! Every test here pins a sentence from docs.aws.amazon.com; the quote and
+//! URL are in the comment at the implementation. Sources (IAM User Guide
+//! unless noted):
+//! - reference_policies_elements_condition_operators.html (missing keys, ARN operators)
+//! - reference_policies_condition-single-vs-multi-valued-context-keys.html (ForAllValues / ForAnyValue)
+//! - reference_policies_condition-keys.html (key availability, aws:PrincipalArn for roles)
+//! - reference_policies_variables.html#principaltable (aws:username, aws:PrincipalType values)
+//! - access_tags.html (tag-key case in condition keys)
+//! - reference_policies_elements_principal.html (role and role-session principals)
+//! - reference_policies_evaluation-logic_policy-eval-denyallow.html (trust and key policies)
+//! - access_policies_boundaries.html (direct resource-policy grants)
+//! - id_root-user.html (root user access)
+//! - reference_policies_elements_statement.html (Statement object or array)
+//! - reference-arns.html, the fault-isolation whitepaper's partitions.html, and the
+//!   docs.aws.eu / docs.amazonaws.cn editions (partitions, service principal domains)
+//! - Not AWS documentation: botocore partitions.json and aws-cdk principals.ts /
+//!   region-info default.ts (isolated partitions, which the public docs omit)
+//! - Organizations: orgs_manage_policies_scps.html, orgs_manage_policies_rcps.html,
+//!   orgs_manage_policies_rcps_evaluation.html (SCP/RCP exemptions, RCPFullAWSAccess)
+
+use iam_analyzer::eval::RequestContextBuilder;
+use iam_analyzer::{
+    Arn, Decision, EvaluationEngine, NamedPolicy, OrganizationHierarchy, Partition, Policy,
+    PolicySet, RequestContext,
+};
+
+const USER: &str = "arn:aws:iam::111122223333:user/alice";
+const SESSION: &str = "arn:aws:sts::111122223333:assumed-role/R/sess";
+const OBJECT: &str = "arn:aws:s3:::b/k";
+const ALLOW_ALL: &str =
+    r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"*","Resource":"*"}]}"#;
+
+fn policy(json: &str) -> NamedPolicy {
+    NamedPolicy::new("p", serde_json::from_str::<Policy>(json).unwrap())
+}
+
+fn request(action: &str, resource: &str, principal: &str) -> RequestContextBuilder {
+    RequestContext::builder()
+        .action(action)
+        .resource(resource)
+        .principal_arn(principal)
+}
+
+fn decide(ctx: RequestContextBuilder, policies: PolicySet) -> Decision {
+    EvaluationEngine::new()
+        .evaluate(&ctx.build().unwrap(), &policies)
+        .decision
+}
+
+fn identity(jsons: &[&str]) -> PolicySet {
+    PolicySet {
+        identity_policies: jsons.iter().map(|j| policy(j)).collect(),
+        ..Default::default()
+    }
+}
+
+fn condition(effect: &str, cond: &str) -> String {
+    format!(
+        r#"{{"Version":"2012-10-17","Statement":[{{"Effect":"{effect}","Action":"*","Resource":"*","Condition":{cond}}}]}}"#
+    )
+}
+
+#[test]
+fn negated_operator_is_true_when_key_absent() {
+    for cond in [
+        r#"{"StringNotEquals":{"aws:PrincipalOrgID":"o-abc"}}"#,
+        r#"{"NotIpAddress":{"aws:SourceIp":"10.0.0.0/8"}}"#,
+        r#"{"ArnNotLike":{"aws:SourceArn":"arn:aws:s3:::x"}}"#,
+    ] {
+        let deny = condition("Deny", cond);
+        assert_eq!(
+            decide(
+                request("s3:GetObject", OBJECT, USER),
+                identity(&[ALLOW_ALL, &deny])
+            ),
+            Decision::ExplicitDeny,
+            "{cond}"
+        );
+    }
+}
+
+#[test]
+fn for_all_values_is_true_and_for_any_value_false_when_key_absent() {
+    let all = condition(
+        "Allow",
+        r#"{"ForAllValues:StringEquals":{"aws:TagKeys":["a"]}}"#,
+    );
+    let any = condition(
+        "Allow",
+        r#"{"ForAnyValue:StringEquals":{"aws:TagKeys":["a"]}}"#,
+    );
+    assert_eq!(
+        decide(request("s3:GetObject", OBJECT, USER), identity(&[&all])),
+        Decision::Allow
+    );
+    assert_eq!(
+        decide(request("s3:GetObject", OBJECT, USER), identity(&[&any])),
+        Decision::ImplicitDeny
+    );
+}
+
+#[test]
+fn arn_equals_behaves_like_arn_like() {
+    let p = condition(
+        "Allow",
+        r#"{"ArnEquals":{"aws:PrincipalArn":"arn:aws:iam::111122223333:user/*"}}"#,
+    );
+    assert_eq!(
+        decide(request("s3:GetObject", OBJECT, USER), identity(&[&p])),
+        Decision::Allow
+    );
+}
+
+#[test]
+fn principal_arn_key_is_role_arn_for_sessions() {
+    let p = condition(
+        "Allow",
+        r#"{"ArnLike":{"aws:PrincipalArn":"arn:aws:iam::111122223333:role/R"}}"#,
+    );
+    assert_eq!(
+        decide(request("s3:GetObject", OBJECT, SESSION), identity(&[&p])),
+        Decision::Allow
+    );
+}
+
+#[test]
+fn principal_is_aws_service_defaults_to_false() {
+    let deny = condition("Deny", r#"{"Bool":{"aws:PrincipalIsAWSService":"false"}}"#);
+    assert_eq!(
+        decide(
+            request("s3:GetObject", OBJECT, USER),
+            identity(&[ALLOW_ALL, &deny])
+        ),
+        Decision::ExplicitDeny
+    );
+}
+
+#[test]
+fn tag_key_in_condition_key_is_case_insensitive() {
+    let p = condition(
+        "Allow",
+        r#"{"StringEquals":{"aws:PrincipalTag/department":"eng"}}"#,
+    );
+    let ctx = request("s3:GetObject", OBJECT, USER).principal_tag("Department", "eng");
+    assert_eq!(decide(ctx, identity(&[&p])), Decision::Allow);
+}
+
+#[test]
+fn role_arn_principal_matches_role_sessions() {
+    let deny = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Principal":{"AWS":"arn:aws:iam::111122223333:role/R"},"Action":"s3:*","Resource":"*"}]}"#;
+    let mut policies = identity(&[ALLOW_ALL]);
+    policies.resource_policies = vec![policy(deny)];
+    assert_eq!(
+        decide(request("s3:GetObject", OBJECT, SESSION), policies),
+        Decision::ExplicitDeny
+    );
+}
+
+#[test]
+fn trust_and_key_policies_must_allow_within_the_account() {
+    let role = "arn:aws:iam::111122223333:role/Target";
+    let key = "arn:aws:kms:us-east-1:111122223333:key/abcd";
+    let root = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"arn:aws:iam::111122223333:root"},"Action":"*","Resource":"*"}]}"#;
+    // A real trust policy: no Resource element.
+    let trust_alice = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":"arn:aws:iam::111122223333:user/alice"},"Action":"sts:AssumeRole"}]}"#;
+
+    // Identity policy alone is not enough.
+    assert_eq!(
+        decide(
+            request("sts:AssumeRole", role, USER),
+            identity(&[ALLOW_ALL])
+        ),
+        Decision::ImplicitDeny
+    );
+    assert_eq!(
+        decide(request("kms:Decrypt", key, USER), identity(&[ALLOW_ALL])),
+        Decision::ImplicitDeny
+    );
+
+    // Naming the account only delegates to IAM policies.
+    let mut delegated = PolicySet {
+        resource_policies: vec![policy(root)],
+        ..Default::default()
+    };
+    assert_eq!(
+        decide(request("kms:Decrypt", key, USER), delegated.clone()),
+        Decision::ImplicitDeny
+    );
+    delegated.identity_policies = vec![policy(ALLOW_ALL)];
+    assert_eq!(
+        decide(request("kms:Decrypt", key, USER), delegated),
+        Decision::Allow
+    );
+
+    // Naming the caller directly is enough.
+    let direct = PolicySet {
+        resource_policies: vec![policy(trust_alice)],
+        ..Default::default()
+    };
+    assert_eq!(
+        decide(request("sts:AssumeRole", role, USER), direct),
+        Decision::Allow
+    );
+}
+
+#[test]
+fn direct_resource_grant_is_not_limited_by_boundary_or_session_policy() {
+    let ec2_only = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"ec2:*","Resource":"*"}]}"#;
+    let grant = |arn: &str| {
+        format!(
+            r#"{{"Version":"2012-10-17","Statement":[{{"Effect":"Allow","Principal":{{"AWS":"{arn}"}},"Action":"s3:GetObject","Resource":"*"}}]}}"#
+        )
+    };
+
+    let user = PolicySet {
+        resource_policies: vec![policy(&grant(USER))],
+        permission_boundaries: vec![policy(ec2_only)],
+        ..Default::default()
+    };
+    assert_eq!(
+        decide(request("s3:GetObject", OBJECT, USER), user),
+        Decision::Allow
+    );
+
+    let session = PolicySet {
+        resource_policies: vec![policy(&grant(SESSION))],
+        session_policies: vec![policy(ec2_only)],
+        ..Default::default()
+    };
+    assert_eq!(
+        decide(request("s3:GetObject", OBJECT, SESSION), session),
+        Decision::Allow
+    );
+
+    // A grant to the role ARN is still limited by the session policy.
+    let role = PolicySet {
+        resource_policies: vec![policy(&grant("arn:aws:iam::111122223333:role/R"))],
+        session_policies: vec![policy(ec2_only)],
+        ..Default::default()
+    };
+    assert_eq!(
+        decide(request("s3:GetObject", OBJECT, SESSION), role),
+        Decision::ImplicitDeny
+    );
+}
+
+#[test]
+fn scp_deny_does_not_apply_to_management_account_or_service_linked_roles() {
+    let deny = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Action":"s3:*","Resource":"*"}]}"#;
+    let policies = || PolicySet {
+        identity_policies: vec![policy(ALLOW_ALL)],
+        scp_hierarchy: Some(OrganizationHierarchy {
+            root_policies: vec![policy(ALLOW_ALL), policy(deny)],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let slr = "arn:aws:iam::111122223333:role/aws-service-role/x.amazonaws.com/AWSServiceRoleForX";
+    assert_eq!(
+        decide(request("s3:GetObject", OBJECT, USER), policies()),
+        Decision::ExplicitDeny
+    );
+    assert_eq!(
+        decide(
+            request("s3:GetObject", OBJECT, USER).management_account(true),
+            policies()
+        ),
+        Decision::Allow
+    );
+    assert_eq!(
+        decide(request("s3:GetObject", OBJECT, slr), policies()),
+        Decision::Allow
+    );
+}
+
+#[test]
+fn deny_only_rcp_set_does_not_implicitly_deny() {
+    let rcp = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Principal":"*","Action":"s3:*","Resource":"*","Condition":{"Bool":{"aws:SecureTransport":"false"}}}]}"#;
+    let policies = || PolicySet {
+        identity_policies: vec![policy(ALLOW_ALL)],
+        rcp_hierarchy: Some(OrganizationHierarchy {
+            root_policies: vec![policy(rcp)],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    assert_eq!(
+        decide(
+            request("s3:GetObject", OBJECT, USER).secure_transport(true),
+            policies()
+        ),
+        Decision::Allow
+    );
+    assert_eq!(
+        decide(
+            request("s3:GetObject", OBJECT, USER).secure_transport(false),
+            policies()
+        ),
+        Decision::ExplicitDeny
+    );
+}
+
+#[test]
+fn statement_may_be_a_single_object() {
+    let p = r#"{"Version":"2012-10-17","Statement":{"Effect":"Allow","Action":"s3:GetObject","Resource":"*"}}"#;
+    assert_eq!(
+        decide(request("s3:GetObject", OBJECT, USER), identity(&[p])),
+        Decision::Allow
+    );
+}
+
+#[test]
+fn root_user_has_full_access_by_default() {
+    let root = "arn:aws:iam::111122223333:root";
+    assert_eq!(
+        decide(
+            request("s3:ListAllMyBuckets", "*", root),
+            PolicySet::default()
+        ),
+        Decision::Allow
+    );
+    // SCPs still limit a member-account root user.
+    let deny = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Action":"s3:*","Resource":"*"}]}"#;
+    let policies = PolicySet {
+        scp_hierarchy: Some(OrganizationHierarchy {
+            root_policies: vec![policy(ALLOW_ALL), policy(deny)],
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    assert_eq!(
+        decide(request("s3:ListAllMyBuckets", "*", root), policies),
+        Decision::ExplicitDeny
+    );
+}
+
+#[test]
+fn always_present_keys_are_populated() {
+    let p = condition(
+        "Allow",
+        r#"{"Null":{"aws:CurrentTime":"false","aws:EpochTime":"false","aws:ViaAWSService":"false","aws:username":"false","aws:ResourceAccount":"false"},"StringEquals":{"aws:username":"alice","aws:ResourceAccount":"111122223333","aws:PrincipalType":"User"}}"#,
+    );
+    let queue = "arn:aws:sqs:us-east-1:111122223333:q";
+    assert_eq!(
+        decide(request("sqs:SendMessage", queue, USER), identity(&[&p])),
+        Decision::Allow
+    );
+}
+
+#[test]
+fn principal_type_uses_aws_values() {
+    for (principal, expected) in [
+        ("arn:aws:iam::111122223333:root", "Account"),
+        (SESSION, "AssumedRole"),
+        (USER, "User"),
+    ] {
+        let p = condition(
+            "Allow",
+            &format!(r#"{{"StringEquals":{{"aws:PrincipalType":"{expected}"}}}}"#),
+        );
+        assert_eq!(
+            decide(request("s3:GetObject", OBJECT, principal), identity(&[&p])),
+            Decision::Allow,
+            "{principal}"
+        );
+    }
+}
+
+#[test]
+fn username_is_absent_for_role_sessions() {
+    let p = condition("Allow", r#"{"Null":{"aws:username":"true"}}"#);
+    assert_eq!(
+        decide(request("s3:GetObject", OBJECT, SESSION), identity(&[&p])),
+        Decision::Allow
+    );
+}
+
+#[test]
+fn aws_owned_resource_is_not_cross_account() {
+    let managed = "arn:aws:iam::aws:policy/ReadOnlyAccess";
+    assert_eq!(
+        decide(
+            request("iam:GetPolicy", managed, USER),
+            identity(&[ALLOW_ALL])
+        ),
+        Decision::Allow
+    );
+}
+
+#[test]
+fn trailing_star_in_arn_segment_expands_past_colon() {
+    let p = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"*","Resource":"arn:aws:sqs:us-*"}]}"#;
+    let queue = "arn:aws:sqs:us-east-1:111122223333:q";
+    assert_eq!(
+        decide(request("sqs:SendMessage", queue, USER), identity(&[p])),
+        Decision::Allow
+    );
+}
+
+#[test]
+fn eusc_partition_is_modeled() {
+    assert_eq!(Partition::parse("aws-eusc"), Some(Partition::AwsEusc));
+    let arn = Arn::parse("arn:aws-eusc:iam::111122223333:role/R").unwrap();
+    assert_eq!(arn.known_partition(), Some(Partition::AwsEusc));
+    // The EUSC edition of the IAM guide documents service-name.amazonaws.com.
+    assert!(Partition::AwsEusc.has_service_principal("ecs.amazonaws.com"));
+}
+
+#[test]
+fn eusc_account_principal_matches_callers_in_that_account() {
+    let bucket_policy = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow",
+        "Principal":{"AWS":"arn:aws-eusc:iam::111122223333:root"},
+        "Action":"s3:GetObject","Resource":"arn:aws-eusc:s3:::b/*"}]}"#;
+    let ctx = request(
+        "s3:GetObject",
+        "arn:aws-eusc:s3:::b/k",
+        "arn:aws-eusc:sts::111122223333:assumed-role/R/sess",
+    )
+    .build()
+    .unwrap();
+    let policies = PolicySet {
+        identity_policies: vec![policy(ALLOW_ALL)],
+        resource_policies: vec![policy(bucket_policy)],
+        ..Default::default()
+    };
+    assert_eq!(
+        EvaluationEngine::new().evaluate(&ctx, &policies).decision,
+        Decision::Allow
+    );
+}
+
+#[test]
+fn china_service_principal_domain_is_recognized() {
+    assert!(Partition::AwsCn.has_service_principal("ecs.amazonaws.com.cn"));
+    assert!(!Partition::Aws.has_service_principal("ecs.amazonaws.com.cn"));
+}
+
+#[test]
+fn isolated_partitions_are_modeled() {
+    for (name, partition) in [
+        ("aws-iso", Partition::AwsIso),
+        ("aws-iso-b", Partition::AwsIsoB),
+        ("aws-iso-e", Partition::AwsIsoE),
+        ("aws-iso-f", Partition::AwsIsoF),
+    ] {
+        let arn = Arn::parse(&format!("arn:{name}:iam::111122223333:role/R")).unwrap();
+        assert_eq!(arn.known_partition(), Some(partition));
+        assert!(partition.has_service_principal("ec2.amazonaws.com"));
+    }
+    assert!(Partition::AwsIso.has_service_principal("config.c2s.ic.gov"));
+    assert!(Partition::AwsIsoB.has_service_principal("dms.sc2s.sgov.gov"));
+}

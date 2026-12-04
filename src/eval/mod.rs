@@ -16,7 +16,7 @@ pub mod matchers;
 pub mod principal;
 pub mod variables;
 
-pub use condition_eval::{ConditionEvaluator, PolicyValue, ip_in_cidr};
+pub use condition_eval::{ConditionEvaluator, PolicyValue};
 pub use context::{RequestContext, RequestContextBuilder};
 pub use context_bags::{
     ConditionValue, ContextBag, NetworkContext, PrincipalContext, RequestBag, ResourceContext,
@@ -24,8 +24,6 @@ pub use context_bags::{
 };
 pub use decision::{Decision, EvaluationResult, PolicyType, ReasoningStep};
 pub use engine::{EvaluationEngine, NamedPolicy, OrganizationHierarchy, OuPolicySet, PolicySet};
-pub use hierarchy::{HierarchyResult, evaluate_rcp_hierarchy, evaluate_scp_hierarchy};
-pub use matchers::{
-    MatchResult, policy_statement_matches, policy_supports_variables, statement_matches,
-};
-pub use principal::{PrincipalType, infer_principal_type, is_service_linked_role};
+pub use hierarchy::HierarchyResult;
+pub use matchers::{MatchResult, PrincipalGrant};
+pub use principal::{PrincipalArn, PrincipalType};

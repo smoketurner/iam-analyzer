@@ -51,7 +51,7 @@ pub mod policy;
 pub mod service;
 
 // Re-export key types for convenience
-pub use arn::{Arn, ArnPattern};
+pub use arn::{Arn, ArnPattern, Partition};
 pub use error::Error;
 pub use eval::{
     Decision, EvaluationEngine, EvaluationResult, NamedPolicy, OrganizationHierarchy, PolicySet,

@@ -348,7 +348,7 @@ IAM Analyzer follows the [AWS IAM policy evaluation logic](https://docs.aws.amaz
 
 1. **Check explicit denies** in ALL policies first
 2. **Evaluate SCP hierarchy** (every level must allow)
-3. **Evaluate RCP hierarchy** (every level must allow)
+3. **Evaluate RCP hierarchy** (only explicit Deny blocks; RCPFullAWSAccess is always attached)
 4. **Check VPC endpoint policy**
 5. **Check permission boundaries**
 6. **Check session policies**

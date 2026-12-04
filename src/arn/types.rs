@@ -85,6 +85,11 @@ impl Arn {
         })
     }
 
+    /// The partition, if it is a known one.
+    pub fn known_partition(&self) -> Option<super::Partition> {
+        super::Partition::parse(&self.partition)
+    }
+
     /// Get the account ID if present.
     pub fn account_id(&self) -> Option<&str> {
         if self.account.is_empty() {
@@ -257,6 +262,13 @@ mod tests {
         let arn = Arn::parse("arn:aws-cn:s3:::my-bucket").unwrap();
         assert_eq!(arn.partition, "aws-cn");
         assert_eq!(arn.service, "s3");
+    }
+
+    #[test]
+    fn test_parse_eusc_partition() {
+        let arn = Arn::parse("arn:aws-eusc:s3:::my-bucket").unwrap();
+        assert_eq!(arn.partition, "aws-eusc");
+        assert_eq!(arn.known_partition(), Some(crate::arn::Partition::AwsEusc));
     }
 
     #[test]

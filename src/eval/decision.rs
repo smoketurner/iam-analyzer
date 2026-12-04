@@ -32,6 +32,18 @@ pub enum Decision {
     ImplicitDeny,
 }
 
+impl From<Decision> for std::process::ExitCode {
+    /// The CLI exit code for a decision: 0 for Allow, 2 for an explicit deny
+    /// and 3 for an implicit deny.
+    fn from(decision: Decision) -> Self {
+        match decision {
+            Decision::Allow => Self::SUCCESS,
+            Decision::ExplicitDeny => Self::from(2),
+            Decision::ImplicitDeny => Self::from(3),
+        }
+    }
+}
+
 impl fmt::Display for Decision {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
