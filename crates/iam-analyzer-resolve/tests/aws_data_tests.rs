@@ -123,7 +123,7 @@ impl Harness {
         target: &str,
         body: &str,
     ) -> Result<ResolvedRequest, ResolveError> {
-        let request = HttpRequest::new(Method::Post, "localhost", "/")
+        let request = HttpRequest::new(Method::POST, "localhost", "/")
             .with_header("X-Amz-Target", target)
             .with_body(body);
         self.resolver
@@ -242,7 +242,7 @@ fn every_other_s3_operation_is_rejected() {
         if supported.contains(name.as_str()) || name == "ListDirectoryBuckets" {
             continue;
         }
-        let Some(method) = Method::parse(model["method"].as_str().unwrap()) else {
+        let Ok(method) = Method::from_bytes(model["method"].as_str().unwrap().as_bytes()) else {
             continue;
         };
         let uri = model["uri"].as_str().unwrap();
@@ -266,7 +266,7 @@ fn every_other_s3_operation_is_rejected() {
             .map(|h| (h.as_str().unwrap(), "x"))
             .collect();
 
-        let result = harness.s3(method, &target, &headers);
+        let result = harness.s3(method.clone(), &target, &headers);
         assert!(
             matches!(result, Err(ResolveError::Unsupported(_))),
             "{name} ({} {target}) resolved as {result:?}",
@@ -281,18 +281,18 @@ fn s3_actions_are_authorized_actions_of_their_operation() {
     let harness = Harness::new();
     type Headers = &'static [(&'static str, &'static str)];
     let cases: &[(S3Operation, Method, &str, Headers)] = &[
-        (S3Operation::ListBuckets, Method::Get, "/", &[]),
-        (S3Operation::ListObjects, Method::Get, "/my-bucket", &[]),
+        (S3Operation::ListBuckets, Method::GET, "/", &[]),
+        (S3Operation::ListObjects, Method::GET, "/my-bucket", &[]),
         (
             S3Operation::ListObjectsV2,
-            Method::Get,
+            Method::GET,
             "/my-bucket?list-type=2",
             &[],
         ),
-        (S3Operation::HeadBucket, Method::Head, "/my-bucket", &[]),
+        (S3Operation::HeadBucket, Method::HEAD, "/my-bucket", &[]),
         (
             S3Operation::CreateBucket,
-            Method::Put,
+            Method::PUT,
             "/my-bucket",
             &[
                 ("x-amz-acl", "public-read"),
@@ -301,18 +301,18 @@ fn s3_actions_are_authorized_actions_of_their_operation() {
                 ("x-amz-object-ownership", "BucketOwnerEnforced"),
             ],
         ),
-        (S3Operation::DeleteBucket, Method::Delete, "/my-bucket", &[]),
-        (S3Operation::GetObject, Method::Get, "/my-bucket/k", &[]),
+        (S3Operation::DeleteBucket, Method::DELETE, "/my-bucket", &[]),
+        (S3Operation::GetObject, Method::GET, "/my-bucket/k", &[]),
         (
             S3Operation::GetObject,
-            Method::Get,
+            Method::GET,
             "/my-bucket/k?versionId=1",
             &[],
         ),
-        (S3Operation::HeadObject, Method::Head, "/my-bucket/k", &[]),
+        (S3Operation::HeadObject, Method::HEAD, "/my-bucket/k", &[]),
         (
             S3Operation::PutObject,
-            Method::Put,
+            Method::PUT,
             "/my-bucket/k",
             &[
                 ("x-amz-acl", "private"),
@@ -322,7 +322,7 @@ fn s3_actions_are_authorized_actions_of_their_operation() {
         ),
         (
             S3Operation::DeleteObject,
-            Method::Delete,
+            Method::DELETE,
             "/my-bucket/k",
             &[("x-amz-bypass-governance-retention", "true")],
         ),
@@ -330,7 +330,7 @@ fn s3_actions_are_authorized_actions_of_their_operation() {
 
     let mut covered = BTreeSet::new();
     for (operation, method, target, headers) in cases {
-        let resolved = harness.s3(*method, target, headers).unwrap();
+        let resolved = harness.s3(method.clone(), target, headers).unwrap();
         assert_eq!(resolved.operation().name(), operation.name());
         covered.insert(operation.name());
         let authorized = data.authorized_actions(Service::S3, operation.name());

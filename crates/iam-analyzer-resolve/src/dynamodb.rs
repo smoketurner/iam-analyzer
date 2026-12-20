@@ -169,7 +169,7 @@ pub struct DynamoDbRequest {
 impl DynamoDbRequest {
     /// Identify the operation and its table.
     pub fn parse(request: &HttpRequest) -> Result<Self, ResolveError> {
-        if request.method() != Method::Post {
+        if request.method() != Method::POST {
             return Err(ResolveError::malformed("DynamoDB requests use POST"));
         }
         let target = request
@@ -232,7 +232,7 @@ mod tests {
     use iam_analyzer::Partition;
 
     fn request(operation: &str, body: &str) -> HttpRequest {
-        HttpRequest::new(Method::Post, "dynamodb.us-east-1.amazonaws.com", "/")
+        HttpRequest::new(Method::POST, "dynamodb.us-east-1.amazonaws.com", "/")
             .with_header("X-Amz-Target", format!("DynamoDB_20120810.{operation}"))
             .with_body(body)
     }

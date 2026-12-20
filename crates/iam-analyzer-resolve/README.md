@@ -6,7 +6,7 @@ Turns an AWS wire request into what IAM authorizes: the action(s), the resource 
 use iam_analyzer::Partition;
 use iam_analyzer_resolve::{Caller, HttpRequest, Method, Resolver};
 
-let request = HttpRequest::new(Method::Get, "s3.us-east-1.amazonaws.com", "/reports/q1.csv?versionId=3")
+let request = HttpRequest::new(Method::GET, "s3.us-east-1.amazonaws.com", "/reports/q1.csv?versionId=3")
     .with_header(
         "Authorization",
         "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20260101/us-east-1/s3/aws4_request, \
@@ -22,6 +22,8 @@ assert_eq!(resolved.permissions()[0].resource().as_str(), "arn:aws:s3:::reports/
 ```
 
 A request is allowed only if **every** returned permission is allowed.
+
+`HttpRequest` wraps `http::Request<Vec<u8>>`, so a server built on the `http` crate (hyper, axum) converts with `HttpRequest::from(request)`. The body is only read for DynamoDB and SQS; an S3 request can be passed with an empty body.
 
 ## Fails closed
 

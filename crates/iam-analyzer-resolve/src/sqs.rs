@@ -278,7 +278,7 @@ impl SqsRequest {
                     target.service_shape()
                 )));
             }
-            if request.method() != Method::Post {
+            if request.method() != Method::POST {
                 return Err(ResolveError::malformed("awsJson requests use POST"));
             }
             return Ok(Self {
@@ -289,14 +289,10 @@ impl SqsRequest {
             });
         }
 
-        let parameters = match request.method() {
-            Method::Get => request.query()?,
-            Method::Post => {
-                let body = std::str::from_utf8(request.body())
-                    .map_err(|_| ResolveError::malformed("form body is not UTF-8"))?;
-                Parameters::from_form(body)?
-            }
-            other => {
+        let parameters = match *request.method() {
+            Method::GET => request.query()?,
+            Method::POST => Parameters::from_form(request.body())?,
+            ref other => {
                 return Err(ResolveError::malformed(format!(
                     "SQS query requests use GET or POST, not {}",
                     other.as_str()
@@ -402,7 +398,7 @@ mod tests {
     }
 
     fn json(operation: &str, body: &str) -> HttpRequest {
-        HttpRequest::new(Method::Post, HOST, "/")
+        HttpRequest::new(Method::POST, HOST, "/")
             .with_header("X-Amz-Target", format!("AmazonSQS.{operation}"))
             .with_body(body)
     }
@@ -439,7 +435,7 @@ mod tests {
     #[test]
     fn query_get_with_queue_in_path() {
         let request = HttpRequest::new(
-            Method::Get,
+            Method::GET,
             HOST,
             "/123456789012/MyQueue?Action=SendMessage&MessageBody=Your%20message%20text&Version=2012-11-05",
         );
@@ -454,7 +450,7 @@ mod tests {
 
     #[test]
     fn query_post_form_with_queue_url() {
-        let request = HttpRequest::new(Method::Post, HOST, "/")
+        let request = HttpRequest::new(Method::POST, HOST, "/")
             .with_header("Content-Type", "application/x-www-form-urlencoded")
             .with_body("Action=ReceiveMessage&QueueUrl=https%3A%2F%2Fsqs.us-east-2.amazonaws.com%2F123456789012%2FMyQueue");
         let r = resolve(&request).unwrap();
@@ -483,7 +479,7 @@ mod tests {
         assert_eq!(actions, ["sqs:CreateQueue", "sqs:TagQueue"]);
 
         let query = HttpRequest::new(
-            Method::Get,
+            Method::GET,
             HOST,
             "/?Action=CreateQueue&QueueName=New&Tag.1.Key=team&Tag.1.Value=a",
         );
@@ -526,7 +522,7 @@ mod tests {
             )),
             Err(ResolveError::Malformed(_))
         ));
-        let no_action = HttpRequest::new(Method::Get, HOST, "/?Version=2012-11-05");
+        let no_action = HttpRequest::new(Method::GET, HOST, "/?Version=2012-11-05");
         assert!(matches!(
             resolve(&no_action),
             Err(ResolveError::Malformed(_))

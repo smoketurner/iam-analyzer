@@ -3,7 +3,7 @@
 use iam_analyzer::Partition;
 
 use crate::error::ResolveError;
-use crate::request::{HttpRequest, Method, Parameters, PercentEncoded};
+use crate::request::{HttpRequest, Method, Parameters};
 use crate::resolved::{ContextKey, Operation, Permission, Resolution, Resource};
 use crate::sigv4::CredentialScope;
 
@@ -63,11 +63,11 @@ impl S3Operation {
     pub fn method(self) -> Method {
         match self {
             Self::ListBuckets | Self::ListObjects | Self::ListObjectsV2 | Self::GetObject => {
-                Method::Get
+                Method::GET
             }
-            Self::HeadBucket | Self::HeadObject => Method::Head,
-            Self::CreateBucket | Self::PutObject => Method::Put,
-            Self::DeleteBucket | Self::DeleteObject => Method::Delete,
+            Self::HeadBucket | Self::HeadObject => Method::HEAD,
+            Self::CreateBucket | Self::PutObject => Method::PUT,
+            Self::DeleteBucket | Self::DeleteObject => Method::DELETE,
         }
     }
 
@@ -129,20 +129,20 @@ impl S3Operation {
 
     /// The operation a method and address select, before the query string is
     /// checked against it.
-    fn route(method: Method, address: &S3Address, query: &Parameters) -> Option<Self> {
+    fn route(method: &Method, address: &S3Address, query: &Parameters) -> Option<Self> {
         match (method, &address.bucket, &address.key) {
-            (Method::Get, None, None) => Some(Self::ListBuckets),
-            (Method::Get, Some(_), None) if query.contains("list-type") => {
+            (&Method::GET, None, None) => Some(Self::ListBuckets),
+            (&Method::GET, Some(_), None) if query.contains("list-type") => {
                 Some(Self::ListObjectsV2)
             }
-            (Method::Get, Some(_), None) => Some(Self::ListObjects),
-            (Method::Head, Some(_), None) => Some(Self::HeadBucket),
-            (Method::Put, Some(_), None) => Some(Self::CreateBucket),
-            (Method::Delete, Some(_), None) => Some(Self::DeleteBucket),
-            (Method::Get, Some(_), Some(_)) => Some(Self::GetObject),
-            (Method::Head, Some(_), Some(_)) => Some(Self::HeadObject),
-            (Method::Put, Some(_), Some(_)) => Some(Self::PutObject),
-            (Method::Delete, Some(_), Some(_)) => Some(Self::DeleteObject),
+            (&Method::GET, Some(_), None) => Some(Self::ListObjects),
+            (&Method::HEAD, Some(_), None) => Some(Self::HeadBucket),
+            (&Method::PUT, Some(_), None) => Some(Self::CreateBucket),
+            (&Method::DELETE, Some(_), None) => Some(Self::DeleteBucket),
+            (&Method::GET, Some(_), Some(_)) => Some(Self::GetObject),
+            (&Method::HEAD, Some(_), Some(_)) => Some(Self::HeadObject),
+            (&Method::PUT, Some(_), Some(_)) => Some(Self::PutObject),
+            (&Method::DELETE, Some(_), Some(_)) => Some(Self::DeleteObject),
             _ => None,
         }
     }
@@ -288,8 +288,8 @@ impl S3Address {
             )));
         };
 
-        let bucket = PercentEncoded::new(&bucket).decode()?;
-        let key = PercentEncoded::new(key).decode()?;
+        let bucket = Parameters::decode(&bucket)?;
+        let key = Parameters::decode(key)?;
         match (bucket.is_empty(), key.is_empty()) {
             (true, true) => Ok(Self {
                 bucket: None,
@@ -422,6 +422,9 @@ impl S3Request {
         };
         parsed.add_base_actions()?;
         for (name, value) in request.headers() {
+            let value = value.to_str().map_err(|_| {
+                ResolveError::malformed(format!("header '{name}' is not visible ASCII"))
+            })?;
             parsed.add_header_actions(name, value)?;
         }
         Ok(parsed)
@@ -660,9 +663,9 @@ mod tests {
 
     #[test]
     fn path_style_and_virtual_hosted_agree() {
-        let path = HttpRequest::new(Method::Get, ENDPOINT, "/amzn-s3-demo-bucket1/puppy.jpg");
+        let path = HttpRequest::new(Method::GET, ENDPOINT, "/amzn-s3-demo-bucket1/puppy.jpg");
         let vhost = HttpRequest::new(
-            Method::Get,
+            Method::GET,
             "amzn-s3-demo-bucket1.s3.us-west-2.amazonaws.com",
             "/puppy.jpg",
         );
@@ -676,21 +679,21 @@ mod tests {
 
     #[test]
     fn custom_endpoint_host() {
-        let path = HttpRequest::new(Method::Put, "localhost:4566", "/my-bucket/dir/a%20b.txt");
+        let path = HttpRequest::new(Method::PUT, "localhost:4566", "/my-bucket/dir/a%20b.txt");
         let r = S3Request::parse(&path, "us-east-1", Some("localhost:4566"))
             .unwrap()
             .resolution(Partition::Aws);
         assert_eq!(actions(&r), ["s3:PutObject"]);
         assert_eq!(resource(&r), "arn:aws:s3:::my-bucket/dir/a b.txt");
 
-        let vhost = HttpRequest::new(Method::Head, "my-bucket.localhost:4566", "/");
+        let vhost = HttpRequest::new(Method::HEAD, "my-bucket.localhost:4566", "/");
         let r = S3Request::parse(&vhost, "us-east-1", Some("localhost"))
             .unwrap()
             .resolution(Partition::Aws);
         assert_eq!(r.operation, Operation::S3(S3Operation::HeadBucket));
         assert_eq!(resource(&r), "arn:aws:s3:::my-bucket");
 
-        let other = HttpRequest::new(Method::Get, "example.com", "/my-bucket");
+        let other = HttpRequest::new(Method::GET, "example.com", "/my-bucket");
         assert!(matches!(resolve(&other), Err(ResolveError::Unsupported(_))));
     }
 
@@ -698,49 +701,49 @@ mod tests {
     fn bucket_level_routing() {
         let cases = [
             (
-                Method::Get,
+                Method::GET,
                 "/",
                 S3Operation::ListBuckets,
                 "s3:ListAllMyBuckets",
                 "*",
             ),
             (
-                Method::Get,
+                Method::GET,
                 "/?x-id=ListBuckets",
                 S3Operation::ListBuckets,
                 "s3:ListAllMyBuckets",
                 "*",
             ),
             (
-                Method::Get,
+                Method::GET,
                 "/my-bucket",
                 S3Operation::ListObjects,
                 "s3:ListBucket",
                 "arn:aws:s3:::my-bucket",
             ),
             (
-                Method::Get,
+                Method::GET,
                 "/my-bucket/?list-type=2",
                 S3Operation::ListObjectsV2,
                 "s3:ListBucket",
                 "arn:aws:s3:::my-bucket",
             ),
             (
-                Method::Head,
+                Method::HEAD,
                 "/my-bucket",
                 S3Operation::HeadBucket,
                 "s3:ListBucket",
                 "arn:aws:s3:::my-bucket",
             ),
             (
-                Method::Put,
+                Method::PUT,
                 "/my-bucket",
                 S3Operation::CreateBucket,
                 "s3:CreateBucket",
                 "arn:aws:s3:::my-bucket",
             ),
             (
-                Method::Delete,
+                Method::DELETE,
                 "/my-bucket",
                 S3Operation::DeleteBucket,
                 "s3:DeleteBucket",
@@ -758,7 +761,7 @@ mod tests {
     #[test]
     fn version_id_changes_the_get_object_action() {
         let r = resolve(&HttpRequest::new(
-            Method::Get,
+            Method::GET,
             ENDPOINT,
             "/my-bucket/k?versionId=abc",
         ))
@@ -768,7 +771,7 @@ mod tests {
 
     #[test]
     fn versioned_head_and_delete_are_rejected() {
-        for method in [Method::Head, Method::Delete] {
+        for method in [Method::HEAD, Method::DELETE] {
             let request = HttpRequest::new(method, ENDPOINT, "/my-bucket/k?versionId=abc");
             assert!(matches!(
                 resolve(&request),
@@ -779,7 +782,7 @@ mod tests {
 
     #[test]
     fn put_object_headers_add_actions() {
-        let request = HttpRequest::new(Method::Put, ENDPOINT, "/my-bucket/k?x-id=PutObject")
+        let request = HttpRequest::new(Method::PUT, ENDPOINT, "/my-bucket/k?x-id=PutObject")
             .with_header("x-amz-acl", "public-read")
             .with_header("x-amz-tagging", "a=b")
             .with_header("x-amz-meta-owner", "me")
@@ -798,11 +801,11 @@ mod tests {
 
     #[test]
     fn create_bucket_headers_add_actions() {
-        let private = HttpRequest::new(Method::Put, ENDPOINT, "/my-bucket")
+        let private = HttpRequest::new(Method::PUT, ENDPOINT, "/my-bucket")
             .with_header("x-amz-acl", "private");
         assert_eq!(actions(&resolve(&private).unwrap()), ["s3:CreateBucket"]);
 
-        let request = HttpRequest::new(Method::Put, ENDPOINT, "/my-bucket")
+        let request = HttpRequest::new(Method::PUT, ENDPOINT, "/my-bucket")
             .with_header("x-amz-acl", "public-read")
             .with_header("x-amz-bucket-object-lock-enabled", "true")
             .with_header("x-amz-object-ownership", "BucketOwnerEnforced");
@@ -817,7 +820,7 @@ mod tests {
             ]
         );
 
-        let grant = HttpRequest::new(Method::Put, ENDPOINT, "/my-bucket")
+        let grant = HttpRequest::new(Method::PUT, ENDPOINT, "/my-bucket")
             .with_header("x-amz-grant-read", "id=abc")
             .with_header("x-amz-bucket-object-lock-enabled", "false");
         assert_eq!(
@@ -828,12 +831,12 @@ mod tests {
 
     #[test]
     fn repeated_headers_cannot_hide_an_action() {
-        let acl = HttpRequest::new(Method::Put, ENDPOINT, "/my-bucket")
+        let acl = HttpRequest::new(Method::PUT, ENDPOINT, "/my-bucket")
             .with_header("x-amz-acl", "private")
             .with_header("x-amz-acl", "public-read");
         assert!(matches!(resolve(&acl), Err(ResolveError::Malformed(_))));
 
-        let lock = HttpRequest::new(Method::Put, ENDPOINT, "/my-bucket")
+        let lock = HttpRequest::new(Method::PUT, ENDPOINT, "/my-bucket")
             .with_header("x-amz-bucket-object-lock-enabled", "false")
             .with_header("x-amz-bucket-object-lock-enabled", "true");
         assert!(actions(&resolve(&lock).unwrap()).contains(&"s3:PutBucketVersioning"));
@@ -841,7 +844,7 @@ mod tests {
 
     #[test]
     fn delete_object_bypass_governance() {
-        let request = HttpRequest::new(Method::Delete, ENDPOINT, "/my-bucket/k")
+        let request = HttpRequest::new(Method::DELETE, ENDPOINT, "/my-bucket/k")
             .with_header("x-amz-bypass-governance-retention", "true");
         assert_eq!(
             actions(&resolve(&request).unwrap()),
@@ -852,7 +855,7 @@ mod tests {
     #[test]
     fn list_context_keys() {
         let request = HttpRequest::new(
-            Method::Get,
+            Method::GET,
             ENDPOINT,
             "/my-bucket?list-type=2&prefix=home%2Falice%2F&delimiter=%2F&max-keys=10",
         );
@@ -866,27 +869,27 @@ mod tests {
             ]
         );
         // ListBuckets also has a `prefix` parameter; it is not s3:prefix.
-        let buckets = resolve(&HttpRequest::new(Method::Get, ENDPOINT, "/?prefix=a")).unwrap();
+        let buckets = resolve(&HttpRequest::new(Method::GET, ENDPOINT, "/?prefix=a")).unwrap();
         assert!(buckets.context_keys.is_empty());
     }
 
     #[test]
     fn other_operations_on_the_same_path_are_not_misrouted() {
         let cases = [
-            (Method::Get, "/my-bucket?acl"),
-            (Method::Get, "/my-bucket?versions"),
-            (Method::Get, "/my-bucket?list-type=3"),
-            (Method::Put, "/my-bucket?policy"),
-            (Method::Delete, "/my-bucket?lifecycle"),
-            (Method::Get, "/my-bucket/k?uploadId=1&x-id=ListParts"),
-            (Method::Get, "/my-bucket/k?tagging"),
-            (Method::Put, "/my-bucket/k?partNumber=1&uploadId=1"),
-            (Method::Delete, "/my-bucket/k?uploadId=1"),
-            (Method::Get, "/my-bucket/k?x-id=GetObjectAnnotation"),
-            (Method::Post, "/my-bucket?delete"),
+            (Method::GET, "/my-bucket?acl"),
+            (Method::GET, "/my-bucket?versions"),
+            (Method::GET, "/my-bucket?list-type=3"),
+            (Method::PUT, "/my-bucket?policy"),
+            (Method::DELETE, "/my-bucket?lifecycle"),
+            (Method::GET, "/my-bucket/k?uploadId=1&x-id=ListParts"),
+            (Method::GET, "/my-bucket/k?tagging"),
+            (Method::PUT, "/my-bucket/k?partNumber=1&uploadId=1"),
+            (Method::DELETE, "/my-bucket/k?uploadId=1"),
+            (Method::GET, "/my-bucket/k?x-id=GetObjectAnnotation"),
+            (Method::POST, "/my-bucket?delete"),
         ];
         for (method, target) in cases {
-            let request = HttpRequest::new(method, ENDPOINT, target);
+            let request = HttpRequest::new(method.clone(), ENDPOINT, target);
             assert!(
                 matches!(resolve(&request), Err(ResolveError::Unsupported(_))),
                 "{} {target}",
@@ -897,13 +900,13 @@ mod tests {
 
     #[test]
     fn unclassified_headers_are_rejected() {
-        let copy = HttpRequest::new(Method::Put, ENDPOINT, "/my-bucket/k")
+        let copy = HttpRequest::new(Method::PUT, ENDPOINT, "/my-bucket/k")
             .with_header("x-amz-copy-source", "/other/k");
         assert!(matches!(resolve(&copy), Err(ResolveError::Unsupported(_))));
-        let lock = HttpRequest::new(Method::Put, ENDPOINT, "/my-bucket/k")
+        let lock = HttpRequest::new(Method::PUT, ENDPOINT, "/my-bucket/k")
             .with_header("x-amz-object-lock-mode", "GOVERNANCE");
         assert!(matches!(resolve(&lock), Err(ResolveError::Unsupported(_))));
-        let acl_on_get = HttpRequest::new(Method::Get, ENDPOINT, "/my-bucket/k")
+        let acl_on_get = HttpRequest::new(Method::GET, ENDPOINT, "/my-bucket/k")
             .with_header("x-amz-acl", "private");
         assert!(matches!(
             resolve(&acl_on_get),
@@ -919,7 +922,7 @@ mod tests {
             "UPPER",
             "ab",
         ] {
-            let request = HttpRequest::new(Method::Get, ENDPOINT, &format!("/{bucket}/k"));
+            let request = HttpRequest::new(Method::GET, ENDPOINT, &format!("/{bucket}/k"));
             assert!(
                 matches!(resolve(&request), Err(ResolveError::Unsupported(_))),
                 "{bucket}"
@@ -930,7 +933,7 @@ mod tests {
     #[test]
     fn presigned_parameters_are_allowed() {
         let request = HttpRequest::new(
-            Method::Get,
+            Method::GET,
             ENDPOINT,
             "/my-bucket/k?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=a&X-Amz-Date=d&X-Amz-Expires=60&X-Amz-SignedHeaders=host&X-Amz-Signature=00",
         );

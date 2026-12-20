@@ -64,21 +64,21 @@ fn read_only_policy_allows_get_and_denies_put() {
         ]}"#,
     );
     assert_eq!(
-        alice.decide(&resolve(&s3(Method::Get, "/reports/2026/q1.csv"))),
+        alice.decide(&resolve(&s3(Method::GET, "/reports/2026/q1.csv"))),
         Decision::Allow
     );
     assert_eq!(
-        alice.decide(&resolve(&s3(Method::Put, "/reports/2026/q1.csv"))),
+        alice.decide(&resolve(&s3(Method::PUT, "/reports/2026/q1.csv"))),
         Decision::ImplicitDeny
     );
     assert_eq!(
-        alice.decide(&resolve(&s3(Method::Get, "/other/2026/q1.csv"))),
+        alice.decide(&resolve(&s3(Method::GET, "/other/2026/q1.csv"))),
         Decision::ImplicitDeny
     );
     // A specific version needs s3:GetObjectVersion, which the policy lacks.
     assert_eq!(
         alice.decide(&resolve(&s3(
-            Method::Get,
+            Method::GET,
             "/reports/2026/q1.csv?versionId=3"
         ))),
         Decision::ImplicitDeny
@@ -92,9 +92,9 @@ fn a_header_can_require_a_second_action() {
             {"Effect":"Allow","Action":"s3:PutObject","Resource":"arn:aws:s3:::uploads/*"}
         ]}"#,
     );
-    let plain = s3(Method::Put, "/uploads/a.txt");
+    let plain = s3(Method::PUT, "/uploads/a.txt");
     assert_eq!(alice.decide(&resolve(&plain)), Decision::Allow);
-    let with_acl = s3(Method::Put, "/uploads/a.txt").with_header("x-amz-acl", "public-read");
+    let with_acl = s3(Method::PUT, "/uploads/a.txt").with_header("x-amz-acl", "public-read");
     assert_eq!(alice.decide(&resolve(&with_acl)), Decision::ImplicitDeny);
 }
 
@@ -110,7 +110,7 @@ fn an_action_without_a_resource_type_needs_a_wildcard_resource() {
             {"Effect":"Allow","Action":"s3:ListAllMyBuckets","Resource":"*"}
         ]}"#,
     );
-    let list = resolve(&s3(Method::Get, "/"));
+    let list = resolve(&s3(Method::GET, "/"));
     assert_eq!(scoped.decide(&list), Decision::ImplicitDeny);
     assert_eq!(wildcard.decide(&list), Decision::Allow);
 }

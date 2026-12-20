@@ -18,7 +18,7 @@ use crate::sqs::SqsRequest;
 /// use iam_analyzer::Partition;
 /// use iam_analyzer_resolve::{Caller, HttpRequest, Method, Resolver};
 ///
-/// let request = HttpRequest::new(Method::Post, "dynamodb.us-east-1.amazonaws.com", "/")
+/// let request = HttpRequest::new(Method::POST, "dynamodb.us-east-1.amazonaws.com", "/")
 ///     .with_header(
 ///         "Authorization",
 ///         "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20260101/us-east-1/dynamodb/aws4_request, \
