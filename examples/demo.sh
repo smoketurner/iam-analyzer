@@ -11,7 +11,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 ANALYZER="$PROJECT_ROOT/target/release/iam-analyzer"
-FIXTURES="$PROJECT_ROOT/tests/fixtures"
+FIXTURES="$PROJECT_ROOT/crates/iam-analyzer/tests/fixtures"
 CONTEXT="$SCRIPT_DIR/context"
 
 # Check if binary exists

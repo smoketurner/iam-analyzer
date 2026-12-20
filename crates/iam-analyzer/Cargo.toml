@@ -1,0 +1,25 @@
+[package]
+name = "iam-analyzer"
+description = "AWS IAM policy evaluation CLI tool"
+keywords = ["aws", "iam", "policy", "security"]
+categories = ["command-line-utilities", "authentication"]
+readme = "../../README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+anstyle = { workspace = true }
+clap = { workspace = true, features = ["std", "derive", "help", "usage", "error-context", "color", "suggestions", "env"] }
+clap_complete = { workspace = true }
+directories = { workspace = true }
+ipnet = { workspace = true, features = ["std"] }
+jiff = { workspace = true, features = ["std"] }
+reqwest = { workspace = true, features = ["blocking", "json", "rustls"] }
+rustc-hash = { workspace = true, features = ["std"] }
+serde = { workspace = true, features = ["std", "derive"] }
+serde_json = { workspace = true, features = ["std"] }
+serde_yml = { workspace = true }
+thiserror = { workspace = true, features = ["std"] }

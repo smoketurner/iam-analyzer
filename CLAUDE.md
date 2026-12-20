@@ -20,6 +20,18 @@ If no decisive AWS sentence exists, do not change the behavior. The one exceptio
 
 Model the domain with structs, enums and named types, and put behavior in `impl` blocks on them. Avoid free-standing helper functions: a new helper belongs as a method or associated function on the type it works with (for example `PrincipalArn::is_service_linked_role`, `Statement::matches`, `BaseOperator::is_negated`). Prefer an enum over matching on strings (`BaseOperator` rather than `"StringEquals"`). The only free functions in `src/` are `main` and `cli::run`.
 
+## Workspace Layout
+
+The repository is a Cargo workspace. Member crates live under `crates/`:
+
+- **`crates/iam-analyzer/`** - the library and CLI. Paths such as `src/eval/` and `tests/fixtures/` elsewhere in this file are relative to this directory.
+
+`examples/` (demo scripts and context files) and the shared `target/` directory stay at the repository root.
+
+### Dependencies
+
+Every dependency is declared once in the root `Cargo.toml` under `[workspace.dependencies]`, with its version and `default-features = false`. Member crates inherit with `workspace = true` and enable only the features they need. Never put a version in a member crate's `Cargo.toml`, and never enable features in the root.
+
 ## Build Commands
 
 ```bash
@@ -30,7 +42,7 @@ cargo build
 cargo build --release
 
 # Run tests
-cargo test
+cargo test --workspace
 
 # Run a single test
 cargo test test_name
