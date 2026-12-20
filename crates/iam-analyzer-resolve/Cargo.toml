@@ -1,0 +1,16 @@
+[package]
+name = "iam-analyzer-resolve"
+description = "Resolve AWS wire requests to IAM actions, resource ARNs and condition keys"
+keywords = ["aws", "iam", "policy", "security"]
+categories = ["authentication"]
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+iam-analyzer = { workspace = true }
+serde_json = { workspace = true, features = ["std"] }
+thiserror = { workspace = true, features = ["std"] }

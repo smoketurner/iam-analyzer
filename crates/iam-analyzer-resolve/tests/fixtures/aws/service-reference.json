@@ -1,0 +1,1956 @@
+{
+ "retrieved": "2026-12-20",
+ "services": {
+  "dynamodb": {
+   "action_resources": {
+    "AssociateTableReplica": [
+     "table"
+    ],
+    "BatchGetItem": [
+     "table"
+    ],
+    "BatchWriteItem": [
+     "table"
+    ],
+    "BulkPutItems": [
+     "table"
+    ],
+    "CancelBulkOperation": [
+     "bulk-operation"
+    ],
+    "ConditionCheckItem": [
+     "table"
+    ],
+    "CreateBackup": [
+     "table"
+    ],
+    "CreateGlobalTable": [
+     "global-table",
+     "table"
+    ],
+    "CreateGlobalTableWitness": [
+     "table"
+    ],
+    "CreateTable": [
+     "table"
+    ],
+    "CreateTableReplica": [
+     "table"
+    ],
+    "DeleteBackup": [
+     "backup"
+    ],
+    "DeleteGlobalTableWitness": [
+     "table"
+    ],
+    "DeleteItem": [
+     "table"
+    ],
+    "DeleteResourcePolicy": [
+     "stream",
+     "table"
+    ],
+    "DeleteTable": [
+     "table"
+    ],
+    "DeleteTableReplica": [
+     "table"
+    ],
+    "DescribeBackup": [
+     "backup"
+    ],
+    "DescribeBulkOperation": [
+     "bulk-operation"
+    ],
+    "DescribeContinuousBackups": [
+     "table"
+    ],
+    "DescribeContributorInsights": [
+     "index",
+     "table"
+    ],
+    "DescribeEndpoints": [],
+    "DescribeExport": [
+     "export"
+    ],
+    "DescribeGlobalTable": [
+     "global-table"
+    ],
+    "DescribeGlobalTableSettings": [
+     "global-table"
+    ],
+    "DescribeImport": [
+     "import"
+    ],
+    "DescribeKinesisStreamingDestination": [
+     "table"
+    ],
+    "DescribeLimits": [],
+    "DescribeReservedCapacity": [],
+    "DescribeReservedCapacityOfferings": [],
+    "DescribeStream": [
+     "stream"
+    ],
+    "DescribeTable": [
+     "table"
+    ],
+    "DescribeTableReplicaAutoScaling": [
+     "table"
+    ],
+    "DescribeTimeToLive": [
+     "table"
+    ],
+    "DisableKinesisStreamingDestination": [
+     "table"
+    ],
+    "DisassociateTableReplica": [
+     "table"
+    ],
+    "EnableKinesisStreamingDestination": [
+     "table"
+    ],
+    "ExportTableToPointInTime": [
+     "table"
+    ],
+    "GetAbacStatus": [],
+    "GetItem": [
+     "table"
+    ],
+    "GetRecords": [
+     "stream"
+    ],
+    "GetResourcePolicy": [
+     "stream",
+     "table"
+    ],
+    "GetShardIterator": [
+     "stream"
+    ],
+    "ImportTable": [
+     "table"
+    ],
+    "InjectError": [],
+    "ListBackups": [],
+    "ListBulkOperations": [],
+    "ListContributorInsights": [],
+    "ListExports": [
+     "table"
+    ],
+    "ListGlobalTables": [],
+    "ListImports": [
+     "table"
+    ],
+    "ListStreams": [],
+    "ListTables": [],
+    "ListTagsOfResource": [
+     "stream",
+     "table"
+    ],
+    "PartiQLDelete": [
+     "table"
+    ],
+    "PartiQLInsert": [
+     "table"
+    ],
+    "PartiQLSelect": [
+     "index",
+     "table"
+    ],
+    "PartiQLUpdate": [
+     "table"
+    ],
+    "PurchaseReservedCapacityOfferings": [],
+    "PutItem": [
+     "table"
+    ],
+    "PutResourcePolicy": [
+     "stream",
+     "table"
+    ],
+    "Query": [
+     "index",
+     "table"
+    ],
+    "ReadDataForReplication": [
+     "table"
+    ],
+    "ReplicateSettings": [
+     "table"
+    ],
+    "RestoreTableFromAwsBackup": [
+     "table"
+    ],
+    "RestoreTableFromBackup": [
+     "backup",
+     "table"
+    ],
+    "RestoreTableToPointInTime": [
+     "table"
+    ],
+    "Scan": [
+     "index",
+     "table"
+    ],
+    "SearchVectors": [
+     "index",
+     "table"
+    ],
+    "StartAwsBackupJob": [
+     "table"
+    ],
+    "StartBulkOperation": [
+     "bulk-operation"
+    ],
+    "TagResource": [
+     "stream",
+     "table"
+    ],
+    "UntagResource": [
+     "stream",
+     "table"
+    ],
+    "UpdateAbacStatus": [],
+    "UpdateContinuousBackups": [
+     "table"
+    ],
+    "UpdateContributorInsights": [
+     "index",
+     "table"
+    ],
+    "UpdateGlobalTable": [
+     "global-table",
+     "table"
+    ],
+    "UpdateGlobalTableSettings": [
+     "global-table",
+     "table"
+    ],
+    "UpdateGlobalTableVersion": [
+     "global-table",
+     "table"
+    ],
+    "UpdateItem": [
+     "table"
+    ],
+    "UpdateKinesisStreamingDestination": [
+     "table"
+    ],
+    "UpdateTable": [
+     "table"
+    ],
+    "UpdateTableReplicaAutoScaling": [
+     "table"
+    ],
+    "UpdateTimeToLive": [
+     "table"
+    ],
+    "WriteDataForReplication": [
+     "table"
+    ]
+   },
+   "operations": {
+    "BatchExecuteStatement": [
+     "dynamodb:PartiQLDelete",
+     "dynamodb:PartiQLInsert",
+     "dynamodb:PartiQLSelect",
+     "dynamodb:PartiQLUpdate"
+    ],
+    "BatchGetItem": [
+     "dynamodb:BatchGetItem"
+    ],
+    "BatchWriteItem": [
+     "dynamodb:BatchWriteItem"
+    ],
+    "CancelBulkOperation": [
+     "dynamodb:CancelBulkOperation"
+    ],
+    "CreateBackup": [
+     "dynamodb:CreateBackup"
+    ],
+    "CreateGlobalTable": [
+     "dynamodb:CreateGlobalTable"
+    ],
+    "CreateTable": [
+     "dynamodb:AssociateTableReplica",
+     "dynamodb:BatchWriteItem",
+     "dynamodb:CreateTable",
+     "dynamodb:CreateTableReplica",
+     "dynamodb:DeleteItem",
+     "dynamodb:GetItem",
+     "dynamodb:PutItem",
+     "dynamodb:PutResourcePolicy",
+     "dynamodb:Query",
+     "dynamodb:Scan",
+     "dynamodb:TagResource",
+     "dynamodb:UpdateItem"
+    ],
+    "DeleteBackup": [
+     "dynamodb:DeleteBackup"
+    ],
+    "DeleteItem": [
+     "dynamodb:DeleteItem",
+     "dynamodb:WriteDataForReplication"
+    ],
+    "DeleteResourcePolicy": [
+     "dynamodb:DeleteResourcePolicy"
+    ],
+    "DeleteTable": [
+     "dynamodb:DeleteTable"
+    ],
+    "DescribeBackup": [
+     "dynamodb:DescribeBackup"
+    ],
+    "DescribeBulkOperation": [
+     "dynamodb:DescribeBulkOperation"
+    ],
+    "DescribeContinuousBackups": [
+     "dynamodb:DescribeContinuousBackups"
+    ],
+    "DescribeContributorInsights": [
+     "dynamodb:DescribeContributorInsights"
+    ],
+    "DescribeEndpoints": [
+     "dynamodb:DescribeEndpoints"
+    ],
+    "DescribeExport": [
+     "dynamodb:DescribeExport"
+    ],
+    "DescribeGlobalTable": [
+     "dynamodb:DescribeGlobalTable"
+    ],
+    "DescribeGlobalTableSettings": [
+     "dynamodb:DescribeGlobalTableSettings"
+    ],
+    "DescribeImport": [
+     "dynamodb:DescribeImport"
+    ],
+    "DescribeKinesisStreamingDestination": [
+     "dynamodb:DescribeKinesisStreamingDestination"
+    ],
+    "DescribeLimits": [
+     "dynamodb:DescribeLimits"
+    ],
+    "DescribeStream": [
+     "dynamodb:DescribeStream",
+     "dynamodb:ReadDataForReplication"
+    ],
+    "DescribeTable": [
+     "dynamodb:DescribeTable",
+     "dynamodb:ReadDataForReplication",
+     "dynamodb:ReplicateSettings"
+    ],
+    "DescribeTableReplicaAutoScaling": [
+     "dynamodb:DescribeTableReplicaAutoScaling"
+    ],
+    "DescribeTimeToLive": [
+     "dynamodb:DescribeTimeToLive",
+     "dynamodb:ReadDataForReplication"
+    ],
+    "DisableKinesisStreamingDestination": [
+     "dynamodb:DisableKinesisStreamingDestination"
+    ],
+    "EnableKinesisStreamingDestination": [
+     "dynamodb:EnableKinesisStreamingDestination"
+    ],
+    "ExecuteStatement": [
+     "dynamodb:PartiQLDelete",
+     "dynamodb:PartiQLInsert",
+     "dynamodb:PartiQLSelect",
+     "dynamodb:PartiQLUpdate"
+    ],
+    "ExecuteTransaction": [
+     "dynamodb:PartiQLDelete",
+     "dynamodb:PartiQLInsert",
+     "dynamodb:PartiQLSelect",
+     "dynamodb:PartiQLUpdate"
+    ],
+    "ExportTableToPointInTime": [
+     "dynamodb:ExportTableToPointInTime"
+    ],
+    "GetItem": [
+     "dynamodb:GetItem",
+     "dynamodb:ReadDataForReplication"
+    ],
+    "GetRecords": [
+     "dynamodb:GetRecords",
+     "dynamodb:ReadDataForReplication"
+    ],
+    "GetResourcePolicy": [
+     "dynamodb:GetResourcePolicy"
+    ],
+    "GetShardIterator": [
+     "dynamodb:GetShardIterator",
+     "dynamodb:ReadDataForReplication"
+    ],
+    "ImportTable": [
+     "dynamodb:ImportTable"
+    ],
+    "ListBackups": [
+     "dynamodb:ListBackups"
+    ],
+    "ListBulkOperations": [
+     "dynamodb:ListBulkOperations"
+    ],
+    "ListContributorInsights": [
+     "dynamodb:ListContributorInsights"
+    ],
+    "ListExports": [
+     "dynamodb:ListExports"
+    ],
+    "ListGlobalTables": [
+     "dynamodb:ListGlobalTables"
+    ],
+    "ListImports": [
+     "dynamodb:ListImports"
+    ],
+    "ListStreams": [
+     "dynamodb:ListStreams"
+    ],
+    "ListTables": [
+     "dynamodb:ListTables"
+    ],
+    "ListTagsOfResource": [
+     "dynamodb:ListTagsOfResource"
+    ],
+    "PutItem": [
+     "dynamodb:PutItem",
+     "dynamodb:WriteDataForReplication"
+    ],
+    "PutResourcePolicy": [
+     "dynamodb:PutResourcePolicy"
+    ],
+    "Query": [
+     "dynamodb:Query"
+    ],
+    "RestoreTableFromBackup": [
+     "dynamodb:BatchWriteItem",
+     "dynamodb:DeleteItem",
+     "dynamodb:GetItem",
+     "dynamodb:PutItem",
+     "dynamodb:Query",
+     "dynamodb:RestoreTableFromBackup",
+     "dynamodb:Scan",
+     "dynamodb:UpdateItem"
+    ],
+    "RestoreTableToPointInTime": [
+     "dynamodb:AssociateTableReplica",
+     "dynamodb:BatchWriteItem",
+     "dynamodb:CreateTableReplica",
+     "dynamodb:DeleteItem",
+     "dynamodb:GetItem",
+     "dynamodb:PutItem",
+     "dynamodb:Query",
+     "dynamodb:Scan",
+     "dynamodb:UpdateItem"
+    ],
+    "Scan": [
+     "dynamodb:ReadDataForReplication",
+     "dynamodb:Scan"
+    ],
+    "SearchVectors": [],
+    "StartBulkPutItems": [
+     "dynamodb:BulkPutItems",
+     "dynamodb:StartBulkOperation"
+    ],
+    "TagResource": [
+     "dynamodb:TagResource"
+    ],
+    "TransactGetItems": [
+     "dynamodb:GetItem"
+    ],
+    "TransactWriteItems": [
+     "dynamodb:ConditionCheckItem",
+     "dynamodb:DeleteItem",
+     "dynamodb:PutItem",
+     "dynamodb:UpdateItem"
+    ],
+    "UntagResource": [
+     "dynamodb:UntagResource"
+    ],
+    "UpdateContinuousBackups": [
+     "dynamodb:UpdateContinuousBackups"
+    ],
+    "UpdateContributorInsights": [
+     "dynamodb:UpdateContributorInsights"
+    ],
+    "UpdateGlobalTable": [
+     "dynamodb:UpdateGlobalTable"
+    ],
+    "UpdateGlobalTableSettings": [
+     "dynamodb:UpdateGlobalTableSettings"
+    ],
+    "UpdateItem": [
+     "dynamodb:UpdateItem"
+    ],
+    "UpdateKinesisStreamingDestination": [
+     "dynamodb:UpdateKinesisStreamingDestination"
+    ],
+    "UpdateTable": [
+     "dynamodb:BatchWriteItem",
+     "dynamodb:CreateGlobalTableWitness",
+     "dynamodb:CreateTable",
+     "dynamodb:CreateTableReplica",
+     "dynamodb:DeleteGlobalTableWitness",
+     "dynamodb:DeleteItem",
+     "dynamodb:GetItem",
+     "dynamodb:PutItem",
+     "dynamodb:Query",
+     "dynamodb:ReplicateSettings",
+     "dynamodb:Scan",
+     "dynamodb:TagResource",
+     "dynamodb:UpdateItem",
+     "dynamodb:UpdateTable",
+     "dynamodb:WriteDataForReplication"
+    ],
+    "UpdateTableReplicaAutoScaling": [
+     "dynamodb:UpdateTableReplicaAutoScaling"
+    ],
+    "UpdateTimeToLive": [
+     "dynamodb:ReplicateSettings",
+     "dynamodb:UpdateTimeToLive",
+     "dynamodb:WriteDataForReplication"
+    ]
+   },
+   "resource_arn_formats": {
+    "backup": [
+     "arn:${Partition}:dynamodb:${Region}:${Account}:table/${TableName}/backup/${BackupName}"
+    ],
+    "bulk-operation": [
+     "arn:${Partition}:dynamodb:${Region}:${Account}:bulk-operation/${BulkOperationId}"
+    ],
+    "export": [
+     "arn:${Partition}:dynamodb:${Region}:${Account}:table/${TableName}/export/${ExportName}"
+    ],
+    "global-table": [
+     "arn:${Partition}:dynamodb::${Account}:global-table/${GlobalTableName}"
+    ],
+    "import": [
+     "arn:${Partition}:dynamodb:${Region}:${Account}:table/${TableName}/import/${ImportName}"
+    ],
+    "index": [
+     "arn:${Partition}:dynamodb:${Region}:${Account}:table/${TableName}/index/${IndexName}"
+    ],
+    "stream": [
+     "arn:${Partition}:dynamodb:${Region}:${Account}:table/${TableName}/stream/${StreamLabel}"
+    ],
+    "table": [
+     "arn:${Partition}:dynamodb:${Region}:${Account}:table/${TableName}"
+    ]
+   },
+   "source": "https://servicereference.us-east-1.amazonaws.com/v1/dynamodb/dynamodb.json"
+  },
+  "s3": {
+   "action_resources": {
+    "AbortMultipartUpload": [
+     "accesspointobject",
+     "object"
+    ],
+    "AllowVendedLogDeliveryForResource": [
+     "bucket"
+    ],
+    "AssociateAccessGrantsIdentityCenter": [
+     "accessgrantsinstance"
+    ],
+    "BypassGovernanceRetention": [
+     "accesspointobject",
+     "object"
+    ],
+    "CreateAccessGrant": [
+     "accessgrant"
+    ],
+    "CreateAccessGrantsInstance": [
+     "accessgrantsinstance"
+    ],
+    "CreateAccessGrantsLocation": [
+     "accessgrantslocation"
+    ],
+    "CreateAccessPoint": [
+     "accesspoint"
+    ],
+    "CreateAccessPointForObjectLambda": [
+     "objectlambdaaccesspoint"
+    ],
+    "CreateBucket": [
+     "bucket"
+    ],
+    "CreateBucketMetadataTableConfiguration": [
+     "bucket"
+    ],
+    "CreateJob": [],
+    "CreateMultiRegionAccessPoint": [
+     "multiregionaccesspoint"
+    ],
+    "CreateStorageLensGroup": [],
+    "DeleteAccessGrant": [
+     "accessgrant"
+    ],
+    "DeleteAccessGrantsInstance": [
+     "accessgrantsinstance"
+    ],
+    "DeleteAccessGrantsInstanceResourcePolicy": [
+     "accessgrantsinstance"
+    ],
+    "DeleteAccessGrantsLocation": [
+     "accessgrantslocation"
+    ],
+    "DeleteAccessPoint": [
+     "accesspoint"
+    ],
+    "DeleteAccessPointForObjectLambda": [
+     "objectlambdaaccesspoint"
+    ],
+    "DeleteAccessPointPolicy": [
+     "accesspoint"
+    ],
+    "DeleteAccessPointPolicyForObjectLambda": [
+     "objectlambdaaccesspoint"
+    ],
+    "DeleteBucket": [
+     "bucket"
+    ],
+    "DeleteBucketMetadataTableConfiguration": [
+     "bucket"
+    ],
+    "DeleteBucketPolicy": [
+     "bucket"
+    ],
+    "DeleteBucketWebsite": [
+     "bucket"
+    ],
+    "DeleteJobTagging": [
+     "job"
+    ],
+    "DeleteMultiRegionAccessPoint": [
+     "multiregionaccesspoint"
+    ],
+    "DeleteObject": [
+     "accesspointobject",
+     "object"
+    ],
+    "DeleteObjectAnnotation": [
+     "accesspointobject",
+     "object"
+    ],
+    "DeleteObjectTagging": [
+     "accesspointobject",
+     "object"
+    ],
+    "DeleteObjectVersion": [
+     "accesspointobject",
+     "object"
+    ],
+    "DeleteObjectVersionAnnotation": [
+     "accesspointobject",
+     "object"
+    ],
+    "DeleteObjectVersionTagging": [
+     "accesspointobject",
+     "object"
+    ],
+    "DeleteStorageLensConfiguration": [
+     "storagelensconfiguration"
+    ],
+    "DeleteStorageLensConfigurationTagging": [
+     "storagelensconfiguration"
+    ],
+    "DeleteStorageLensGroup": [
+     "storagelensgroup"
+    ],
+    "DescribeJob": [
+     "job"
+    ],
+    "DescribeMultiRegionAccessPointOperation": [
+     "multiregionaccesspointrequestarn"
+    ],
+    "DissociateAccessGrantsIdentityCenter": [
+     "accessgrantsinstance"
+    ],
+    "GetAccelerateConfiguration": [
+     "bucket"
+    ],
+    "GetAccessGrant": [
+     "accessgrant"
+    ],
+    "GetAccessGrantsInstance": [
+     "accessgrantsinstance"
+    ],
+    "GetAccessGrantsInstanceForPrefix": [
+     "accessgrantsinstance"
+    ],
+    "GetAccessGrantsInstanceResourcePolicy": [
+     "accessgrantsinstance"
+    ],
+    "GetAccessGrantsLocation": [
+     "accessgrantslocation"
+    ],
+    "GetAccessPoint": [],
+    "GetAccessPointConfigurationForObjectLambda": [
+     "objectlambdaaccesspoint"
+    ],
+    "GetAccessPointForObjectLambda": [
+     "objectlambdaaccesspoint"
+    ],
+    "GetAccessPointPolicy": [
+     "accesspoint"
+    ],
+    "GetAccessPointPolicyForObjectLambda": [
+     "objectlambdaaccesspoint"
+    ],
+    "GetAccessPointPolicyStatus": [
+     "accesspoint"
+    ],
+    "GetAccessPointPolicyStatusForObjectLambda": [
+     "objectlambdaaccesspoint"
+    ],
+    "GetAccountPublicAccessBlock": [],
+    "GetAnalyticsConfiguration": [
+     "bucket"
+    ],
+    "GetBucketAbac": [
+     "bucket"
+    ],
+    "GetBucketAcl": [
+     "accesspoint",
+     "bucket"
+    ],
+    "GetBucketCORS": [
+     "accesspoint",
+     "bucket"
+    ],
+    "GetBucketDefaultStorageClass": [
+     "bucket"
+    ],
+    "GetBucketLocation": [
+     "accesspoint",
+     "bucket"
+    ],
+    "GetBucketLogging": [
+     "bucket"
+    ],
+    "GetBucketMetadataTableConfiguration": [
+     "bucket"
+    ],
+    "GetBucketNotification": [
+     "accesspoint",
+     "bucket"
+    ],
+    "GetBucketObjectLockConfiguration": [
+     "bucket"
+    ],
+    "GetBucketOwnershipControls": [
+     "bucket"
+    ],
+    "GetBucketPolicy": [
+     "accesspoint",
+     "bucket"
+    ],
+    "GetBucketPolicyStatus": [
+     "bucket"
+    ],
+    "GetBucketPublicAccessBlock": [
+     "bucket"
+    ],
+    "GetBucketRequestPayment": [
+     "bucket"
+    ],
+    "GetBucketTagging": [
+     "bucket"
+    ],
+    "GetBucketVersioning": [
+     "bucket"
+    ],
+    "GetBucketWebsite": [
+     "bucket"
+    ],
+    "GetDataAccess": [
+     "accessgrantsinstance"
+    ],
+    "GetEncryptionConfiguration": [
+     "bucket"
+    ],
+    "GetIncompleteUpload": [
+     "object"
+    ],
+    "GetIntelligentTieringConfiguration": [
+     "bucket"
+    ],
+    "GetInventoryConfiguration": [
+     "bucket"
+    ],
+    "GetJobTagging": [
+     "job"
+    ],
+    "GetLifecycleConfiguration": [
+     "bucket"
+    ],
+    "GetMetricsConfiguration": [
+     "bucket"
+    ],
+    "GetMultiRegionAccessPoint": [
+     "multiregionaccesspoint"
+    ],
+    "GetMultiRegionAccessPointPolicy": [
+     "multiregionaccesspoint"
+    ],
+    "GetMultiRegionAccessPointPolicyStatus": [
+     "multiregionaccesspoint"
+    ],
+    "GetMultiRegionAccessPointRoutes": [
+     "multiregionaccesspoint"
+    ],
+    "GetObject": [
+     "accesspointobject",
+     "object"
+    ],
+    "GetObjectAcl": [
+     "accesspointobject",
+     "object"
+    ],
+    "GetObjectAnnotation": [
+     "accesspointobject",
+     "object"
+    ],
+    "GetObjectAttributes": [
+     "accesspointobject",
+     "object"
+    ],
+    "GetObjectLegalHold": [
+     "accesspointobject",
+     "object"
+    ],
+    "GetObjectRetention": [
+     "accesspointobject",
+     "object"
+    ],
+    "GetObjectTagging": [
+     "accesspointobject",
+     "object"
+    ],
+    "GetObjectTorrent": [
+     "object"
+    ],
+    "GetObjectVersion": [
+     "accesspointobject",
+     "object"
+    ],
+    "GetObjectVersionAcl": [
+     "accesspointobject",
+     "object"
+    ],
+    "GetObjectVersionAnnotation": [
+     "accesspointobject",
+     "object"
+    ],
+    "GetObjectVersionAnnotationForReplication": [
+     "object"
+    ],
+    "GetObjectVersionAttributes": [
+     "accesspointobject",
+     "object"
+    ],
+    "GetObjectVersionForReplication": [
+     "object"
+    ],
+    "GetObjectVersionTagging": [
+     "accesspointobject",
+     "object"
+    ],
+    "GetObjectVersionTorrent": [
+     "object"
+    ],
+    "GetReplicationConfiguration": [
+     "bucket"
+    ],
+    "GetStorageLensConfiguration": [
+     "storagelensconfiguration"
+    ],
+    "GetStorageLensConfigurationTagging": [
+     "storagelensconfiguration"
+    ],
+    "GetStorageLensDashboard": [
+     "storagelensconfiguration"
+    ],
+    "GetStorageLensGroup": [
+     "storagelensgroup"
+    ],
+    "InitiateReplication": [
+     "object"
+    ],
+    "ListAccessGrants": [
+     "accessgrantsinstance"
+    ],
+    "ListAccessGrantsInstances": [],
+    "ListAccessGrantsLocations": [
+     "accessgrantsinstance"
+    ],
+    "ListAccessPoints": [],
+    "ListAccessPointsForObjectLambda": [],
+    "ListAllMyBuckets": [],
+    "ListBucket": [
+     "accesspoint",
+     "bucket"
+    ],
+    "ListBucketMultipartUploads": [
+     "bucket"
+    ],
+    "ListBucketVersions": [
+     "accesspoint",
+     "bucket"
+    ],
+    "ListCallerAccessGrants": [
+     "accessgrantsinstance"
+    ],
+    "ListJobs": [],
+    "ListMultiRegionAccessPoints": [],
+    "ListMultipartUploadParts": [
+     "accesspointobject",
+     "object"
+    ],
+    "ListObjectAnnotations": [
+     "accesspointobject",
+     "object"
+    ],
+    "ListObjectVersionAnnotations": [
+     "accesspointobject",
+     "object"
+    ],
+    "ListStorageLensConfigurations": [],
+    "ListStorageLensGroups": [],
+    "ListTagsForResource": [
+     "accessgrant",
+     "accessgrantsinstance",
+     "accessgrantslocation",
+     "accesspoint",
+     "bucket",
+     "storagelensgroup"
+    ],
+    "ObjectOwnerOverrideToBucketOwner": [
+     "object"
+    ],
+    "PauseReplication": [
+     "bucket"
+    ],
+    "PutAccelerateConfiguration": [
+     "bucket"
+    ],
+    "PutAccessGrantsInstanceResourcePolicy": [
+     "accessgrantsinstance"
+    ],
+    "PutAccessPointConfigurationForObjectLambda": [
+     "objectlambdaaccesspoint"
+    ],
+    "PutAccessPointPolicy": [
+     "accesspoint"
+    ],
+    "PutAccessPointPolicyForObjectLambda": [
+     "objectlambdaaccesspoint"
+    ],
+    "PutAccessPointPublicAccessBlock": [],
+    "PutAccountPublicAccessBlock": [],
+    "PutAnalyticsConfiguration": [
+     "bucket"
+    ],
+    "PutBucketAbac": [
+     "bucket"
+    ],
+    "PutBucketAcl": [
+     "bucket"
+    ],
+    "PutBucketCORS": [
+     "bucket"
+    ],
+    "PutBucketDefaultStorageClass": [
+     "bucket"
+    ],
+    "PutBucketLogging": [
+     "bucket"
+    ],
+    "PutBucketNotification": [
+     "bucket"
+    ],
+    "PutBucketObjectLockConfiguration": [
+     "bucket"
+    ],
+    "PutBucketOwnershipControls": [
+     "bucket"
+    ],
+    "PutBucketPolicy": [
+     "bucket"
+    ],
+    "PutBucketPublicAccessBlock": [
+     "bucket"
+    ],
+    "PutBucketRequestPayment": [
+     "bucket"
+    ],
+    "PutBucketTagging": [
+     "bucket"
+    ],
+    "PutBucketVersioning": [
+     "bucket"
+    ],
+    "PutBucketWebsite": [
+     "bucket"
+    ],
+    "PutEncryptionConfiguration": [
+     "bucket"
+    ],
+    "PutIntelligentTieringConfiguration": [
+     "bucket"
+    ],
+    "PutInventoryConfiguration": [
+     "bucket"
+    ],
+    "PutJobTagging": [
+     "job"
+    ],
+    "PutLifecycleConfiguration": [
+     "bucket"
+    ],
+    "PutMetricsConfiguration": [
+     "bucket"
+    ],
+    "PutMultiRegionAccessPointPolicy": [
+     "multiregionaccesspoint"
+    ],
+    "PutObject": [
+     "accesspointobject",
+     "object"
+    ],
+    "PutObjectAcl": [
+     "accesspointobject",
+     "object"
+    ],
+    "PutObjectAnnotation": [
+     "accesspointobject",
+     "object"
+    ],
+    "PutObjectLegalHold": [
+     "accesspointobject",
+     "object"
+    ],
+    "PutObjectRetention": [
+     "accesspointobject",
+     "object"
+    ],
+    "PutObjectTagging": [
+     "accesspointobject",
+     "object"
+    ],
+    "PutObjectVersionAcl": [
+     "accesspointobject",
+     "object"
+    ],
+    "PutObjectVersionAnnotation": [
+     "accesspointobject",
+     "object"
+    ],
+    "PutObjectVersionTagging": [
+     "accesspointobject",
+     "object"
+    ],
+    "PutReplicationConfiguration": [
+     "bucket"
+    ],
+    "PutStorageLensConfiguration": [],
+    "PutStorageLensConfigurationTagging": [
+     "storagelensconfiguration"
+    ],
+    "ReplicateDelete": [
+     "object"
+    ],
+    "ReplicateObject": [
+     "object"
+    ],
+    "ReplicateObjectAnnotation": [
+     "object"
+    ],
+    "ReplicateTags": [
+     "object"
+    ],
+    "RestoreObject": [
+     "accesspointobject",
+     "object"
+    ],
+    "SubmitMultiRegionAccessPointRoutes": [
+     "multiregionaccesspoint"
+    ],
+    "TagResource": [
+     "accessgrant",
+     "accessgrantsinstance",
+     "accessgrantslocation",
+     "accesspoint",
+     "bucket",
+     "storagelensgroup"
+    ],
+    "UntagResource": [
+     "accessgrant",
+     "accessgrantsinstance",
+     "accessgrantslocation",
+     "accesspoint",
+     "bucket",
+     "storagelensgroup"
+    ],
+    "UpdateAccessGrantsLocation": [
+     "accessgrantslocation"
+    ],
+    "UpdateBucketMetadataAnnotationTableConfiguration": [
+     "bucket"
+    ],
+    "UpdateBucketMetadataInventoryTableConfiguration": [
+     "bucket"
+    ],
+    "UpdateBucketMetadataJournalTableConfiguration": [
+     "bucket"
+    ],
+    "UpdateJobPriority": [
+     "job"
+    ],
+    "UpdateJobStatus": [
+     "job"
+    ],
+    "UpdateObjectEncryption": [
+     "accesspointobject",
+     "object"
+    ],
+    "UpdateStorageLensGroup": [
+     "storagelensgroup"
+    ]
+   },
+   "operations": {
+    "AbortMultipartUpload": [
+     "s3-object-lambda:AbortMultipartUpload",
+     "s3:AbortMultipartUpload"
+    ],
+    "AssociateAccessGrantsIdentityCenter": [
+     "s3:AssociateAccessGrantsIdentityCenter",
+     "sso:CreateApplication",
+     "sso:PutApplicationAuthenticationMethod",
+     "sso:PutApplicationGrant"
+    ],
+    "CompleteMultipartUpload": [
+     "s3-object-lambda:PutObject",
+     "s3:PutObject"
+    ],
+    "CopyObject": [
+     "s3-object-lambda:PutObject",
+     "s3:GetObject",
+     "s3:GetObjectVersion",
+     "s3:PutObject",
+     "s3:PutObjectAcl",
+     "s3:PutObjectLegalHold",
+     "s3:PutObjectRetention",
+     "s3:PutObjectTagging"
+    ],
+    "CreateAccessGrant": [
+     "identitystore:DescribeUser",
+     "s3:CreateAccessGrant",
+     "sso:DescribeApplication",
+     "sso:DescribeInstance"
+    ],
+    "CreateAccessGrantsInstance": [
+     "s3:CreateAccessGrantsInstance",
+     "sso:CreateApplication",
+     "sso:DescribeInstance",
+     "sso:PutApplicationAuthenticationMethod",
+     "sso:PutApplicationGrant"
+    ],
+    "CreateAccessGrantsLocation": [
+     "iam:PassRole",
+     "s3:CreateAccessGrantsLocation"
+    ],
+    "CreateAccessPoint": [
+     "s3:CreateAccessPoint"
+    ],
+    "CreateAccessPointForObjectLambda": [
+     "s3:CreateAccessPointForObjectLambda"
+    ],
+    "CreateBucket": [
+     "s3:CreateBucket",
+     "s3:PutBucketAcl",
+     "s3:PutBucketObjectLockConfiguration",
+     "s3:PutBucketOwnershipControls",
+     "s3:PutBucketVersioning"
+    ],
+    "CreateBucketMetadataConfiguration": [
+     "s3:CreateBucketMetadataTableConfiguration",
+     "s3tables:CreateNamespace",
+     "s3tables:CreateTable",
+     "s3tables:CreateTableBucket",
+     "s3tables:GetTable",
+     "s3tables:PutTableEncryption",
+     "s3tables:PutTablePolicy"
+    ],
+    "CreateBucketMetadataTableConfiguration": [
+     "s3:CreateBucketMetadataTableConfiguration",
+     "s3tables:CreateNamespace",
+     "s3tables:CreateTable",
+     "s3tables:GetTable",
+     "s3tables:PutTablePolicy"
+    ],
+    "CreateJob": [
+     "s3:CreateJob"
+    ],
+    "CreateMultiRegionAccessPoint": [
+     "s3:CreateMultiRegionAccessPoint"
+    ],
+    "CreateMultipartUpload": [
+     "s3-object-lambda:PutObject",
+     "s3:PutObject",
+     "s3:PutObjectAcl",
+     "s3:PutObjectLegalHold",
+     "s3:PutObjectRetention",
+     "s3:PutObjectTagging"
+    ],
+    "CreateSession": [],
+    "CreateStorageLensGroup": [
+     "s3:CreateStorageLensGroup",
+     "s3:TagResource"
+    ],
+    "DeleteAccessGrant": [
+     "s3:DeleteAccessGrant"
+    ],
+    "DeleteAccessGrantsInstance": [
+     "s3:DeleteAccessGrantsInstance"
+    ],
+    "DeleteAccessGrantsInstanceResourcePolicy": [
+     "s3:DeleteAccessGrantsInstanceResourcePolicy"
+    ],
+    "DeleteAccessGrantsLocation": [
+     "s3:DeleteAccessGrantsLocation"
+    ],
+    "DeleteAccessPoint": [
+     "s3:DeleteAccessPoint"
+    ],
+    "DeleteAccessPointForObjectLambda": [
+     "s3:DeleteAccessPointForObjectLambda"
+    ],
+    "DeleteAccessPointPolicy": [
+     "s3:DeleteAccessPointPolicy"
+    ],
+    "DeleteAccessPointPolicyForObjectLambda": [
+     "s3:DeleteAccessPointPolicyForObjectLambda"
+    ],
+    "DeleteAccessPointScope": [],
+    "DeleteBucket": [
+     "s3:DeleteBucket"
+    ],
+    "DeleteBucketAnalyticsConfiguration": [
+     "s3:PutAnalyticsConfiguration"
+    ],
+    "DeleteBucketCors": [
+     "s3:PutBucketCORS"
+    ],
+    "DeleteBucketEncryption": [
+     "s3:PutEncryptionConfiguration"
+    ],
+    "DeleteBucketIntelligentTieringConfiguration": [
+     "s3:PutIntelligentTieringConfiguration"
+    ],
+    "DeleteBucketInventoryConfiguration": [
+     "s3:PutInventoryConfiguration"
+    ],
+    "DeleteBucketLifecycle": [
+     "s3:PutLifecycleConfiguration"
+    ],
+    "DeleteBucketLifecycleConfiguration": [],
+    "DeleteBucketMetadataConfiguration": [
+     "s3:DeleteBucketMetadataTableConfiguration"
+    ],
+    "DeleteBucketMetadataTableConfiguration": [
+     "s3:DeleteBucketMetadataTableConfiguration"
+    ],
+    "DeleteBucketMetricsConfiguration": [
+     "s3:PutMetricsConfiguration"
+    ],
+    "DeleteBucketOwnershipControls": [
+     "s3:PutBucketOwnershipControls"
+    ],
+    "DeleteBucketPolicy": [
+     "s3:DeleteBucketPolicy"
+    ],
+    "DeleteBucketReplication": [
+     "s3:PutReplicationConfiguration"
+    ],
+    "DeleteBucketTagging": [
+     "s3:PutBucketTagging"
+    ],
+    "DeleteBucketWebsite": [
+     "s3:DeleteBucketWebsite"
+    ],
+    "DeleteJobTagging": [
+     "s3:DeleteJobTagging"
+    ],
+    "DeleteMultiRegionAccessPoint": [
+     "s3:DeleteMultiRegionAccessPoint"
+    ],
+    "DeleteObject": [
+     "s3-object-lambda:DeleteObject",
+     "s3:BypassGovernanceRetention",
+     "s3:DeleteObject",
+     "s3:DeleteObjectVersion"
+    ],
+    "DeleteObjectAnnotation": [],
+    "DeleteObjectTagging": [
+     "s3-object-lambda:DeleteObjectTagging",
+     "s3:DeleteObjectTagging",
+     "s3:DeleteObjectVersionTagging"
+    ],
+    "DeleteObjects": [
+     "s3:BypassGovernanceRetention",
+     "s3:DeleteObject",
+     "s3:DeleteObjectVersion"
+    ],
+    "DeletePublicAccessBlock": [
+     "s3:PutBucketPublicAccessBlock"
+    ],
+    "DeleteStorageLensConfiguration": [
+     "s3:DeleteStorageLensConfiguration"
+    ],
+    "DeleteStorageLensConfigurationTagging": [
+     "s3:DeleteStorageLensConfigurationTagging"
+    ],
+    "DeleteStorageLensGroup": [
+     "s3:DeleteStorageLensGroup"
+    ],
+    "DescribeJob": [
+     "s3:DescribeJob"
+    ],
+    "DescribeMultiRegionAccessPointOperation": [
+     "s3:DescribeMultiRegionAccessPointOperation"
+    ],
+    "DissociateAccessGrantsIdentityCenter": [
+     "s3:DissociateAccessGrantsIdentityCenter",
+     "sso:DeleteApplication"
+    ],
+    "GetAccessGrant": [
+     "s3:GetAccessGrant"
+    ],
+    "GetAccessGrantsInstance": [
+     "s3:GetAccessGrantsInstance"
+    ],
+    "GetAccessGrantsInstanceForPrefix": [
+     "s3:GetAccessGrantsInstanceForPrefix"
+    ],
+    "GetAccessGrantsInstanceResourcePolicy": [
+     "s3:GetAccessGrantsInstanceResourcePolicy"
+    ],
+    "GetAccessGrantsLocation": [
+     "s3:GetAccessGrantsLocation"
+    ],
+    "GetAccessPoint": [
+     "s3:GetAccessPoint"
+    ],
+    "GetAccessPointConfigurationForObjectLambda": [
+     "s3:GetAccessPointConfigurationForObjectLambda"
+    ],
+    "GetAccessPointForObjectLambda": [
+     "s3:GetAccessPointForObjectLambda"
+    ],
+    "GetAccessPointPolicy": [
+     "s3:GetAccessPointPolicy"
+    ],
+    "GetAccessPointPolicyForObjectLambda": [
+     "s3:GetAccessPointPolicyForObjectLambda"
+    ],
+    "GetAccessPointPolicyStatus": [
+     "s3:GetAccessPointPolicyStatus"
+    ],
+    "GetAccessPointPolicyStatusForObjectLambda": [
+     "s3:GetAccessPointPolicyStatusForObjectLambda"
+    ],
+    "GetAccessPointScope": [],
+    "GetBucket": [],
+    "GetBucketAbac": [],
+    "GetBucketAccelerateConfiguration": [
+     "s3:GetAccelerateConfiguration"
+    ],
+    "GetBucketAcl": [
+     "s3:GetBucketAcl"
+    ],
+    "GetBucketAnalyticsConfiguration": [
+     "s3:GetAnalyticsConfiguration"
+    ],
+    "GetBucketCors": [
+     "s3:GetBucketCORS"
+    ],
+    "GetBucketDefaultStorageClass": [],
+    "GetBucketEncryption": [
+     "s3:GetEncryptionConfiguration"
+    ],
+    "GetBucketIntelligentTieringConfiguration": [
+     "s3:GetIntelligentTieringConfiguration"
+    ],
+    "GetBucketInventoryConfiguration": [
+     "s3:GetInventoryConfiguration"
+    ],
+    "GetBucketLifecycle": [
+     "s3:GetLifecycleConfiguration"
+    ],
+    "GetBucketLifecycleConfiguration": [
+     "s3:GetLifecycleConfiguration",
+     "s3express:GetLifecycleConfiguration"
+    ],
+    "GetBucketLocation": [
+     "s3:GetBucketLocation"
+    ],
+    "GetBucketLogging": [
+     "s3:GetBucketLogging"
+    ],
+    "GetBucketMetadataConfiguration": [
+     "s3:GetBucketMetadataTableConfiguration"
+    ],
+    "GetBucketMetadataTableConfiguration": [
+     "s3:GetBucketMetadataTableConfiguration"
+    ],
+    "GetBucketMetricsConfiguration": [
+     "s3:GetMetricsConfiguration"
+    ],
+    "GetBucketNotification": [
+     "s3:GetBucketNotification"
+    ],
+    "GetBucketNotificationConfiguration": [
+     "s3:GetBucketNotification"
+    ],
+    "GetBucketOwnershipControls": [
+     "s3:GetBucketOwnershipControls"
+    ],
+    "GetBucketPolicy": [
+     "s3:GetBucketPolicy"
+    ],
+    "GetBucketPolicyStatus": [
+     "s3:GetBucketPolicyStatus"
+    ],
+    "GetBucketReplication": [
+     "s3:GetReplicationConfiguration"
+    ],
+    "GetBucketRequestPayment": [
+     "s3:GetBucketRequestPayment"
+    ],
+    "GetBucketTagging": [
+     "s3:GetBucketTagging"
+    ],
+    "GetBucketVersioning": [
+     "s3:GetBucketVersioning"
+    ],
+    "GetBucketWebsite": [
+     "s3:GetBucketWebsite"
+    ],
+    "GetDataAccess": [
+     "s3:GetDataAccess"
+    ],
+    "GetJobTagging": [
+     "s3:GetJobTagging"
+    ],
+    "GetMultiRegionAccessPoint": [
+     "s3:GetMultiRegionAccessPoint"
+    ],
+    "GetMultiRegionAccessPointPolicy": [
+     "s3:GetMultiRegionAccessPointPolicy"
+    ],
+    "GetMultiRegionAccessPointPolicyStatus": [
+     "s3:GetMultiRegionAccessPointPolicyStatus"
+    ],
+    "GetMultiRegionAccessPointRoutes": [
+     "s3:GetMultiRegionAccessPointRoutes"
+    ],
+    "GetObject": [
+     "s3-object-lambda:GetObject",
+     "s3:GetObject",
+     "s3:GetObjectLegalHold",
+     "s3:GetObjectRetention",
+     "s3:GetObjectTagging",
+     "s3:GetObjectVersion"
+    ],
+    "GetObjectAcl": [
+     "s3-object-lambda:GetObjectAcl",
+     "s3:GetObjectAcl",
+     "s3:GetObjectVersionAcl"
+    ],
+    "GetObjectAnnotation": [],
+    "GetObjectAttributes": [
+     "s3:GetObject",
+     "s3:GetObjectVersion"
+    ],
+    "GetObjectLegalHold": [
+     "s3-object-lambda:GetObjectLegalHold",
+     "s3:GetObjectLegalHold"
+    ],
+    "GetObjectLockConfiguration": [
+     "s3:GetBucketObjectLockConfiguration"
+    ],
+    "GetObjectRetention": [
+     "s3-object-lambda:GetObjectRetention",
+     "s3:GetObjectRetention"
+    ],
+    "GetObjectTagging": [
+     "s3-object-lambda:GetObjectTagging",
+     "s3:GetObjectTagging",
+     "s3:GetObjectVersionTagging"
+    ],
+    "GetObjectTorrent": [
+     "s3:GetObject"
+    ],
+    "GetPart": [],
+    "GetPublicAccessBlock": [
+     "s3:GetBucketPublicAccessBlock"
+    ],
+    "GetStorageLensConfiguration": [
+     "s3:GetStorageLensConfiguration"
+    ],
+    "GetStorageLensConfigurationTagging": [
+     "s3:GetStorageLensConfigurationTagging"
+    ],
+    "GetStorageLensGroup": [
+     "s3:GetStorageLensGroup"
+    ],
+    "HeadBucket": [
+     "s3:ListBucket"
+    ],
+    "HeadObject": [
+     "s3-object-lambda:GetObject",
+     "s3:GetObject",
+     "s3:GetObjectLegalHold",
+     "s3:GetObjectRetention"
+    ],
+    "ListAccessGrants": [
+     "s3:ListAccessGrants"
+    ],
+    "ListAccessGrantsInstances": [
+     "s3:ListAccessGrantsInstances"
+    ],
+    "ListAccessGrantsLocations": [
+     "s3:ListAccessGrantsLocations"
+    ],
+    "ListAccessPoints": [
+     "s3:ListAccessPoints"
+    ],
+    "ListAccessPointsForDirectoryBuckets": [],
+    "ListAccessPointsForObjectLambda": [
+     "s3:ListAccessPointsForObjectLambda"
+    ],
+    "ListBucketAnalyticsConfigurations": [
+     "s3:GetAnalyticsConfiguration"
+    ],
+    "ListBucketIntelligentTieringConfigurations": [
+     "s3:GetIntelligentTieringConfiguration"
+    ],
+    "ListBucketInventoryConfigurations": [
+     "s3:GetInventoryConfiguration"
+    ],
+    "ListBucketMetricsConfigurations": [
+     "s3:GetMetricsConfiguration"
+    ],
+    "ListBuckets": [
+     "s3:ListAllMyBuckets"
+    ],
+    "ListCallerAccessGrants": [
+     "s3:ListCallerAccessGrants"
+    ],
+    "ListDirectoryBuckets": [],
+    "ListJobs": [
+     "s3:ListJobs"
+    ],
+    "ListMultiRegionAccessPoints": [
+     "s3:ListMultiRegionAccessPoints"
+    ],
+    "ListMultipartUploads": [
+     "s3-object-lambda:ListBucketMultipartUploads",
+     "s3:ListBucketMultipartUploads"
+    ],
+    "ListObjectAnnotations": [],
+    "ListObjectVersions": [
+     "s3:ListBucketVersions"
+    ],
+    "ListObjects": [
+     "s3-object-lambda:ListBucket",
+     "s3:GetObjectAcl",
+     "s3:ListBucket"
+    ],
+    "ListObjectsV2": [
+     "s3-object-lambda:ListBucket",
+     "s3:GetObjectAcl",
+     "s3:ListBucket"
+    ],
+    "ListParts": [
+     "s3-object-lambda:ListMultipartUploadParts",
+     "s3:ListMultipartUploadParts"
+    ],
+    "ListRegionalBuckets": [],
+    "ListStorageLensConfigurations": [
+     "s3:ListStorageLensConfigurations"
+    ],
+    "ListStorageLensGroups": [
+     "s3:ListStorageLensGroups"
+    ],
+    "ListTagsForResource": [
+     "s3:ListTagsForResource"
+    ],
+    "PutAccessGrantsInstanceResourcePolicy": [
+     "s3:PutAccessGrantsInstanceResourcePolicy"
+    ],
+    "PutAccessPointConfigurationForObjectLambda": [
+     "s3:PutAccessPointConfigurationForObjectLambda"
+    ],
+    "PutAccessPointPolicy": [
+     "s3:PutAccessPointPolicy"
+    ],
+    "PutAccessPointPolicyForObjectLambda": [
+     "s3:PutAccessPointPolicyForObjectLambda"
+    ],
+    "PutAccessPointScope": [],
+    "PutBucketAbac": [],
+    "PutBucketAccelerateConfiguration": [
+     "s3:PutAccelerateConfiguration"
+    ],
+    "PutBucketAcl": [
+     "s3:PutBucketAcl"
+    ],
+    "PutBucketAnalyticsConfiguration": [
+     "s3:PutAnalyticsConfiguration"
+    ],
+    "PutBucketCors": [
+     "s3:PutBucketCORS"
+    ],
+    "PutBucketDefaultStorageClass": [],
+    "PutBucketEncryption": [
+     "s3:PutEncryptionConfiguration"
+    ],
+    "PutBucketIntelligentTieringConfiguration": [
+     "s3:PutIntelligentTieringConfiguration"
+    ],
+    "PutBucketInventoryConfiguration": [
+     "s3:PutInventoryConfiguration"
+    ],
+    "PutBucketLifecycle": [
+     "s3:PutLifecycleConfiguration"
+    ],
+    "PutBucketLifecycleConfiguration": [
+     "s3:PutLifecycleConfiguration",
+     "s3express:PutLifecycleConfiguration"
+    ],
+    "PutBucketLogging": [
+     "s3:PutBucketLogging"
+    ],
+    "PutBucketMetricsConfiguration": [
+     "s3:PutMetricsConfiguration"
+    ],
+    "PutBucketNotification": [],
+    "PutBucketNotificationConfiguration": [
+     "s3:PutBucketNotification"
+    ],
+    "PutBucketOwnershipControls": [
+     "s3:PutBucketOwnershipControls"
+    ],
+    "PutBucketPolicy": [
+     "s3:PutBucketPolicy"
+    ],
+    "PutBucketReplication": [
+     "iam:PassRole",
+     "s3:PutReplicationConfiguration"
+    ],
+    "PutBucketRequestPayment": [
+     "s3:PutBucketRequestPayment"
+    ],
+    "PutBucketTagging": [
+     "s3:PutBucketTagging"
+    ],
+    "PutBucketVersioning": [
+     "s3:PutBucketVersioning"
+    ],
+    "PutBucketWebsite": [
+     "s3:PutBucketWebsite"
+    ],
+    "PutJobTagging": [
+     "s3:PutJobTagging"
+    ],
+    "PutMultiRegionAccessPointPolicy": [
+     "s3:PutMultiRegionAccessPointPolicy"
+    ],
+    "PutObject": [
+     "s3-object-lambda:PutObject",
+     "s3:PutObject",
+     "s3:PutObjectAcl",
+     "s3:PutObjectLegalHold",
+     "s3:PutObjectRetention",
+     "s3:PutObjectTagging"
+    ],
+    "PutObjectAcl": [
+     "s3-object-lambda:PutObjectAcl",
+     "s3:PutObjectAcl",
+     "s3:PutObjectVersionAcl"
+    ],
+    "PutObjectAnnotation": [],
+    "PutObjectLegalHold": [
+     "s3-object-lambda:PutObjectLegalHold",
+     "s3:PutObjectLegalHold"
+    ],
+    "PutObjectLockConfiguration": [
+     "s3:PutBucketObjectLockConfiguration"
+    ],
+    "PutObjectRetention": [
+     "s3-object-lambda:PutObjectRetention",
+     "s3:BypassGovernanceRetention",
+     "s3:PutObjectRetention"
+    ],
+    "PutObjectTagging": [
+     "s3-object-lambda:PutObjectTagging",
+     "s3:PutObjectTagging",
+     "s3:PutObjectVersionTagging"
+    ],
+    "PutPublicAccessBlock": [
+     "s3:PutBucketPublicAccessBlock"
+    ],
+    "PutStorageLensConfiguration": [
+     "s3:PutStorageLensConfiguration"
+    ],
+    "PutStorageLensConfigurationTagging": [
+     "s3:PutStorageLensConfigurationTagging"
+    ],
+    "RenameObject": [],
+    "RestoreObject": [
+     "s3-object-lambda:RestoreObject",
+     "s3:RestoreObject"
+    ],
+    "SelectObjectContent": [
+     "s3:GetObject"
+    ],
+    "SubmitMultiRegionAccessPointRoutes": [
+     "s3:SubmitMultiRegionAccessPointRoutes"
+    ],
+    "TagResource": [
+     "s3:TagResource"
+    ],
+    "UntagResource": [
+     "s3:UntagResource"
+    ],
+    "UpdateAccessGrantsLocation": [
+     "s3:UpdateAccessGrantsLocation"
+    ],
+    "UpdateBucketMetadataAnnotationTableConfiguration": [],
+    "UpdateBucketMetadataInventoryTableConfiguration": [
+     "s3:UpdateBucketMetadataInventoryTableConfiguration",
+     "s3tables:CreateNamespace",
+     "s3tables:CreateTable",
+     "s3tables:CreateTableBucket",
+     "s3tables:GetTable",
+     "s3tables:PutTableEncryption",
+     "s3tables:PutTablePolicy"
+    ],
+    "UpdateBucketMetadataJournalTableConfiguration": [
+     "s3:UpdateBucketMetadataJournalTableConfiguration"
+    ],
+    "UpdateJobPriority": [
+     "s3:UpdateJobPriority"
+    ],
+    "UpdateJobStatus": [
+     "s3:UpdateJobStatus"
+    ],
+    "UpdateObjectEncryption": [],
+    "UpdateStorageLensGroup": [
+     "s3:UpdateStorageLensGroup"
+    ],
+    "UploadPart": [
+     "s3-object-lambda:PutObject",
+     "s3:PutObject"
+    ],
+    "UploadPartCopy": [
+     "s3:GetObject",
+     "s3:GetObjectVersion",
+     "s3:PutObject"
+    ],
+    "WriteGetObjectResponse": []
+   },
+   "resource_arn_formats": {
+    "accessgrant": [
+     "arn:${Partition}:s3:${Region}:${Account}:access-grants/default/grant/${Token}"
+    ],
+    "accessgrantsinstance": [
+     "arn:${Partition}:s3:${Region}:${Account}:access-grants/default"
+    ],
+    "accessgrantslocation": [
+     "arn:${Partition}:s3:${Region}:${Account}:access-grants/default/location/${Token}"
+    ],
+    "accesspoint": [
+     "arn:${Partition}:s3:${Region}:${Account}:accesspoint/${AccessPointName}"
+    ],
+    "accesspointobject": [
+     "arn:${Partition}:s3:${Region}:${Account}:accesspoint/${AccessPointName}/object/${ObjectName}"
+    ],
+    "bucket": [
+     "arn:${Partition}:s3:::${BucketName}"
+    ],
+    "job": [
+     "arn:${Partition}:s3:${Region}:${Account}:job/${JobId}"
+    ],
+    "multiregionaccesspoint": [
+     "arn:${Partition}:s3::${Account}:accesspoint/${AccessPointAlias}"
+    ],
+    "multiregionaccesspointrequestarn": [
+     "arn:${Partition}:s3:us-west-2:${Account}:async-request/mrap/${Operation}/${Token}"
+    ],
+    "object": [
+     "arn:${Partition}:s3:::${BucketName}/${ObjectName}"
+    ],
+    "objectlambdaaccesspoint": [
+     "arn:${Partition}:s3-object-lambda:${Region}:${Account}:accesspoint/${AccessPointName}"
+    ],
+    "storagelensconfiguration": [
+     "arn:${Partition}:s3:${Region}:${Account}:storage-lens/${ConfigId}"
+    ],
+    "storagelensgroup": [
+     "arn:${Partition}:s3:${Region}:${Account}:storage-lens-group/${Name}"
+    ]
+   },
+   "source": "https://servicereference.us-east-1.amazonaws.com/v1/s3/s3.json"
+  },
+  "sqs": {
+   "action_resources": {
+    "AddPermission": [
+     "queue"
+    ],
+    "CancelMessageMoveTask": [
+     "queue"
+    ],
+    "ChangeMessageVisibility": [
+     "queue"
+    ],
+    "CreateQueue": [
+     "queue"
+    ],
+    "DeleteMessage": [
+     "queue"
+    ],
+    "DeleteQueue": [
+     "queue"
+    ],
+    "GetQueueAttributes": [
+     "queue"
+    ],
+    "GetQueueUrl": [
+     "queue"
+    ],
+    "ListDeadLetterSourceQueues": [
+     "queue"
+    ],
+    "ListMessageMoveTasks": [
+     "queue"
+    ],
+    "ListQueueTags": [
+     "queue"
+    ],
+    "ListQueues": [],
+    "PurgeQueue": [
+     "queue"
+    ],
+    "ReceiveMessage": [
+     "queue"
+    ],
+    "RemovePermission": [
+     "queue"
+    ],
+    "SendMessage": [
+     "queue"
+    ],
+    "SetQueueAttributes": [
+     "queue"
+    ],
+    "StartMessageMoveTask": [
+     "queue"
+    ],
+    "TagQueue": [
+     "queue"
+    ],
+    "UntagQueue": [
+     "queue"
+    ]
+   },
+   "operations": {
+    "AddPermission": [
+     "sqs:AddPermission"
+    ],
+    "CancelMessageMoveTask": [
+     "sqs:CancelMessageMoveTask",
+     "sqs:DeleteMessage",
+     "sqs:GetQueueAttributes",
+     "sqs:ReceiveMessage"
+    ],
+    "ChangeMessageVisibility": [
+     "sqs:ChangeMessageVisibility"
+    ],
+    "ChangeMessageVisibilityBatch": [
+     "sqs:ChangeMessageVisibility"
+    ],
+    "CreateQueue": [
+     "sqs:CreateQueue",
+     "sqs:TagQueue"
+    ],
+    "DeleteMessage": [
+     "sqs:DeleteMessage"
+    ],
+    "DeleteMessageBatch": [
+     "sqs:DeleteMessage"
+    ],
+    "DeleteQueue": [
+     "sqs:DeleteQueue"
+    ],
+    "GetQueueAttributes": [
+     "sqs:GetQueueAttributes"
+    ],
+    "GetQueueUrl": [
+     "sqs:GetQueueUrl"
+    ],
+    "ListDeadLetterSourceQueues": [
+     "sqs:ListDeadLetterSourceQueues"
+    ],
+    "ListMessageMoveTasks": [
+     "sqs:GetQueueAttributes",
+     "sqs:ListMessageMoveTasks"
+    ],
+    "ListQueueTags": [
+     "sqs:ListQueueTags"
+    ],
+    "ListQueues": [
+     "sqs:ListQueues"
+    ],
+    "PurgeQueue": [
+     "sqs:PurgeQueue"
+    ],
+    "ReceiveMessage": [
+     "sqs:ReceiveMessage"
+    ],
+    "RemovePermission": [
+     "sqs:RemovePermission"
+    ],
+    "SendMessage": [
+     "sqs:SendMessage"
+    ],
+    "SendMessageBatch": [
+     "sqs:SendMessage"
+    ],
+    "SetQueueAttributes": [
+     "sqs:SetQueueAttributes"
+    ],
+    "StartMessageMoveTask": [
+     "sqs:DeleteMessage",
+     "sqs:GetQueueAttributes",
+     "sqs:ReceiveMessage",
+     "sqs:SendMessage",
+     "sqs:StartMessageMoveTask"
+    ],
+    "TagQueue": [
+     "sqs:TagQueue"
+    ],
+    "UntagQueue": [
+     "sqs:UntagQueue"
+    ]
+   },
+   "resource_arn_formats": {
+    "queue": [
+     "arn:${Partition}:sqs:${Region}:${Account}:${QueueName}"
+    ]
+   },
+   "source": "https://servicereference.us-east-1.amazonaws.com/v1/sqs/sqs.json"
+  }
+ }
+}

@@ -10,6 +10,13 @@ A Rust CLI tool and library for evaluating AWS IAM policies with detailed reason
 
 IAM Analyzer implements the exact AWS IAM policy evaluation logic, allowing you to test whether an IAM action will be allowed, explicitly denied, or implicitly denied based on your policies - without making actual AWS API calls.
 
+## Workspace
+
+| Crate | Purpose |
+|---|---|
+| [`iam-analyzer`](crates/iam-analyzer) | The policy evaluation library and CLI described below |
+| [`iam-analyzer-resolve`](crates/iam-analyzer-resolve) | Turns an AWS wire request (S3, DynamoDB, SQS) into the IAM actions, resource ARNs and condition keys to evaluate |
+
 ## Features
 
 - **Complete IAM Evaluation Logic** - Implements the full AWS IAM policy evaluation flow
