@@ -16,6 +16,14 @@ Never implement or change IAM behavior from memory. Before changing evaluation l
 
 If no decisive AWS sentence exists, do not change the behavior. The one exception is where AWS's public documentation is silent by design (the isolated `aws-iso*` partitions): there, AWS-maintained source such as botocore's `partitions.json` or the AWS CDK may be cited, labeled in the comment as not being AWS documentation. Conveniences that are not AWS behavior (e.g. deriving `aws:RequestedRegion` from the resource ARN) must be labeled as assumptions in the code.
 
+## Resolver Rules (`crates/iam-analyzer-resolve`)
+
+The source-of-truth rule above applies to every operation-to-action mapping, ARN binding and condition key the resolver encodes. In addition:
+
+- **Fail closed.** An operation, query parameter or `x-amz-*` header whose IAM effect has no quoted AWS sentence returns `ResolveError::Unsupported`. Never resolve it as the nearest supported operation.
+- `AuthorizedActions` in the Service Reference is the set of actions an operation *can* be checked against, not the set a request needs. Use it alone only when it has exactly one entry; otherwise quote the API Reference.
+- Pin mappings in `tests/aws_data_tests.rs`, which checks them against the extracts in `tests/fixtures/aws/` (regenerate with `refresh.py`, never edit by hand).
+
 ## Code Style
 
 Model the domain with structs, enums and named types, and put behavior in `impl` blocks on them. Avoid free-standing helper functions: a new helper belongs as a method or associated function on the type it works with (for example `PrincipalArn::is_service_linked_role`, `Statement::matches`, `BaseOperator::is_negated`). Prefer an enum over matching on strings (`BaseOperator` rather than `"StringEquals"`). The only free functions in `src/` are `main` and `cli::run`.
@@ -25,6 +33,7 @@ Model the domain with structs, enums and named types, and put behavior in `impl`
 The repository is a Cargo workspace. Member crates live under `crates/`:
 
 - **`crates/iam-analyzer/`** - the library and CLI. Paths such as `src/eval/` and `tests/fixtures/` elsewhere in this file are relative to this directory.
+- **`crates/iam-analyzer-resolve/`** - library that turns an AWS wire request (S3, DynamoDB, SQS) into IAM actions, resource ARNs and condition keys. See its `README.md` for the supported operations, the sources of each mapping and the known gaps.
 
 `examples/` (demo scripts and context files) and the shared `target/` directory stay at the repository root.
 
