@@ -11,9 +11,9 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-form_urlencoded = { workspace = true, features = ["std"] }
 http = { workspace = true, features = ["std"] }
 iam-analyzer = { workspace = true }
 percent-encoding = { workspace = true, features = ["std"] }
 serde_json = { workspace = true, features = ["std"] }
 thiserror = { workspace = true, features = ["std"] }
+url = { workspace = true, features = ["std"] }

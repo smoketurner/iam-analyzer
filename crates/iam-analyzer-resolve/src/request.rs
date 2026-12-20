@@ -31,7 +31,7 @@ impl Parameters {
         if std::str::from_utf8(raw).is_err() {
             return Err(ResolveError::malformed("form body is not UTF-8"));
         }
-        let pairs = form_urlencoded::parse(raw)
+        let pairs = url::form_urlencoded::parse(raw)
             .map(|(name, value)| (name.into_owned(), value.into_owned()))
             .collect();
         Self::without_repeats(pairs)

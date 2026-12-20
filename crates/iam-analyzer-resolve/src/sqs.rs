@@ -181,8 +181,7 @@ impl Queue {
         })
     }
 
-    /// Read the owner account and queue name from a queue URL, or from a
-    /// request path of the same shape.
+    /// Read the owner account and queue name from a queue URL.
     ///
     /// SQS Developer Guide, "Queue name and URL":
     ///
@@ -192,15 +191,22 @@ impl Queue {
     ///
     /// <https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-queue-message-identifiers.html>
     pub fn from_url(url: &str) -> Result<Self, ResolveError> {
-        let path = match url.split_once("://") {
-            Some((_, rest)) => rest.split_once('/').map_or("", |(_, path)| path),
-            None => url.strip_prefix('/').unwrap_or(url),
-        };
-        let path = path.split(['?', '#']).next().unwrap_or("");
-        let mut segments = path.trim_end_matches('/').split('/');
+        match url::Url::parse(url) {
+            Ok(parsed) if matches!(parsed.scheme(), "http" | "https") => {
+                Self::from_path(parsed.path())
+            }
+            _ => Err(ResolveError::malformed(format!("queue URL '{url}'"))),
+        }
+    }
+
+    /// Read the owner account and queue name from a request path such as
+    /// `/123456789012/MyQueue`, the path of a queue URL.
+    pub fn from_path(path: &str) -> Result<Self, ResolveError> {
+        let trimmed = path.strip_prefix('/').unwrap_or(path);
+        let mut segments = trimmed.trim_end_matches('/').split('/');
         match (segments.next(), segments.next(), segments.next()) {
             (Some(account), Some(name), None) => Self::new(account, name),
-            _ => Err(ResolveError::malformed(format!("queue URL '{url}'"))),
+            _ => Err(ResolveError::malformed(format!("queue path '{path}'"))),
         }
     }
 
@@ -306,7 +312,7 @@ impl SqsRequest {
         // `POST /123456789012/MyQueue HTTP/1.1`.
         let path_queue = match request.path() {
             "" | "/" => None,
-            path => Some(Queue::from_url(path)?),
+            path => Some(Queue::from_path(path)?),
         };
         Ok(Self {
             protocol: Protocol::AwsQuery,
@@ -497,6 +503,22 @@ mod tests {
             r.permissions[0].resource().as_str(),
             "arn:aws:sqs:us-east-2:222222222222:Theirs"
         );
+    }
+
+    #[test]
+    fn queue_urls() {
+        let queue = Queue::from_url("http://localhost:4566/123456789012/MyQueue/?x=1#f").unwrap();
+        assert_eq!(queue, Queue::new("123456789012", "MyQueue").unwrap());
+        // Dot segments are resolved before the account and name are read.
+        let dotted = Queue::from_url("https://host/000000000000/../123456789012/MyQueue").unwrap();
+        assert_eq!(dotted, queue);
+        for bad in [
+            "/123456789012/MyQueue",
+            "ftp://host/123456789012/MyQueue",
+            "https://host/MyQueue",
+        ] {
+            assert!(Queue::from_url(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
