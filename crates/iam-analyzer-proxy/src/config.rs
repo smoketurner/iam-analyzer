@@ -1,0 +1,116 @@
+//! The proxy's configuration file.
+
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+
+use crate::error::ProxyError;
+
+/// The YAML configuration file.
+///
+/// ```yaml
+/// upstream: http://localhost:4566
+/// identities:
+///   - access_key_id: AKIAIOSFODNN7EXAMPLE
+///     secret_access_key: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+///     principal_arn: arn:aws:iam::123456789012:user/alice
+///     identity_policies:
+///       - policies/alice.json
+/// ```
+///
+/// Policy paths are relative to the configuration file.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProxyConfig {
+    /// Base URL of the AWS-compatible endpoint that allowed requests are
+    /// forwarded to.
+    pub upstream: String,
+
+    /// The host clients use for path-style S3 requests, if S3
+    /// virtual-hosted-style addressing (`<bucket>.<host>`) should be
+    /// recognised. When unset, every S3 request is read as path-style.
+    #[serde(default)]
+    pub s3_endpoint_host: Option<String>,
+
+    /// The value of `aws:SecureTransport` for every request. Defaults to
+    /// `true`.
+    ///
+    /// ASSUMPTION, not AWS behavior: the proxy listens on plain HTTP but
+    /// stands in for an AWS endpoint that clients reach over TLS, so policies
+    /// that require TLS are not tripped by the local hop.
+    #[serde(default = "ProxyConfig::default_secure_transport")]
+    pub secure_transport: bool,
+
+    /// Largest request body the proxy will buffer, in bytes.
+    #[serde(default = "ProxyConfig::default_max_body_bytes")]
+    pub max_body_bytes: usize,
+
+    /// The callers the proxy knows, one per access key.
+    pub identities: Vec<IdentityConfig>,
+
+    /// Directory that relative policy paths are resolved against.
+    #[serde(skip)]
+    pub base_dir: PathBuf,
+}
+
+/// One access key and the principal and policies it stands for.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IdentityConfig {
+    /// The access key ID clients sign with.
+    pub access_key_id: String,
+    /// The matching secret access key. Use test values, never real ones.
+    pub secret_access_key: String,
+    /// The IAM principal the key belongs to.
+    pub principal_arn: String,
+    /// Identity-based policy files.
+    #[serde(default)]
+    pub identity_policies: Vec<PathBuf>,
+    /// Permission boundary policy files.
+    #[serde(default)]
+    pub permission_boundaries: Vec<PathBuf>,
+    /// Session policy files.
+    #[serde(default)]
+    pub session_policies: Vec<PathBuf>,
+}
+
+impl std::fmt::Debug for IdentityConfig {
+    /// The secret access key is never printed.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("IdentityConfig")
+            .field("access_key_id", &self.access_key_id)
+            .field("principal_arn", &self.principal_arn)
+            .finish_non_exhaustive()
+    }
+}
+
+impl ProxyConfig {
+    fn default_secure_transport() -> bool {
+        true
+    }
+
+    fn default_max_body_bytes() -> usize {
+        64 * 1024 * 1024
+    }
+
+    /// Read and parse a configuration file.
+    pub fn load(path: &Path) -> Result<Self, ProxyError> {
+        let text = std::fs::read_to_string(path).map_err(|source| ProxyError::Read {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        let base_dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
+        Self::parse(&text, base_dir).map_err(|message| ProxyError::Config {
+            path: path.to_path_buf(),
+            message,
+        })
+    }
+
+    /// Parse configuration text. Relative policy paths are resolved against
+    /// `base_dir`.
+    pub fn parse(text: &str, base_dir: PathBuf) -> Result<Self, String> {
+        let mut config: Self = serde_yml::from_str(text).map_err(|e| e.to_string())?;
+        config.base_dir = base_dir;
+        Ok(config)
+    }
+}

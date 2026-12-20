@@ -16,6 +16,7 @@ IAM Analyzer implements the exact AWS IAM policy evaluation logic, allowing you 
 |---|---|
 | [`iam-analyzer`](crates/iam-analyzer) | The policy evaluation library and CLI described below |
 | [`iam-analyzer-resolve`](crates/iam-analyzer-resolve) | Turns an AWS wire request (S3, DynamoDB, SQS) into the IAM actions, resource ARNs and condition keys to evaluate |
+| [`iam-analyzer-proxy`](crates/iam-analyzer-proxy) | HTTP proxy that enforces IAM policies in front of an AWS-compatible endpoint such as a local emulator |
 
 ## Features
 

@@ -1,0 +1,34 @@
+[package]
+name = "iam-analyzer-proxy"
+description = "HTTP proxy that enforces IAM policies on requests to an AWS-compatible endpoint"
+keywords = ["aws", "iam", "policy", "security", "proxy"]
+categories = ["command-line-utilities", "authentication"]
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+aws-credential-types = { workspace = true }
+aws-sigv4 = { workspace = true, features = ["sign-http", "http1"] }
+clap = { workspace = true, features = ["std", "derive", "help", "usage", "error-context"] }
+http = { workspace = true, features = ["std"] }
+http-body-util = { workspace = true }
+hyper = { workspace = true, features = ["http1", "server"] }
+hyper-util = { workspace = true, features = ["tokio"] }
+iam-analyzer = { workspace = true }
+iam-analyzer-resolve = { workspace = true }
+jiff = { workspace = true, features = ["std"] }
+reqwest = { workspace = true, features = ["rustls"] }
+serde = { workspace = true, features = ["std", "derive"] }
+serde_json = { workspace = true, features = ["std"] }
+serde_yml = { workspace = true }
+thiserror = { workspace = true, features = ["std"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "net", "macros", "signal"] }
+
+[dev-dependencies]
+aws-sdk-dynamodb = { workspace = true, features = ["rt-tokio", "default-https-client"] }
+aws-sdk-s3 = { workspace = true, features = ["rt-tokio", "default-https-client"] }
+aws-sdk-sqs = { workspace = true, features = ["rt-tokio", "default-https-client"] }
