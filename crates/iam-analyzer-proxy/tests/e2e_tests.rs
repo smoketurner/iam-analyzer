@@ -2,13 +2,14 @@
 //! a fake upstream. The SDKs sign the requests, so these tests also check
 //! that signature verification accepts what real clients put on the wire.
 
+mod support;
+
 use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use aws_sdk_dynamodb::types::AttributeValue;
-use aws_sdk_s3::config::{BehaviorVersion, Credentials, Region};
 use aws_sdk_s3::error::ProvideErrorMetadata;
 use aws_sdk_s3::primitives::ByteStream;
 use http::{Request, Response};
@@ -17,10 +18,8 @@ use hyper::body::{Bytes, Incoming};
 use hyper::service::service_fn;
 use hyper_util::rt::TokioIo;
 use iam_analyzer_proxy::{Proxy, ProxyConfig, Server};
+use support::{ACCESS_KEY, SECRET_KEY, SdkClients};
 use tokio::net::TcpListener;
-
-const ACCESS_KEY: &str = "AKIAIOSFODNN7EXAMPLE";
-const SECRET_KEY: &str = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
 
 /// One request the fake upstream received.
 #[derive(Debug, Clone)]
@@ -135,43 +134,20 @@ impl Harness {
         Self { upstream, endpoint }
     }
 
-    fn credentials(secret: &str, access_key: &str) -> Credentials {
-        Credentials::new(access_key, secret, None, None, "test")
-    }
-
     fn s3_as(&self, access_key: &str, secret: &str) -> aws_sdk_s3::Client {
-        let config = aws_sdk_s3::Config::builder()
-            .behavior_version(BehaviorVersion::latest())
-            .region(Region::new("us-east-1"))
-            .credentials_provider(Self::credentials(secret, access_key))
-            .endpoint_url(&self.endpoint)
-            .force_path_style(true)
-            .build();
-        aws_sdk_s3::Client::from_conf(config)
+        SdkClients::new(&self.endpoint).s3_as(access_key, secret)
     }
 
     fn s3(&self) -> aws_sdk_s3::Client {
-        self.s3_as(ACCESS_KEY, SECRET_KEY)
+        SdkClients::new(&self.endpoint).s3()
     }
 
     fn dynamodb(&self) -> aws_sdk_dynamodb::Client {
-        let config = aws_sdk_dynamodb::Config::builder()
-            .behavior_version(BehaviorVersion::latest())
-            .region(Region::new("us-east-1"))
-            .credentials_provider(Self::credentials(SECRET_KEY, ACCESS_KEY))
-            .endpoint_url(&self.endpoint)
-            .build();
-        aws_sdk_dynamodb::Client::from_conf(config)
+        SdkClients::new(&self.endpoint).dynamodb()
     }
 
     fn sqs(&self) -> aws_sdk_sqs::Client {
-        let config = aws_sdk_sqs::Config::builder()
-            .behavior_version(BehaviorVersion::latest())
-            .region(Region::new("us-east-1"))
-            .credentials_provider(Self::credentials(SECRET_KEY, ACCESS_KEY))
-            .endpoint_url(&self.endpoint)
-            .build();
-        aws_sdk_sqs::Client::from_conf(config)
+        SdkClients::new(&self.endpoint).sqs()
     }
 }
 

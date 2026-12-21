@@ -29,6 +29,11 @@ pub struct ProxyConfig {
     /// The host clients use for path-style S3 requests, if S3
     /// virtual-hosted-style addressing (`<bucket>.<host>`) should be
     /// recognised. When unset, every S3 request is read as path-style.
+    /// PEM file of extra root certificates to trust when the upstream is
+    /// HTTPS, such as the `ca.pem` AWS Emulator writes at startup.
+    #[serde(default)]
+    pub upstream_ca_bundle: Option<PathBuf>,
+
     #[serde(default)]
     pub s3_endpoint_host: Option<String>,
 

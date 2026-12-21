@@ -42,7 +42,14 @@ impl Proxy {
         Ok(Self {
             identities: IdentityStore::load(config)?,
             authorizer: Authorizer::new(),
-            upstream: Upstream::new(&config.upstream)?,
+            upstream: Upstream::with_ca_bundle(
+                &config.upstream,
+                config
+                    .upstream_ca_bundle
+                    .as_ref()
+                    .map(|path| config.base_dir.join(path))
+                    .as_deref(),
+            )?,
             s3_endpoint_host: config.s3_endpoint_host.clone(),
             secure_transport: config.secure_transport,
             max_body_bytes: config.max_body_bytes,
