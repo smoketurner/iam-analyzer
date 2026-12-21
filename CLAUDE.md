@@ -18,11 +18,12 @@ If no decisive AWS sentence exists, do not change the behavior. The one exceptio
 
 ## Resolver Rules (`crates/iam-analyzer-resolve`)
 
-The source-of-truth rule above applies to every operation-to-action mapping, ARN binding and condition key the resolver encodes. In addition:
+The resolver has one path for every service. The `iam-analyzer-catalog` crate builds `data/catalog.json` from AWS's Smithy models, AWS's Service Reference and `data/overrides.json`; `src/identified.rs` resolves every request from that catalog. There are no per-service resolvers and no tiers.
 
-- **Fail closed.** An operation, query parameter or `x-amz-*` header whose IAM effect has no quoted AWS sentence returns `ResolveError::Unsupported`. Never resolve it as the nearest supported operation.
-- `AuthorizedActions` in the Service Reference is the set of actions an operation *can* be checked against, not the set a request needs. Use it alone only when it has exactly one entry; otherwise quote the API Reference.
-- Pin mappings in `tests/aws_data_tests.rs`, which checks them against the extracts in `tests/fixtures/aws/` (regenerate with `refresh.py`, never edit by hand).
+- Facts AWS states only in prose (an action that depends on a header or parameter, the parameter behind a condition key, a request field named differently from its ARN variable) go in `data/overrides.json`, each with the AWS sentence and URL it comes from.
+- Never edit `catalog.json` by hand, and never add service-specific Rust: change the generator or `overrides.json` and regenerate.
+- A request whose IAM effect is not known (no single action, a rule that refuses it, an undeclared query parameter, a named resource that cannot be turned into an ARN) returns `ResolveError::Unsupported`.
+- Pin behaviour in `tests/resolver_tests.rs`.
 
 ## Code Style
 
@@ -33,7 +34,8 @@ Model the domain with structs, enums and named types, and put behavior in `impl`
 The repository is a Cargo workspace. Member crates live under `crates/`:
 
 - **`crates/iam-analyzer/`** - the library and CLI. Paths such as `src/eval/` and `tests/fixtures/` elsewhere in this file are relative to this directory.
-- **`crates/iam-analyzer-resolve/`** - library that turns an AWS wire request (S3, DynamoDB, SQS) into IAM actions, resource ARNs and condition keys. See its `README.md` for the supported operations, the sources of each mapping and the known gaps.
+- **`crates/iam-analyzer-resolve/`** - library that turns an AWS wire request of any service into IAM actions, resource ARNs and condition keys: every service is resolved from one catalog generated from AWS's API models and Service Reference. See its `README.md` for how a request is resolved, where the catalog comes from and the known gaps.
+- **`crates/iam-analyzer-catalog/`** - the generator for that catalog, run by hand with `cargo run -p iam-analyzer-catalog -- <clone of aws/api-models-aws>`. Not published.
 - **`crates/iam-analyzer-proxy/`** - HTTP proxy that verifies SigV4, resolves and evaluates each request, and forwards it to an AWS-compatible endpoint only when allowed. See its `README.md` for the config format, error responses and known gaps.
 
 `examples/` (demo scripts and context files) and the shared `target/` directory stay at the repository root.

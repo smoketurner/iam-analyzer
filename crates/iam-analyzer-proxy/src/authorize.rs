@@ -7,8 +7,8 @@ use iam_analyzer::eval::PolicyType;
 use iam_analyzer::{Decision, EvaluationEngine, EvaluationResult, RequestContext};
 use iam_analyzer_resolve::{Permission, ResolvedRequest};
 
-use crate::identity::Identity;
 use crate::policy_fetch::FetchedPolicies;
+use crate::principal::Principal;
 use crate::resources::ResourceStore;
 
 /// Facts about a request that the proxy, not the request, supplies.
@@ -96,7 +96,7 @@ impl Denial {
     }
 }
 
-/// Evaluates resolved requests against an identity's policies.
+/// Evaluates resolved requests against a principal's policies.
 #[derive(Debug, Default)]
 pub struct Authorizer {
     engine: EvaluationEngine,
@@ -113,7 +113,7 @@ impl Authorizer {
     /// resource-based policies read from the upstream for this request.
     pub fn authorize(
         &self,
-        identity: &Identity,
+        principal: Principal<'_>,
         resources: &ResourceStore,
         fetched: &FetchedPolicies,
         resolved: &ResolvedRequest,
@@ -123,7 +123,7 @@ impl Authorizer {
             let resource = permission.resource().as_str();
             // The caller's policies, plus what is attached to this resource
             // and to the endpoint.
-            let mut policies = identity.policies().clone();
+            let mut policies = principal.policies.clone();
             policies
                 .vpc_endpoint_policies
                 .extend_from_slice(resources.vpc_endpoint_policies());
@@ -139,7 +139,7 @@ impl Authorizer {
             // The principal context file goes first, so the configured
             // principal ARN and account below take precedence over it.
             let mut builder = RequestContext::builder();
-            if let Some(context) = identity.principal_context() {
+            if let Some(context) = principal.context {
                 builder = context.apply(builder);
             }
             for context in resources
@@ -151,10 +151,16 @@ impl Authorizer {
             builder = builder
                 .action(permission.action())
                 .resource(resource)
-                .principal_arn(identity.principal_arn())
-                .principal_account(identity.caller().account_id())
+                .principal_arn(principal.arn)
+                .principal_account(principal.caller.account_id())
                 .source_ip(facts.source_ip.to_string())
                 .secure_transport(facts.secure_transport);
+            if let Some(role_arn) = principal.role_arn {
+                builder = builder.session_role_arn(role_arn);
+            }
+            if let Some(userid) = principal.userid {
+                builder = builder.principal_userid(userid);
+            }
             for key in resolved.context_keys() {
                 builder = match key.name() {
                     "aws:RequestedRegion" => builder.requested_region(key.value()),
@@ -170,7 +176,7 @@ impl Authorizer {
             };
             if result.decision != Decision::Allow {
                 return Err(Box::new(Denial {
-                    principal_arn: identity.principal_arn().to_string(),
+                    principal_arn: principal.arn.to_string(),
                     permission: permission.clone(),
                     result,
                 }));

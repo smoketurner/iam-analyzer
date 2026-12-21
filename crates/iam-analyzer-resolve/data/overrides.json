@@ -1,0 +1,111 @@
+{
+  "_about": "Facts about AWS operations that AWS documents in prose and publishes in neither the Smithy models nor the Service Reference. The iam-analyzer-catalog crate merges them into catalog.json. Every entry quotes its AWS source. Member references: b: body member, q: query parameter, h: header, l: path label, p:N the Nth segment of the request path; a trailing * matches any name with that prefix; |url-path:N takes the Nth path segment of a URL value.",
+
+  "s3": {
+    "operations": {
+      "ListDirectoryBuckets": {
+        "unroutable": "It is GET / like ListBuckets, but on another endpoint: \"The HTTP Host header syntax is s3express-control.region-code.amazonaws.com.\" https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListDirectoryBuckets.html"
+      },
+      "ListObjects": {
+        "source": "The API page names no permission; s3:ListBucket is the only bucket-level action of this service under AuthorizedActions in the Service Reference. Condition keys: \"s3:prefix - Filters access by key name prefix\", \"s3:delimiter - Filters access by delimiter parameter\", \"s3:max-keys - Filters access by maximum number of keys returned in a ListBucket request\" https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazons3.html",
+        "action": "s3:ListBucket",
+        "keys": {"s3:prefix": "q:prefix", "s3:delimiter": "q:delimiter", "s3:max-keys": "q:max-keys"},
+        "rules": [
+          {"when": [{"member": "h:x-amz-optional-object-attributes"}], "refuse": "The Service Reference lists s3:GetObjectAcl as an authorized action of ListObjects; AWS does not document which requests need it"}
+        ]
+      },
+      "ListObjectsV2": {
+        "source": "\"To use this operation, you must have READ access to the bucket. You must have permission to perform the s3:ListBucket action.\" https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html Condition keys as for ListObjects.",
+        "action": "s3:ListBucket",
+        "keys": {"s3:prefix": "q:prefix", "s3:delimiter": "q:delimiter", "s3:max-keys": "q:max-keys"},
+        "rules": [
+          {"when": [{"member": "h:x-amz-optional-object-attributes"}], "refuse": "The Service Reference lists s3:GetObjectAcl as an authorized action of ListObjectsV2; AWS does not document which requests need it"}
+        ]
+      },
+      "GetObject": {
+        "source": "\"If you include a versionId in your request header, you must have the s3:GetObjectVersion permission to access a specific version of an object. The s3:GetObject permission is not required in this scenario.\" https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html",
+        "rules": [
+          {"when": [{"member": "q:versionId"}], "action": "s3:GetObjectVersion"}
+        ]
+      },
+      "HeadObject": {
+        "source": "\"To use HEAD, you must have the s3:GetObject permission. You need the relevant read object (or version) permission for this operation.\" https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html",
+        "action": "s3:GetObject",
+        "rules": [
+          {"when": [{"member": "q:versionId"}], "refuse": "The HeadObject page does not name the permission a versioned HEAD needs"}
+        ]
+      },
+      "PutObject": {
+        "source": "\"To successfully change the objects ACL of your PutObject request, you must have the s3:PutObjectAcl.\" \"To successfully set the tag-set with your PutObject request, you must have the s3:PutObjectTagging.\" https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html Condition key: \"s3:x-amz-acl - Filters access by canned ACL in the request's x-amz-acl header\" https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazons3.html",
+        "keys": {"s3:x-amz-acl": "h:x-amz-acl"},
+        "rules": [
+          {"when": [{"member": "h:x-amz-acl"}, {"member": "h:x-amz-grant-*"}], "add": ["s3:PutObjectAcl"]},
+          {"when": [{"member": "h:x-amz-tagging"}], "add": ["s3:PutObjectTagging"]},
+          {"when": [{"member": "h:x-amz-object-lock-*"}], "refuse": "The Service Reference lists s3:PutObjectRetention and s3:PutObjectLegalHold as authorized actions of PutObject; AWS does not document which Object Lock headers need them"}
+        ]
+      },
+      "DeleteObject": {
+        "source": "\"To delete an object from a bucket, you must always have the s3:DeleteObject permission. ... To delete a specific version of an object from a versioning-enabled bucket, you must have the s3:DeleteObjectVersion permission.\" x-amz-bypass-governance-retention: \"To use this header, you must have the s3:BypassGovernanceRetention permission.\" https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteObject.html",
+        "rules": [
+          {"when": [{"member": "q:versionId"}], "refuse": "The DeleteObject page does not say whether a versioned delete needs s3:DeleteObject as well as s3:DeleteObjectVersion"},
+          {"when": [{"member": "h:x-amz-bypass-governance-retention", "is": "true"}], "add": ["s3:BypassGovernanceRetention"]}
+        ]
+      },
+      "CreateBucket": {
+        "source": "\"if you specify an access control list (ACL) and set it to public-read, public-read-write, authenticated-read, or if you explicitly specify any other custom ACLs, both s3:CreateBucket and s3:PutBucketAcl permissions are required. In your CreateBucket request, if you set the ACL to private, or if you don't specify any ACLs, only the s3:CreateBucket permission is required.\" \"if you set x-amz-bucket-object-lock-enabled to true, the s3:PutBucketObjectLockConfiguration and s3:PutBucketVersioning permissions are required.\" \"If your CreateBucket request includes the x-amz-object-ownership header, then the s3:PutBucketOwnershipControls permission is required.\" https://docs.aws.amazon.com/AmazonS3/latest/API/API_CreateBucket.html",
+        "keys": {"s3:x-amz-acl": "h:x-amz-acl"},
+        "rules": [
+          {"when": [{"member": "h:x-amz-acl", "not": "private"}, {"member": "h:x-amz-grant-*"}], "add": ["s3:PutBucketAcl"]},
+          {"when": [{"member": "h:x-amz-bucket-object-lock-enabled", "is": "true"}], "add": ["s3:PutBucketObjectLockConfiguration", "s3:PutBucketVersioning"]},
+          {"when": [{"member": "h:x-amz-object-ownership"}], "add": ["s3:PutBucketOwnershipControls"]}
+        ]
+      }
+    }
+  },
+
+  "dynamodb": {
+    "operations": {
+      "Query": {
+        "source": "Query lists both table and index as resource types in the Service Reference. No AWS sentence was found that says which ARN a request with IndexName is authorized against.",
+        "rules": [
+          {"when": [{"member": "b:IndexName"}], "refuse": "AWS does not document whether Query with IndexName is authorized against the table, the index or both"}
+        ]
+      },
+      "Scan": {
+        "source": "As for Query.",
+        "rules": [
+          {"when": [{"member": "b:IndexName"}], "refuse": "AWS does not document whether Scan with IndexName is authorized against the table, the index or both"}
+        ]
+      }
+    }
+  },
+
+  "sqs": {
+    "resources": {
+      "queue": {
+        "source": "\"The following is the queue URL for a queue named MyQueue owned by a user with the AWS account number 123456789012. https://sqs.us-east-2.amazonaws.com/123456789012/MyQueue\" https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-queue-message-identifiers.html GetQueueUrl: \"To access a queue owned by another AWS account, use the QueueOwnerAWSAccountId parameter to specify the account ID of the queue's owner.\" https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_GetQueueUrl.html In the query protocol the queue URL may be the request URL itself, so its path is read when QueueUrl is absent.",
+        "variables": {
+          "Account": ["b:QueueOwnerAWSAccountId", "b:QueueUrl|url-path:0", "p:0"],
+          "QueueName": ["b:QueueName", "b:QueueUrl|url-path:1", "p:1"]
+        }
+      }
+    },
+    "operations": {
+      "CreateQueue": {
+        "source": "\"To be able to tag a queue on creation, you must have the sqs:CreateQueue and sqs:TagQueue permissions.\" https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_CreateQueue.html The member is tags in JSON and Tag in the query protocol (smithy.api#xmlName).",
+        "rules": [
+          {"when": [{"member": "b:tags"}, {"member": "b:Tag.*"}], "add": ["sqs:TagQueue"]}
+        ]
+      }
+    }
+  },
+
+  "sts": {
+    "operations": {
+      "AssumeRole": {
+        "source": "\"sts:ExternalId - Filters access by the unique identifier required when you assume a role in another account\", \"sts:RoleSessionName - Filters access by the role session name required when you assume a role\" https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssecuritytokenservice.html The request parameters of those names: \"ExternalId: A unique identifier that might be required when you assume a role in another account.\", \"RoleSessionName: An identifier for the assumed role session.\" https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html",
+        "keys": {"sts:ExternalId": "b:ExternalId", "sts:RoleSessionName": "b:RoleSessionName"}
+      }
+    }
+  }
+}

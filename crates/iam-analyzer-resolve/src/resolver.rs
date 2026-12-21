@@ -1,13 +1,12 @@
 //! The entry point: resolve a wire request to IAM permissions.
 
-use crate::dynamodb::DynamoDbRequest;
+use crate::catalog::Catalog;
 use crate::error::ResolveError;
+use crate::identified::IdentifiedRequest;
 use crate::request::HttpRequest;
 use crate::resolved::{Caller, ContextKey, ResolvedRequest};
-use crate::s3::S3Request;
-use crate::service::Service;
+use crate::s3::S3Endpoint;
 use crate::sigv4::CredentialScope;
-use crate::sqs::SqsRequest;
 
 /// Resolves AWS wire requests to the IAM actions, resources and condition
 /// keys AWS would authorize them against.
@@ -68,16 +67,18 @@ impl Resolver {
         caller: &Caller,
     ) -> Result<ResolvedRequest, ResolveError> {
         let scope = CredentialScope::from_request(request)?;
-        let service = Service::from_signing_name(scope.service())
-            .ok_or_else(|| ResolveError::unsupported(format!("service '{}'", scope.service())))?;
         let region = scope.region();
-
-        let resolution = match service {
-            Service::S3 => S3Request::parse(request, region, self.s3_endpoint_host.as_deref())?
-                .resolution(caller.partition()),
-            Service::DynamoDb => DynamoDbRequest::parse(request)?.resolution(caller, region),
-            Service::Sqs => SqsRequest::parse(request)?.resolution(caller, region)?,
+        // Amazon S3 can name the bucket in the host; its model's paths are
+        // path-style.
+        let path = match scope.service() {
+            "s3" => {
+                S3Endpoint::new(region, self.s3_endpoint_host.as_deref()).path_style(request)?
+            }
+            _ => request.path().to_string(),
         };
+        let catalog = Catalog::builtin();
+        let resolution = IdentifiedRequest::identify(catalog, request, scope.service(), &path)?
+            .resolution(catalog, caller, region)?;
 
         let mut context_keys = Self::global_context_keys(request, region);
         context_keys.extend(resolution.context_keys);

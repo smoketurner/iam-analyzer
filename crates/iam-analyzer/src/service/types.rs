@@ -43,6 +43,33 @@ pub struct ServiceDefinition {
     /// List of condition keys for this service.
     #[serde(default)]
     pub condition_keys: Vec<ConditionKeyDefinition>,
+
+    /// List of API operations and the actions that can authorize each.
+    #[serde(default)]
+    pub operations: Vec<OperationDefinition>,
+}
+
+/// An API operation of a service, as distinct from an IAM action.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct OperationDefinition {
+    /// Operation name (e.g., "GetObject").
+    pub name: String,
+
+    /// Every action the operation can be authorized against.
+    #[serde(default)]
+    pub authorized_actions: Vec<AuthorizedAction>,
+}
+
+/// An action an operation can be authorized against.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct AuthorizedAction {
+    /// Action name without the service prefix (e.g., "GetObjectVersion").
+    pub name: String,
+
+    /// IAM service prefix of the action (e.g., "s3").
+    pub service: String,
 }
 
 /// An action definition within a service.
@@ -121,6 +148,10 @@ pub struct ResourceDefinition {
     /// Condition keys applicable to this resource.
     #[serde(default)]
     pub condition_keys: Vec<String>,
+
+    /// ARN formats of the resource type, with `${Variable}` placeholders.
+    #[serde(rename = "ARNFormats", default)]
+    pub arn_formats: Vec<String>,
 }
 
 /// A condition key definition.

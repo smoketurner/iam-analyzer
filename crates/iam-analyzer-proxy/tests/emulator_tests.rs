@@ -280,6 +280,75 @@ impl Emulator {
         );
     }
 
+    /// Call an IAM operation directly and return the response body.
+    /// Panics unless it succeeds.
+    async fn iam(&self, action: &str, parameters: &[(&str, &str)]) -> String {
+        let mut form = url::form_urlencoded::Serializer::new(String::new());
+        form.append_pair("Action", action)
+            .append_pair("Version", "2010-05-08");
+        for (name, value) in parameters {
+            form.append_pair(name, value);
+        }
+        let headers = [("content-type", "application/x-www-form-urlencoded")];
+        let response = self
+            .send("iam", Method::POST, "/", &headers, form.finish())
+            .await;
+        let text = String::from_utf8_lossy(response.body()).into_owned();
+        assert!(
+            response.status().is_success(),
+            "{action}: {} {text}",
+            response.status()
+        );
+        text
+    }
+
+    /// Create a role in the emulator's IAM that `principal_arn` may assume,
+    /// with one inline policy, and return its ARN.
+    async fn create_role(
+        &self,
+        name: &str,
+        principal_arn: &str,
+        policy: serde_json::Value,
+    ) -> String {
+        let trust = serde_json::json!({
+            "Version": "2012-10-17",
+            "Statement": [{
+                "Effect": "Allow",
+                "Principal": { "AWS": principal_arn },
+                "Action": "sts:AssumeRole"
+            }]
+        })
+        .to_string();
+        self.iam(
+            "CreateRole",
+            &[("RoleName", name), ("AssumeRolePolicyDocument", &trust)],
+        )
+        .await;
+        self.iam(
+            "PutRolePolicy",
+            &[
+                ("RoleName", name),
+                ("PolicyName", "inline"),
+                ("PolicyDocument", &policy.to_string()),
+            ],
+        )
+        .await;
+        format!("arn:aws:iam::000000000000:role/{name}")
+    }
+
+    /// Create a managed policy in the emulator's IAM and return its ARN.
+    async fn create_managed_policy(&self, name: &str, policy: serde_json::Value) -> String {
+        self.iam(
+            "CreatePolicy",
+            &[
+                ("PolicyName", name),
+                ("PolicyDocument", &policy.to_string()),
+            ],
+        )
+        .await;
+        format!("arn:aws:iam::000000000000:policy/{name}")
+    }
+
     /// A policy with one statement about alice.
     fn alice_policy(effect: &str, action: &str, resource: &str) -> String {
         serde_json::json!({
@@ -662,4 +731,376 @@ async fn dynamodb_table_policy_in_the_emulator_is_enforced_for_the_caller() {
         .expect_err("the table policy denies alice");
     assert_eq!(error.code(), Some("AccessDeniedException"));
     assert!(emulator.get_item(&table, "after").await.is_null());
+}
+
+/// The proxy reads the key policy from the emulator; the default key policy
+/// lets the account's IAM policies decide.
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn kms_encrypt_is_allowed_and_decrypt_denied() {
+    let emulator = Emulator::from_env();
+    let created = emulator
+        .json("kms", "TrentService.CreateKey", serde_json::json!({}))
+        .await;
+    let key_id = created["KeyMetadata"]["KeyId"].as_str().unwrap();
+    let kms = emulator.proxy().await.kms();
+
+    let encrypted = kms
+        .encrypt()
+        .key_id(key_id)
+        .plaintext(aws_sdk_kms::primitives::Blob::new("secret"))
+        .send()
+        .await
+        .expect("the identity policy allows kms:Encrypt");
+    let ciphertext = encrypted.ciphertext_blob().unwrap().clone();
+
+    let error = kms
+        .decrypt()
+        .key_id(key_id)
+        .ciphertext_blob(ciphertext)
+        .send()
+        .await
+        .expect_err("kms:Decrypt is not allowed");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+    assert!(error.message().unwrap().contains("kms:Decrypt"));
+}
+
+/// Lambda speaks restJson1, so the operation is found by method and path.
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn lambda_is_routed_by_path() {
+    let emulator = Emulator::from_env();
+    let lambda = emulator.proxy().await.lambda();
+
+    lambda
+        .list_functions()
+        .send()
+        .await
+        .expect("the identity policy allows lambda:ListFunctions");
+
+    let error = lambda
+        .get_function()
+        .function_name("iam-proxy-reports")
+        .send()
+        .await
+        .expect_err("lambda:GetFunction is not allowed");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+    assert!(error.message().unwrap().contains(
+        "lambda:GetFunction on resource: \
+         arn:aws:lambda:us-east-1:000000000000:function:iam-proxy-reports"
+    ));
+}
+
+/// An identity policy with one Allow statement.
+fn allow(actions: &[&str], resource: &str) -> serde_json::Value {
+    serde_json::json!({
+        "Version": "2012-10-17",
+        "Statement": [{ "Effect": "Allow", "Action": actions, "Resource": resource }]
+    })
+}
+
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn a_role_in_the_emulator_is_assumed_through_the_proxy() {
+    let emulator = Emulator::from_env();
+    emulator.create_alice().await;
+    // Not one of the buckets alice's own policy allows.
+    let bucket = emulator.name("iam-proxy-role");
+    emulator.create_bucket(&bucket).await;
+    emulator.put_object(&bucket, "report.txt", "q4").await;
+    let objects = format!("arn:aws:s3:::{bucket}/*");
+    let role_name = emulator.name("iam-proxy-reader");
+    let role_arn = emulator
+        .create_role(
+            &role_name,
+            "arn:aws:iam::000000000000:user/alice",
+            allow(&["s3:GetObject"], &objects),
+        )
+        .await;
+    // A managed policy attached to the role is read too.
+    let writer = emulator
+        .create_managed_policy(
+            &emulator.name("iam-proxy-writer"),
+            allow(&["s3:PutObject"], &objects),
+        )
+        .await;
+    emulator
+        .iam(
+            "AttachRolePolicy",
+            &[("RoleName", &role_name), ("PolicyArn", &writer)],
+        )
+        .await;
+
+    let clients = emulator.proxy().await;
+    let alice = clients.s3();
+    let error = alice
+        .get_object()
+        .bucket(&bucket)
+        .key("report.txt")
+        .send()
+        .await
+        .expect_err("alice herself has no access to this bucket");
+    assert_eq!(error.code(), Some("AccessDenied"));
+
+    let output = clients
+        .sts()
+        .assume_role()
+        .role_arn(&role_arn)
+        .role_session_name("ci-run")
+        .send()
+        .await
+        .expect("the role's trust policy names alice");
+    assert_eq!(
+        output.assumed_role_user().unwrap().arn(),
+        format!("arn:aws:sts::000000000000:assumed-role/{role_name}/ci-run")
+    );
+    let credentials = output.credentials().unwrap();
+    let session = clients.s3_with_session(
+        credentials.access_key_id(),
+        credentials.secret_access_key(),
+        credentials.session_token(),
+    );
+    let identity = clients
+        .sts_with_session(
+            credentials.access_key_id(),
+            credentials.secret_access_key(),
+            credentials.session_token(),
+        )
+        .get_caller_identity()
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        identity.arn(),
+        Some(format!("arn:aws:sts::000000000000:assumed-role/{role_name}/ci-run").as_str())
+    );
+    let body = session
+        .get_object()
+        .bucket(&bucket)
+        .key("report.txt")
+        .send()
+        .await
+        .expect("the role's inline policy allows this")
+        .body
+        .collect()
+        .await
+        .unwrap()
+        .into_bytes();
+    assert_eq!(&body[..], b"q4");
+    session
+        .put_object()
+        .bucket(&bucket)
+        .key("new.txt")
+        .body(ByteStream::from_static(b"data"))
+        .send()
+        .await
+        .expect("the role's managed policy allows this");
+    assert_eq!(
+        emulator.get_object(&bucket, "new.txt").await.as_deref(),
+        Some("data")
+    );
+    let error = session
+        .delete_object()
+        .bucket(&bucket)
+        .key("report.txt")
+        .send()
+        .await
+        .expect_err("no policy of the role allows this");
+    assert_eq!(error.code(), Some("AccessDenied"));
+    assert_eq!(
+        emulator.get_object(&bucket, "report.txt").await.as_deref(),
+        Some("q4")
+    );
+
+    // A change to the role in the emulator applies to the running session.
+    emulator
+        .iam(
+            "DeleteRolePolicy",
+            &[("RoleName", &role_name), ("PolicyName", "inline")],
+        )
+        .await;
+    let error = session
+        .get_object()
+        .bucket(&bucket)
+        .key("report.txt")
+        .send()
+        .await
+        .expect_err("the inline policy is gone");
+    assert_eq!(error.code(), Some("AccessDenied"));
+}
+
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn a_managed_session_policy_narrows_the_session() {
+    let emulator = Emulator::from_env();
+    emulator.create_alice().await;
+    let bucket = emulator.name("iam-proxy-scoped");
+    emulator.create_bucket(&bucket).await;
+    emulator.put_object(&bucket, "public/a.txt", "a").await;
+    emulator.put_object(&bucket, "private/a.txt", "a").await;
+    let role_arn = emulator
+        .create_role(
+            &emulator.name("iam-proxy-scoped"),
+            "arn:aws:iam::000000000000:user/alice",
+            allow(&["s3:GetObject"], &format!("arn:aws:s3:::{bucket}/*")),
+        )
+        .await;
+    let public_only = emulator
+        .create_managed_policy(
+            &emulator.name("iam-proxy-public-only"),
+            allow(
+                &["s3:GetObject"],
+                &format!("arn:aws:s3:::{bucket}/public/*"),
+            ),
+        )
+        .await;
+
+    let clients = emulator.proxy().await;
+    let credentials = clients
+        .sts()
+        .assume_role()
+        .role_arn(&role_arn)
+        .role_session_name("ci-run")
+        .policy_arns(
+            aws_sdk_sts::types::PolicyDescriptorType::builder()
+                .arn(&public_only)
+                .build(),
+        )
+        .send()
+        .await
+        .expect("alice may assume the role")
+        .credentials
+        .unwrap();
+    let session = clients.s3_with_session(
+        credentials.access_key_id(),
+        credentials.secret_access_key(),
+        credentials.session_token(),
+    );
+    let get = |key: &'static str| session.get_object().bucket(&bucket).key(key).send();
+    get("public/a.txt")
+        .await
+        .expect("inside the session policy");
+    let error = get("private/a.txt")
+        .await
+        .expect_err("outside the session policy");
+    assert_eq!(error.code(), Some("AccessDenied"));
+}
+
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn a_role_that_trusts_someone_else_cannot_be_assumed() {
+    let emulator = Emulator::from_env();
+    emulator.create_alice().await;
+    let role_arn = emulator
+        .create_role(
+            &emulator.name("iam-proxy-not-alice"),
+            // The emulator's own user: forwarded to the emulator, this
+            // AssumeRole would succeed.
+            "arn:aws:iam::000000000000:user/emulator",
+            allow(&["s3:GetObject"], "*"),
+        )
+        .await;
+    let clients = emulator.proxy().await;
+    let assume = |role_arn: String| {
+        clients
+            .sts()
+            .assume_role()
+            .role_arn(role_arn)
+            .role_session_name("ci-run")
+            .send()
+    };
+    let error = assume(role_arn)
+        .await
+        .expect_err("the trust policy does not name alice");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+    let error = assume("arn:aws:iam::000000000000:role/iam-proxy-no-such-role".to_string())
+        .await
+        .expect_err("the role does not exist");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+
+    // The proxy reports the caller, not the emulator's user.
+    let identity = clients.sts().get_caller_identity().send().await.unwrap();
+    assert_eq!(identity.arn(), Some("arn:aws:iam::000000000000:user/alice"));
+}
+
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn a_role_with_a_path_in_the_emulator_is_assumed_through_the_proxy() {
+    let emulator = Emulator::from_env();
+    emulator.create_alice().await;
+    let bucket = emulator.name("iam-proxy-pathed");
+    emulator.create_bucket(&bucket).await;
+    emulator.put_object(&bucket, "report.txt", "q4").await;
+    let role_name = emulator.name("iam-proxy-pathed");
+    let role_arn = format!("arn:aws:iam::000000000000:role/team/data/{role_name}");
+    let trust = Emulator::alice_policy("Allow", "sts:AssumeRole", "*");
+    let trust = trust.replace(r#","Resource":"*""#, "");
+    emulator
+        .iam(
+            "CreateRole",
+            &[
+                ("RoleName", &role_name),
+                ("Path", "/team/data/"),
+                ("AssumeRolePolicyDocument", &trust),
+            ],
+        )
+        .await;
+    // Allowed only when aws:PrincipalArn is the role's ARN with its path.
+    let policy = serde_json::json!({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Action": "s3:GetObject",
+            "Resource": format!("arn:aws:s3:::{bucket}/*"),
+            "Condition": { "ArnEquals": { "aws:PrincipalArn": role_arn } }
+        }]
+    });
+    emulator
+        .iam(
+            "PutRolePolicy",
+            &[
+                ("RoleName", &role_name),
+                ("PolicyName", "inline"),
+                ("PolicyDocument", &policy.to_string()),
+            ],
+        )
+        .await;
+
+    let clients = emulator.proxy().await;
+    let output = clients
+        .sts()
+        .assume_role()
+        .role_arn(&role_arn)
+        .role_session_name("ci-run")
+        .send()
+        .await
+        .expect("the role's trust policy names alice");
+    assert_eq!(
+        output.assumed_role_user().unwrap().arn(),
+        format!("arn:aws:sts::000000000000:assumed-role/{role_name}/ci-run")
+    );
+    let credentials = output.credentials().unwrap();
+    clients
+        .s3_with_session(
+            credentials.access_key_id(),
+            credentials.secret_access_key(),
+            credentials.session_token(),
+        )
+        .get_object()
+        .bucket(&bucket)
+        .key("report.txt")
+        .send()
+        .await
+        .expect("aws:PrincipalArn carries the path");
+
+    // The role's ARN without its path names no role.
+    let error = clients
+        .sts()
+        .assume_role()
+        .role_arn(format!("arn:aws:iam::000000000000:role/{role_name}"))
+        .role_session_name("ci-run")
+        .send()
+        .await
+        .expect_err("no role has this ARN");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
 }

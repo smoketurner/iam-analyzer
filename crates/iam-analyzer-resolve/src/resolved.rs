@@ -2,10 +2,7 @@
 
 use iam_analyzer::Partition;
 
-use crate::dynamodb::DynamoDbOperation;
-use crate::s3::S3Operation;
-use crate::service::Service;
-use crate::sqs::SqsOperation;
+use crate::service::Protocol;
 
 /// The identity making the request, as far as resource ARNs depend on it.
 ///
@@ -116,35 +113,38 @@ impl ContextKey {
     }
 }
 
-/// The API operation a request invokes.
+/// The operation a request invokes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Operation {
-    S3(S3Operation),
-    DynamoDb(DynamoDbOperation),
-    Sqs(SqsOperation),
+pub struct Operation {
+    pub(crate) service: &'static str,
+    pub(crate) signing_name: &'static str,
+    pub(crate) name: &'static str,
+    pub(crate) protocol: Protocol,
 }
 
 impl Operation {
-    /// The service the operation belongs to.
-    pub fn service(self) -> Service {
-        match self {
-            Operation::S3(_) => Service::S3,
-            Operation::DynamoDb(_) => Service::DynamoDb,
-            Operation::Sqs(_) => Service::Sqs,
-        }
+    /// The service's model name in `api-models-aws`, such as `kms`.
+    pub fn service(self) -> &'static str {
+        self.service
     }
 
-    /// The operation's shape name in the service's Smithy model.
+    /// The SigV4 signing name of the service.
+    pub fn signing_name(self) -> &'static str {
+        self.signing_name
+    }
+
+    /// The operation's name in the AWS API, such as `GetObject`.
     pub fn name(self) -> &'static str {
-        match self {
-            Operation::S3(op) => op.name(),
-            Operation::DynamoDb(op) => op.name(),
-            Operation::Sqs(op) => op.name(),
-        }
+        self.name
+    }
+
+    /// The protocol the request was sent in.
+    pub fn protocol(self) -> Protocol {
+        self.protocol
     }
 }
 
-/// What one service's resolver derived from a request.
+/// What a request needs, before the credential scope is attached.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Resolution {
     pub(crate) operation: Operation,
@@ -166,11 +166,6 @@ pub struct ResolvedRequest {
 }
 
 impl ResolvedRequest {
-    /// The service the request was sent to.
-    pub fn service(&self) -> Service {
-        self.operation.service()
-    }
-
     /// The API operation.
     pub fn operation(&self) -> Operation {
         self.operation

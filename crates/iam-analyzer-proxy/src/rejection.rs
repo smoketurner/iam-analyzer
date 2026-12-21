@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use http::{Response, StatusCode};
-use iam_analyzer_resolve::{HttpRequest, Protocol, Service};
+use iam_analyzer_resolve::{Catalog, HttpRequest, Protocol};
 
 /// How an error is written on the wire, which follows the request's
 /// protocol.
@@ -26,26 +26,75 @@ pub enum ErrorFormat {
     /// <https://smithy.io/2.0/aws/protocols/aws-json-1_0-protocol.html>
     AwsJson,
 
-    /// awsQuery: `<ErrorResponse><Error><Type>Sender</Type><Code>...`
+    /// awsQuery, and restXml without `noErrorWrapping`:
+    /// `<ErrorResponse><Error><Type>Sender</Type><Code>...`
     ///
     /// <https://smithy.io/2.0/aws/protocols/aws-query-protocol.html>
     AwsQuery,
+
+    /// restJson1. The error is named in a header:
+    ///
+    /// > New server-side protocol implementations MUST use a header field
+    /// > named X-Amzn-Errortype.
+    ///
+    /// <https://smithy.io/2.0/aws/protocols/aws-restjson1-protocol.html>
+    RestJson,
+
+    /// rpcv2Cbor. The body is a CBOR map:
+    ///
+    /// > Error responses in the rpcv2Cbor protocol MUST be serialized
+    /// > identically to standard responses with one additional component to
+    /// > distinguish which error is contained: a body field named __type.
+    ///
+    /// > Every response for the rpcv2Cbor protocol MUST contain a
+    /// > Smithy-Protocol header with the value of rpc-v2-cbor.
+    ///
+    /// <https://smithy.io/2.0/additional-specs/protocols/smithy-rpc-v2-cbor.html>
+    RpcV2Cbor,
 }
 
 impl ErrorFormat {
-    /// Pick the format a client of this request will parse. Without a known
-    /// service, a request with `X-Amz-Target` gets JSON and any other gets
-    /// S3-style XML.
-    pub fn for_request(request: &HttpRequest, service: Option<Service>) -> Self {
-        let has_target = request.header("x-amz-target").is_some();
-        let protocols = service.map(Service::protocols).unwrap_or_default();
-        if has_target {
-            Self::AwsJson
-        } else if protocols.contains(&Protocol::AwsQuery) {
-            Self::AwsQuery
-        } else {
-            Self::S3Xml
+    /// Pick the format a client of this request will parse, from the
+    /// request and the protocols of the service it is signed for. A service
+    /// the catalog does not know gets JSON if the request has
+    /// `X-Amz-Target` and S3-style XML otherwise.
+    pub fn for_request(request: &HttpRequest, signing_name: Option<&str>) -> Self {
+        let protocol =
+            signing_name.and_then(|name| Protocol::of_request(Catalog::builtin(), request, name));
+        match protocol {
+            Some(Protocol::AwsJson1_0 | Protocol::AwsJson1_1) => Self::AwsJson,
+            Some(Protocol::RpcV2Cbor) => Self::RpcV2Cbor,
+            Some(Protocol::RestJson1) => Self::RestJson,
+            Some(Protocol::AwsQuery | Protocol::Ec2Query) => Self::AwsQuery,
+            // Amazon S3 is the one restXml service that does not wrap its
+            // errors.
+            Some(Protocol::RestXml) if signing_name != Some("s3") => Self::AwsQuery,
+            Some(Protocol::RestXml) => Self::S3Xml,
+            None if request.header("x-amz-target").is_some() => Self::AwsJson,
+            None => Self::S3Xml,
         }
+    }
+
+    /// A CBOR map of text keys to text values (RFC 8949 major types 5
+    /// and 3).
+    fn cbor_map(entries: &[(&str, &str)]) -> Vec<u8> {
+        let head = |major: u8, length: usize| -> Vec<u8> {
+            let major = major << 5;
+            match length {
+                0..=23 => vec![major | length as u8],
+                24..=0xff => vec![major | 24, length as u8],
+                0x100..=0xffff => {
+                    [vec![major | 25], (length as u16).to_be_bytes().to_vec()].concat()
+                }
+                _ => [vec![major | 26], (length as u32).to_be_bytes().to_vec()].concat(),
+            }
+        };
+        let mut bytes = head(5, entries.len());
+        for text in entries.iter().flat_map(|(key, value)| [key, value]) {
+            bytes.extend(head(3, text.len()));
+            bytes.extend(text.as_bytes());
+        }
+        bytes
     }
 }
 
@@ -61,6 +110,12 @@ pub enum RejectionKind {
     /// The resolver could not tell what the request needs, so it cannot be
     /// authorized. This is the proxy failing closed, not an AWS behavior.
     CannotAuthorize,
+    /// The temporary credentials of a role session have expired.
+    ExpiredToken,
+    /// A session policy passed to `AssumeRole` is not a valid policy.
+    MalformedPolicyDocument,
+    /// A parameter of a request the proxy answers itself is not valid.
+    InvalidParameter,
 }
 
 impl RejectionKind {
@@ -80,8 +135,25 @@ impl RejectionKind {
     /// `InvalidClientTokenId` (403). They name no code for a signature that
     /// does not match, so `AccessDeniedException` is used for it:
     /// <https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/CommonErrors.html>
+    ///
+    /// Expired temporary credentials are `ExpiredToken` in Amazon S3 ("The
+    /// provided token has expired.", 400 Bad Request, same list). The other
+    /// services' lists name no code for them, so the code for an invalid
+    /// access key or security token is used.
+    ///
+    /// AssumeRole lists `MalformedPolicyDocument` ("The request was rejected
+    /// because the policy document was malformed.", HTTP Status Code: 400):
+    /// <https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html>
+    /// It names no code for an invalid parameter; `ValidationError` is the
+    /// proxy's own choice.
     fn code_and_status(self, format: ErrorFormat) -> (&'static str, StatusCode) {
         match (format, self) {
+            (_, Self::MalformedPolicyDocument) => {
+                ("MalformedPolicyDocument", StatusCode::BAD_REQUEST)
+            }
+            (_, Self::InvalidParameter) => ("ValidationError", StatusCode::BAD_REQUEST),
+            (ErrorFormat::S3Xml, Self::ExpiredToken) => ("ExpiredToken", StatusCode::BAD_REQUEST),
+            (_, Self::ExpiredToken) => Self::UnknownAccessKey.code_and_status(format),
             (ErrorFormat::S3Xml, Self::AccessDenied) => ("AccessDenied", StatusCode::FORBIDDEN),
             (ErrorFormat::S3Xml, Self::UnknownAccessKey) => {
                 ("InvalidAccessKeyId", StatusCode::FORBIDDEN)
@@ -100,6 +172,12 @@ impl RejectionKind {
             }
             (ErrorFormat::AwsJson | ErrorFormat::AwsQuery, _) => {
                 ("AccessDeniedException", StatusCode::BAD_REQUEST)
+            }
+            // The proxy's own choice: these protocols span hundreds of
+            // services with no common documented error list, and 403
+            // `AccessDeniedException` is what SDKs surface as access denied.
+            (ErrorFormat::RestJson | ErrorFormat::RpcV2Cbor, _) => {
+                ("AccessDeniedException", StatusCode::FORBIDDEN)
             }
         }
     }
@@ -139,7 +217,7 @@ impl Rejection {
     }
 
     /// A request ID unique within this process.
-    fn request_id() -> String {
+    pub(crate) fn request_id() -> String {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         format!(
             "iam-analyzer-proxy-{:012}",
@@ -166,7 +244,8 @@ impl Rejection {
                 format!(
                     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>{code}</Code>\
                      <Message>{message}</Message><RequestId>{request_id}</RequestId></Error>"
-                ),
+                )
+                .into_bytes(),
             ),
             ErrorFormat::AwsQuery => (
                 "text/xml",
@@ -174,20 +253,46 @@ impl Rejection {
                     "<?xml version=\"1.0\"?>\n<ErrorResponse><Error><Type>Sender</Type>\
                      <Code>{code}</Code><Message>{message}</Message></Error>\
                      <RequestId>{request_id}</RequestId></ErrorResponse>"
-                ),
+                )
+                .into_bytes(),
             ),
             ErrorFormat::AwsJson => (
                 "application/x-amz-json-1.0",
-                serde_json::json!({ "__type": code, "message": self.message }).to_string(),
+                serde_json::json!({ "__type": code, "message": self.message })
+                    .to_string()
+                    .into_bytes(),
+            ),
+            ErrorFormat::RestJson => (
+                "application/json",
+                serde_json::json!({ "message": self.message })
+                    .to_string()
+                    .into_bytes(),
+            ),
+            // The absolute Shape ID of an error belongs to the service's
+            // model; the proxy's own namespace is used, so clients fall
+            // back to the status code.
+            ErrorFormat::RpcV2Cbor => (
+                "application/cbor",
+                ErrorFormat::cbor_map(&[
+                    ("__type", &format!("iam.analyzer.proxy#{code}")),
+                    ("message", &self.message),
+                ]),
             ),
         };
-        Response::builder()
+        let mut response = Response::builder();
+        if self.format == ErrorFormat::RpcV2Cbor {
+            response = response.header("smithy-protocol", "rpc-v2-cbor");
+        }
+        if self.format == ErrorFormat::RestJson {
+            response = response.header("x-amzn-errortype", code);
+        }
+        response
             .status(status)
             .header(http::header::CONTENT_TYPE, content_type)
             .header("x-amzn-requestid", &request_id)
             .header("x-amz-request-id", &request_id)
             .header("x-iam-analyzer-proxy", "rejected")
-            .body(body.into_bytes())
+            .body(body)
             .expect("static header names and a generated request ID are valid")
     }
 }

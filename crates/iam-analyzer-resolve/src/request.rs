@@ -227,22 +227,6 @@ impl HttpRequest {
     pub fn body(&self) -> &[u8] {
         self.inner.body()
     }
-
-    /// The body parsed as a JSON object, as the awsJson protocols send it.
-    pub(crate) fn json_body(
-        &self,
-    ) -> Result<serde_json::Map<String, serde_json::Value>, ResolveError> {
-        if self.body().is_empty() {
-            return Ok(serde_json::Map::new());
-        }
-        match serde_json::from_slice(self.body()) {
-            Ok(serde_json::Value::Object(map)) => Ok(map),
-            Ok(_) => Err(ResolveError::malformed("request body is not a JSON object")),
-            Err(e) => Err(ResolveError::malformed(format!(
-                "request body is not JSON: {e}"
-            ))),
-        }
-    }
 }
 
 #[cfg(test)]
