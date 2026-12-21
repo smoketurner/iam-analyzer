@@ -1,5 +1,7 @@
 //! Forwarding allowed requests to the upstream endpoint.
 
+use std::path::Path;
+
 use http::header::{CONNECTION, CONTENT_LENGTH, HeaderName, TRANSFER_ENCODING};
 use http::{Request, Response, StatusCode};
 
@@ -15,6 +17,12 @@ pub struct Upstream {
 impl Upstream {
     /// An upstream at `base_url`, such as `http://localhost:4566`.
     pub fn new(base_url: &str) -> Result<Self, ProxyError> {
+        Self::with_ca_bundle(base_url, None)
+    }
+
+    /// An upstream at `base_url` whose HTTPS certificate may be issued by a
+    /// root in `ca_bundle`, a PEM file with one or more certificates.
+    pub fn with_ca_bundle(base_url: &str, ca_bundle: Option<&Path>) -> Result<Self, ProxyError> {
         let parsed = reqwest::Url::parse(base_url)
             .map_err(|e| ProxyError::Setup(format!("upstream '{base_url}': {e}")))?;
         if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
@@ -24,9 +32,22 @@ impl Upstream {
         }
         // The request is passed through as it is: no redirects followed and
         // no system proxy, so a local upstream is reached directly.
-        let client = reqwest::Client::builder()
+        let mut builder = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
-            .no_proxy()
+            .no_proxy();
+        if let Some(path) = ca_bundle {
+            let pem = std::fs::read(path).map_err(|source| ProxyError::Read {
+                path: path.to_path_buf(),
+                source,
+            })?;
+            let certificates = reqwest::Certificate::from_pem_bundle(&pem).map_err(|e| {
+                ProxyError::Setup(format!("upstream_ca_bundle '{}': {e}", path.display()))
+            })?;
+            for certificate in certificates {
+                builder = builder.add_root_certificate(certificate);
+            }
+        }
+        let client = builder
             .build()
             .map_err(|e| ProxyError::Setup(format!("upstream client: {e}")))?;
         Ok(Self {
