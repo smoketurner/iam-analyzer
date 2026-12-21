@@ -52,11 +52,66 @@ identities:
     principal_context: alice-context.json
 ```
 
+### Resources and the endpoint
+
+Resource-based policies and resource context are attached by resource ARN.
+An entry applies to a request when the request's resource matches one of its
+`arns`; every matching entry applies.
+
+```yaml
+resources:
+  - arns: ["arn:aws:s3:::reports", "arn:aws:s3:::reports/*"]
+    resource_policies: [policies/reports-bucket.json]
+    # Account, organization and tags of the resource, in the format of the
+    # CLI's --resource-context.
+    resource_context: contexts/reports-bucket.json
+
+# Evaluate every request as arriving through a VPC endpoint with these
+# policies.
+vpc_endpoint_policies: [policies/endpoint.json]
+```
+
+List a bucket and its objects as two ARNs, as above: a bucket policy covers
+both. An S3 ARN has no account ID, so set `account` in the resource context
+when it matters whether the bucket is in the caller's account.
+
+### Resource policies stored in the upstream
+
+A policy that test code attaches at run time (`PutBucketPolicy`, the SQS
+`Policy` attribute, DynamoDB `PutResourcePolicy`) is stored in the upstream,
+not in the config. The proxy reads it back before evaluating each request
+and evaluates it for the real caller:
+
+| Resource | Read with |
+|---|---|
+| S3 bucket and its objects | `GetBucketPolicy` |
+| SQS queue | `GetQueueUrl`, then `GetQueueAttributes` for `Policy` |
+| DynamoDB table, its indexes, or a stream | `GetResourcePolicy` |
+
+- A resource whose `resources` entry lists `resource_policies` uses those and
+  is not read from the upstream.
+- The read is signed with the upstream credentials, or with the caller's own
+  keys when there are none.
+- Nothing is cached: each request reads the policy again, so a change takes
+  effect on the next request. That is one extra upstream call per request
+  (two for SQS).
+- If the read fails, or the policy is not valid, the request is rejected. A
+  missing policy, bucket, queue or table is not a failure.
+- For an upstream that does not implement these operations, turn the reads
+  off with `fetch_resource_policies: false`; otherwise every request for
+  such a resource is rejected.
+- DynamoDB's `GetResourcePolicy` is eventually consistent, so a table policy
+  may not be seen for a moment after it is attached.
+- AWS Emulator only stores a policy whose principals exist, so create the
+  IAM user or role in the emulator first.
+
 Optional top-level settings:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `upstream_ca_bundle` | none | PEM file of extra root certificates to trust for an HTTPS upstream, such as AWS Emulator's `ca.pem`. |
+| `upstream_credentials` | a detected emulator's, else none | Credentials to sign forwarded requests with. See [Upstream signing](#upstream-signing). |
+| `upstream_ca_bundle` | a detected emulator's, else none | PEM file of extra root certificates to trust for an HTTPS upstream. |
+| `fetch_resource_policies` | `true` | Read resource-based policies from the upstream. See [Resource policies stored in the upstream](#resource-policies-stored-in-the-upstream). |
 | `s3_endpoint_host` | the request's own host | Host that is the S3 endpoint. Set it to use virtual-hosted-style bucket addressing; by default every S3 request is read as path-style. |
 | `secure_transport` | `true` | Value of `aws:SecureTransport`. The proxy listens on plain HTTP, so this states what the real request would use. |
 | `max_body_bytes` | 67108864 | Largest request body the proxy buffers. |
@@ -67,18 +122,19 @@ Clients must use path-style S3 addressing unless `s3_endpoint_host` is set
 ## Using it with AWS Emulator
 
 [AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/what-is-service.html)
-serves HTTPS with its own certificate authority and, by default, only
-accepts requests signed with keys it generates at startup. The proxy forwards
-the client's signature unchanged, so start the emulator with authentication
-off and let the proxy be the authentication layer:
+serves HTTPS with its own certificate authority and only accepts requests
+signed with keys it generates at startup. It writes both to
+`~/.aws/emulator/<port>/`. The proxy finds them by itself: when `upstream`
+is `https` on a loopback address and that directory exists for its port, the
+proxy reads both files and signs each forwarded request with the emulator's
+keys:
 
 ```bash
-aws-emulator --telemetry off --auth off
+aws-emulator --telemetry off
 ```
 
 ```yaml
 upstream: https://127.0.0.1:9297
-upstream_ca_bundle: /home/me/.aws/emulator/9297/ca.pem
 identities:
   - access_key_id: AKIAIOSFODNN7EXAMPLE
     secret_access_key: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
@@ -87,8 +143,64 @@ identities:
     identity_policies: [policies/alice.json]
 ```
 
-With `--auth off` the emulator serves any request that reaches it, so keep
-it bound to `127.0.0.1` and send clients to the proxy's port only.
+The emulator makes new keys each time it starts and deletes its files when
+it stops. The proxy reads them once, so start the emulator first and restart
+the proxy with it. The startup line says `signing upstream requests` when
+the emulator's keys were found.
+
+Detection is the proxy's own convenience. A proxy started before the
+emulator finds no directory and comes up without the emulator's files.
+An emulator started with `--auth off` writes no credentials file, and the
+proxy then forwards without signing.
+
+If the emulator's files are somewhere else, for example when it runs in a
+container as another user, name them instead:
+
+```yaml
+upstream: https://127.0.0.1:9297
+upstream_ca_bundle: /srv/emulator/9297/ca.pem
+upstream_credentials:
+  file: /srv/emulator/9297/emulator_credentials
+```
+
+Either setting also overrides what detection would find.
+
+## Upstream signing
+
+Without `upstream_credentials` or a detected emulator the proxy forwards the client's `Host` and
+`Authorization` headers unchanged. That suits an upstream that ignores
+signatures.
+
+With `upstream_credentials` the proxy removes the client's signature and
+signs the request again with `aws-sigv4`, in the region and service of the
+client's credential scope. The credentials are either a shared credentials
+file or keys in the config:
+
+```yaml
+upstream_credentials:
+  file: emulator_credentials   # AWS shared credentials file
+  profile: default             # optional
+```
+
+```yaml
+upstream_credentials:
+  access_key_id: EXAMPLEKEY
+  secret_access_key: example-secret
+  session_token: example-token # optional
+```
+
+Limits of upstream signing:
+
+- The `Host` header becomes the upstream's, so S3 requests must be
+  path-style.
+- An upload whose chunks are each signed by the client
+  (`x-amz-content-sha256: STREAMING-AWS4-HMAC-SHA256-PAYLOAD`) is rejected,
+  because the chunk signatures are chained from the client's signature.
+  Uploads with an unsigned or single-piece payload work.
+
+Secret keys in the config and the credentials file are held in memory as
+`secrecy::SecretString`: they are redacted from debug output and zeroized
+when dropped.
 
 ## Tests
 
@@ -138,18 +250,14 @@ resolver" is the proxy failing closed where AWS would process the request.
 
 ## Known gaps
 
-- **Policy types.** Identity-based policies, permissions boundaries,
-  session policies and the SCP and RCP hierarchies. Resource-based policies,
-  VPC endpoint policies and the resource context file are not loaded yet:
-  they belong to a resource or an endpoint, not to a caller, and the config
-  has no place for them. Without a resource context, RCPs see only what the
-  resource ARN shows.
+- **Fetched resource policies** cover S3 buckets, SQS queues and DynamoDB
+  tables and streams only, and are read on every request with no cache.
+- **The upstream's own checks still apply.** AWS Emulator evaluates a bucket
+  policy itself, for the user its keys belong to, and can deny a request the
+  proxy allowed.
 - **Operations.** Only those `iam-analyzer-resolve` supports; see its README.
 - **Presigned URLs** (signature in the query string) and **SigV4A** are
   rejected.
-- **Upstream signing.** The proxy does not sign requests for the upstream,
-  so an upstream that checks signatures against its own keys (AWS Emulator
-  with authentication on) rejects them.
 - **Temporary credentials.** Session tokens are not modeled.
 - **Clock skew.** The request date is not compared with the current time.
 - **Streaming uploads.** For `aws-chunked` bodies the header signature is

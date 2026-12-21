@@ -10,28 +10,21 @@ use iam_analyzer::config::{
 };
 use iam_analyzer::{Arn, PolicySet};
 use iam_analyzer_resolve::Caller;
+use secrecy::{ExposeSecret, SecretString};
 
 use crate::config::{IdentityConfig, ProxyConfig};
+use crate::credentials::UpstreamCredentials;
 use crate::error::ProxyError;
 
 /// One access key with the principal and policies it stands for.
+#[derive(Debug)]
 pub struct Identity {
     access_key_id: String,
-    secret_access_key: String,
+    secret_access_key: SecretString,
     principal_arn: String,
     caller: Caller,
     policies: PolicySet,
     principal_context: Option<PrincipalContextFile>,
-}
-
-impl std::fmt::Debug for Identity {
-    /// The secret access key is never printed.
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Identity")
-            .field("access_key_id", &self.access_key_id)
-            .field("principal_arn", &self.principal_arn)
-            .finish_non_exhaustive()
-    }
 }
 
 impl Identity {
@@ -55,7 +48,7 @@ impl Identity {
                 config.principal_arn
             ))
         })?;
-        if config.access_key_id.is_empty() || config.secret_access_key.is_empty() {
+        if config.access_key_id.is_empty() || config.secret_access_key.expose_secret().is_empty() {
             return Err(invalid(format!(
                 "identity '{}' needs an access_key_id and a secret_access_key",
                 config.principal_arn
@@ -123,7 +116,13 @@ impl Identity {
 
     /// The secret access key, for signature verification only.
     pub(crate) fn secret_access_key(&self) -> &str {
-        &self.secret_access_key
+        self.secret_access_key.expose_secret()
+    }
+
+    /// The identity's own keys as signing credentials, for calls the proxy
+    /// makes on its behalf (see [`Upstream::call`](crate::Upstream::call)).
+    pub fn signing_credentials(&self) -> UpstreamCredentials {
+        UpstreamCredentials::from_keys(&self.access_key_id, self.secret_access_key.clone())
     }
 
     /// The principal's ARN.

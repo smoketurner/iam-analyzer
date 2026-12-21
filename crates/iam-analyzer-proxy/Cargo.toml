@@ -22,11 +22,14 @@ iam-analyzer = { workspace = true }
 iam-analyzer-resolve = { workspace = true }
 jiff = { workspace = true, features = ["std"] }
 reqwest = { workspace = true, features = ["rustls"] }
+secrecy = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["std", "derive"] }
 serde-saphyr = { workspace = true, features = ["deserialize"] }
 serde_json = { workspace = true, features = ["std"] }
 thiserror = { workspace = true, features = ["std"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "net", "macros", "signal"] }
+url = { workspace = true }
+zeroize = { workspace = true, features = ["alloc"] }
 
 [dev-dependencies]
 aws-sdk-dynamodb = { workspace = true, features = ["rt-tokio", "default-https-client"] }

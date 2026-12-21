@@ -2,42 +2,49 @@
 //! to a running emulator, so an allowed request does real work and a denied
 //! one provably changes nothing.
 //!
-//! They are ignored by default. To run them, start the emulator with
-//! authentication off (the proxy is the authentication layer and forwards
-//! the client's own signature):
+//! They are ignored by default. `tests/run-emulator-tests.sh` starts the
+//! emulator and runs them. To run them against an emulator you started:
 //!
 //! ```bash
-//! aws-emulator --telemetry off --auth off
 //! AWS_EMULATOR_ENDPOINT=https://127.0.0.1:9297 \
 //! AWS_EMULATOR_CA_BUNDLE=~/.aws/emulator/9297/ca.pem \
+//! AWS_EMULATOR_CREDENTIALS_FILE=~/.aws/emulator/9297/emulator_credentials \
 //!   cargo test -p iam-analyzer-proxy --test emulator_tests -- --ignored
 //! ```
+//!
+//! With the credentials file set, the proxy signs each forwarded request
+//! with the emulator's own keys. Leave it unset only for an emulator started
+//! with `--auth off`.
 //!
 //! The emulator's account ID is always `000000000000`, so the test identity
 //! is a user in that account.
 
 mod support;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use aws_sdk_dynamodb::types::AttributeValue;
-use aws_sdk_s3::config::Credentials;
 use aws_sdk_s3::error::ProvideErrorMetadata;
 use aws_sdk_s3::primitives::ByteStream;
-use aws_sigv4::http_request::{
-    PayloadChecksumKind, SignableBody, SignableRequest, SigningSettings, sign,
+use http::{Method, Request, Response, StatusCode};
+use iam_analyzer_proxy::credentials::CredentialsFileConfig;
+use iam_analyzer_proxy::{
+    Proxy, ProxyConfig, Server, Upstream, UpstreamCredentials, UpstreamCredentialsConfig,
 };
-use aws_sigv4::sign::v4;
-use iam_analyzer_proxy::{Proxy, ProxyConfig, Server};
+use iam_analyzer_resolve::{CredentialScope, HttpRequest};
 use support::{ACCESS_KEY, SECRET_KEY, SdkClients};
 
-/// A running AWS Emulator, reached directly (not through the proxy) to set
-/// up resources and to check what a test left behind.
+/// A running AWS Emulator, reached directly (not through the proxy under
+/// test) to set up resources and to check what a test left behind.
 struct Emulator {
     endpoint: String,
     ca_bundle: PathBuf,
-    client: reqwest::Client,
+    /// The emulator's credentials file. `None` when the emulator runs with
+    /// `--auth off`.
+    credentials_file: Option<PathBuf>,
+    /// Signs and sends the direct requests.
+    direct: Upstream,
     /// Makes resource names unique, since the emulator's state is shared by
     /// every test and every run.
     run_id: String,
@@ -56,10 +63,16 @@ impl Emulator {
             .trim_end_matches('/')
             .to_string();
         let ca_bundle = PathBuf::from(variable("AWS_EMULATOR_CA_BUNDLE"));
-        let pem = std::fs::read(&ca_bundle).expect("AWS_EMULATOR_CA_BUNDLE is readable");
-        let mut builder = reqwest::Client::builder().no_proxy();
-        for certificate in reqwest::Certificate::from_pem_bundle(&pem).expect("a PEM bundle") {
-            builder = builder.add_root_certificate(certificate);
+        let credentials_file = std::env::var_os("AWS_EMULATOR_CREDENTIALS_FILE").map(PathBuf::from);
+
+        let mut direct = Upstream::with_ca_bundle(&endpoint, Some(&ca_bundle)).unwrap();
+        if let Some(file) = &credentials_file {
+            let config = UpstreamCredentialsConfig::File(CredentialsFileConfig {
+                file: file.clone(),
+                profile: None,
+            });
+            direct =
+                direct.with_credentials(UpstreamCredentials::load(&config, Path::new("")).unwrap());
         }
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -68,7 +81,8 @@ impl Emulator {
         Self {
             endpoint,
             ca_bundle,
-            client: builder.build().unwrap(),
+            credentials_file,
+            direct,
             run_id: format!("{}-{nanos}", std::process::id()),
         }
     }
@@ -78,48 +92,38 @@ impl Emulator {
         format!("{prefix}-{}", self.run_id)
     }
 
-    /// Send a request straight to the emulator. It is signed because the
-    /// emulator picks the service from the signature's credential scope;
-    /// with `--auth off` it accepts any key.
+    /// Send a request straight to the emulator, signed with its own keys
+    /// when it has authentication on. The emulator picks the service from
+    /// the signature's credential scope, so a request always carries one.
     async fn send(
         &self,
         service: &str,
-        method: reqwest::Method,
+        method: Method,
         path: &str,
         headers: &[(&str, &str)],
         body: String,
-    ) -> reqwest::Response {
-        let url = format!("{}{path}", self.endpoint);
-        let identity = Credentials::new(ACCESS_KEY, SECRET_KEY, None, None, "test").into();
-        let mut settings = SigningSettings::default();
-        settings.payload_checksum_kind = PayloadChecksumKind::XAmzSha256;
-        let params = v4::SigningParams::builder()
-            .identity(&identity)
-            .region("us-east-1")
-            .name(service)
-            .time(SystemTime::now())
-            .settings(settings)
-            .build()
-            .unwrap()
-            .into();
-        let signable = SignableRequest::new(
-            method.as_str(),
-            &url,
-            headers.iter().copied(),
-            SignableBody::Bytes(body.as_bytes()),
-        )
-        .unwrap();
-        let (instructions, _) = sign(signable, &params).unwrap().into_parts();
-
-        let mut request = self.client.request(method, &url);
-        for (name, value) in headers.iter().copied().chain(instructions.headers()) {
-            request = request.header(name, value);
+    ) -> Response<Vec<u8>> {
+        let placeholder = format!(
+            "AWS4-HMAC-SHA256 Credential={ACCESS_KEY}/20260101/us-east-1/{service}/aws4_request, \
+             SignedHeaders=host, Signature=0"
+        );
+        let mut request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("authorization", placeholder);
+        for (name, value) in headers {
+            request = request.header(*name, *value);
         }
-        request
-            .body(body)
-            .send()
-            .await
-            .expect("the emulator is reachable")
+        let request = request.body(body.into_bytes()).unwrap();
+        let scope = CredentialScope::from_request(&HttpRequest::from(request.clone())).unwrap();
+        let response = self.direct.forward(request, &scope).await;
+        assert_ne!(
+            response.status(),
+            StatusCode::BAD_GATEWAY,
+            "the emulator is not reachable: {}",
+            String::from_utf8_lossy(response.body())
+        );
+        response
     }
 
     /// Call an awsJson operation directly. Panics unless it succeeds.
@@ -134,29 +138,17 @@ impl Emulator {
             ("x-amz-target", target),
         ];
         let response = self
-            .send(
-                service,
-                reqwest::Method::POST,
-                "/",
-                &headers,
-                body.to_string(),
-            )
+            .send(service, Method::POST, "/", &headers, body.to_string())
             .await;
         let status = response.status();
-        let text = response.text().await.unwrap();
+        let text = String::from_utf8_lossy(response.body());
         assert!(status.is_success(), "{target} failed with {status}: {text}");
         serde_json::from_str(&text).unwrap_or(serde_json::Value::Null)
     }
 
     async fn create_bucket(&self, bucket: &str) {
         let response = self
-            .send(
-                "s3",
-                reqwest::Method::PUT,
-                &format!("/{bucket}"),
-                &[],
-                String::new(),
-            )
+            .send("s3", Method::PUT, &format!("/{bucket}"), &[], String::new())
             .await;
         assert!(
             response.status().is_success(),
@@ -168,7 +160,7 @@ impl Emulator {
     async fn put_object(&self, bucket: &str, key: &str, body: &str) {
         let path = format!("/{bucket}/{key}");
         let response = self
-            .send("s3", reqwest::Method::PUT, &path, &[], body.to_string())
+            .send("s3", Method::PUT, &path, &[], body.to_string())
             .await;
         assert!(
             response.status().is_success(),
@@ -181,10 +173,10 @@ impl Emulator {
     async fn get_object(&self, bucket: &str, key: &str) -> Option<String> {
         let path = format!("/{bucket}/{key}");
         let response = self
-            .send("s3", reqwest::Method::GET, &path, &[], String::new())
+            .send("s3", Method::GET, &path, &[], String::new())
             .await;
         match response.status().as_u16() {
-            200 => Some(response.text().await.unwrap()),
+            200 => Some(String::from_utf8_lossy(response.body()).into_owned()),
             404 => None,
             status => panic!("GetObject returned {status}"),
         }
@@ -256,18 +248,101 @@ impl Emulator {
             .to_string()
     }
 
-    /// Start a proxy in front of the emulator and return clients for it.
+    /// Upstream settings that tell the proxy where the emulator's files are.
+    fn upstream_settings(&self) -> String {
+        let credentials = match &self.credentials_file {
+            Some(file) => format!("upstream_credentials:\n  file: {}\n", file.display()),
+            None => String::new(),
+        };
+        format!(
+            "upstream_ca_bundle: {}\n{credentials}",
+            self.ca_bundle.display()
+        )
+    }
+
+    /// Start a proxy in front of the emulator, told where the emulator's
+    /// files are, and return clients for it.
     async fn proxy(&self) -> SdkClients {
+        self.proxy_with(&self.upstream_settings()).await
+    }
+
+    /// Make sure the IAM user the test identity stands for exists in the
+    /// emulator, which only stores a policy whose principals it knows.
+    async fn create_alice(&self) {
+        let headers = [("content-type", "application/x-www-form-urlencoded")];
+        let body = "Action=CreateUser&UserName=alice&Version=2010-05-08".to_string();
+        let response = self.send("iam", Method::POST, "/", &headers, body).await;
+        let text = String::from_utf8_lossy(response.body());
+        assert!(
+            response.status().is_success() || text.contains("EntityAlreadyExists"),
+            "CreateUser: {} {text}",
+            response.status()
+        );
+    }
+
+    /// A policy with one statement about alice.
+    fn alice_policy(effect: &str, action: &str, resource: &str) -> String {
+        serde_json::json!({
+            "Version": "2012-10-17",
+            "Statement": [{
+                "Effect": effect,
+                "Principal": { "AWS": "arn:aws:iam::000000000000:user/alice" },
+                "Action": action,
+                "Resource": resource
+            }]
+        })
+        .to_string()
+    }
+
+    async fn put_bucket_policy(&self, bucket: &str, policy: String) {
+        let path = format!("/{bucket}?policy");
+        let response = self.send("s3", Method::PUT, &path, &[], policy).await;
+        assert!(
+            response.status().is_success(),
+            "PutBucketPolicy: {} {}",
+            response.status(),
+            String::from_utf8_lossy(response.body())
+        );
+    }
+
+    /// Attach a policy to a table and wait until it can be read back:
+    /// `GetResourcePolicy` is eventually consistent.
+    async fn put_table_policy(&self, table_arn: &str, policy: String) {
+        self.json(
+            "dynamodb",
+            "DynamoDB_20120810.PutResourcePolicy",
+            serde_json::json!({ "ResourceArn": table_arn, "Policy": policy }),
+        )
+        .await;
+        let headers = [
+            ("content-type", "application/x-amz-json-1.0"),
+            ("x-amz-target", "DynamoDB_20120810.GetResourcePolicy"),
+        ];
+        for _ in 0..100 {
+            let body = serde_json::json!({ "ResourceArn": table_arn }).to_string();
+            let response = self
+                .send("dynamodb", Method::POST, "/", &headers, body)
+                .await;
+            if response.status().is_success() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        panic!("the policy of {table_arn} did not become readable");
+    }
+
+    /// Start a proxy in front of the emulator with these upstream settings
+    /// and return clients for it.
+    async fn proxy_with(&self, upstream_settings: &str) -> SdkClients {
         let yaml = format!(
             "upstream: {}\n\
-             upstream_ca_bundle: {}\n\
+             {upstream_settings}\
              identities:\n\
              \x20 - access_key_id: {ACCESS_KEY}\n\
              \x20   secret_access_key: {SECRET_KEY}\n\
              \x20   principal_arn: arn:aws:iam::000000000000:user/alice\n\
              \x20   identity_policies: [emulator-alice.json]\n",
             self.endpoint,
-            self.ca_bundle.display()
         );
         let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
         let config = ProxyConfig::parse(&yaml, fixtures).unwrap();
@@ -449,4 +524,142 @@ async fn sqs_sends_only_to_allowed_queues() {
         .expect_err("the policy does not cover this queue");
     assert_eq!(error.code(), Some("AccessDeniedException"));
     assert_eq!(emulator.message_count(&denied).await, "0");
+}
+
+/// With no upstream settings at all, the proxy detects the emulator and
+/// finds the CA bundle and the credentials it wrote under
+/// `~/.aws/emulator/<port>/`, so this needs the emulator to run as the same
+/// user as the tests.
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn the_emulator_is_detected_from_the_upstream_url() {
+    let emulator = Emulator::from_env();
+    let bucket = emulator.name("iam-proxy-allowed-located");
+    emulator.create_bucket(&bucket).await;
+    let s3 = emulator.proxy_with("").await.s3();
+
+    s3.put_object()
+        .bucket(&bucket)
+        .key("reports/q4.txt")
+        .body(ByteStream::from_static(b"signed with the located keys"))
+        .send()
+        .await
+        .expect("PutObject is allowed and accepted by the emulator");
+    assert_eq!(
+        emulator
+            .get_object(&bucket, "reports/q4.txt")
+            .await
+            .as_deref(),
+        Some("signed with the located keys"),
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn s3_bucket_policy_in_the_emulator_is_enforced_for_the_caller() {
+    let emulator = Emulator::from_env();
+    emulator.create_alice().await;
+    let bucket = emulator.name("iam-proxy-allowed-policy");
+    emulator.create_bucket(&bucket).await;
+    emulator
+        .put_bucket_policy(
+            &bucket,
+            Emulator::alice_policy(
+                "Deny",
+                "s3:PutObject",
+                &format!("arn:aws:s3:::{bucket}/secret/*"),
+            ),
+        )
+        .await;
+    let s3 = emulator.proxy().await.s3();
+    let put = |key: &'static str| {
+        s3.put_object()
+            .bucket(&bucket)
+            .key(key)
+            .body(ByteStream::from_static(b"data"))
+            .send()
+    };
+
+    put("reports/q4.txt")
+        .await
+        .expect("the bucket policy does not cover this key");
+    let error = put("secret/plan.txt")
+        .await
+        .expect_err("the bucket policy denies alice");
+    assert_eq!(error.code(), Some("AccessDenied"));
+    assert!(
+        error
+            .message()
+            .unwrap()
+            .ends_with("with an explicit deny in a resource-based policy"),
+        "{:?}",
+        error.message()
+    );
+    assert_eq!(emulator.get_object(&bucket, "secret/plan.txt").await, None);
+}
+
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn sqs_queue_policy_in_the_emulator_grants_access() {
+    let emulator = Emulator::from_env();
+    emulator.create_alice().await;
+    // Not a queue the identity policy allows.
+    let name = emulator.name("iam-proxy-shared");
+    let queue_url = emulator.create_queue(&name).await;
+    let sqs = emulator.proxy().await.sqs();
+    let send = || {
+        sqs.send_message()
+            .queue_url(&queue_url)
+            .message_body("work")
+            .send()
+    };
+
+    let error = send().await.expect_err("no policy allows it yet");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+
+    let policy = Emulator::alice_policy(
+        "Allow",
+        "sqs:SendMessage",
+        &format!("arn:aws:sqs:us-east-1:000000000000:{name}"),
+    );
+    emulator
+        .json(
+            "sqs",
+            "AmazonSQS.SetQueueAttributes",
+            serde_json::json!({ "QueueUrl": queue_url, "Attributes": { "Policy": policy } }),
+        )
+        .await;
+    send().await.expect("the queue policy allows alice");
+    assert_eq!(emulator.message_count(&queue_url).await, "1");
+}
+
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn dynamodb_table_policy_in_the_emulator_is_enforced_for_the_caller() {
+    let emulator = Emulator::from_env();
+    emulator.create_alice().await;
+    let table = emulator.name("iam-proxy-policy");
+    emulator.create_table(&table).await;
+    let table_arn = format!("arn:aws:dynamodb:us-east-1:000000000000:table/{table}");
+    let dynamodb = emulator.proxy().await.dynamodb();
+    let put = |id: &'static str| {
+        dynamodb
+            .put_item()
+            .table_name(&table)
+            .item("id", AttributeValue::S(id.into()))
+            .send()
+    };
+
+    put("before").await.expect("the identity policy allows it");
+    emulator
+        .put_table_policy(
+            &table_arn,
+            Emulator::alice_policy("Deny", "dynamodb:PutItem", &table_arn),
+        )
+        .await;
+    let error = put("after")
+        .await
+        .expect_err("the table policy denies alice");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+    assert!(emulator.get_item(&table, "after").await.is_null());
 }

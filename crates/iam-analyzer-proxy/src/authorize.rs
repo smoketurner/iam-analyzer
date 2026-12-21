@@ -8,6 +8,8 @@ use iam_analyzer::{Decision, EvaluationEngine, EvaluationResult, RequestContext}
 use iam_analyzer_resolve::{Permission, ResolvedRequest};
 
 use crate::identity::Identity;
+use crate::policy_fetch::FetchedPolicies;
+use crate::resources::ResourceStore;
 
 /// Facts about a request that the proxy, not the request, supplies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,23 +109,48 @@ impl Authorizer {
     }
 
     /// Allow the request only if every permission it needs is allowed.
-    /// Returns the first permission that is not.
+    /// Returns the first permission that is not. `fetched` holds the
+    /// resource-based policies read from the upstream for this request.
     pub fn authorize(
         &self,
         identity: &Identity,
+        resources: &ResourceStore,
+        fetched: &FetchedPolicies,
         resolved: &ResolvedRequest,
         facts: ConnectionFacts,
     ) -> Result<(), Box<Denial>> {
         for permission in resolved.permissions() {
+            let resource = permission.resource().as_str();
+            // The caller's policies, plus what is attached to this resource
+            // and to the endpoint.
+            let mut policies = identity.policies().clone();
+            policies
+                .vpc_endpoint_policies
+                .extend_from_slice(resources.vpc_endpoint_policies());
+            for entry in resources.matching(resource) {
+                policies
+                    .resource_policies
+                    .extend_from_slice(entry.policies());
+            }
+            policies
+                .resource_policies
+                .extend(fetched.for_resource(resource).cloned());
+
             // The principal context file goes first, so the configured
             // principal ARN and account below take precedence over it.
             let mut builder = RequestContext::builder();
             if let Some(context) = identity.principal_context() {
                 builder = context.apply(builder);
             }
+            for context in resources
+                .matching(resource)
+                .filter_map(|entry| entry.context())
+            {
+                builder = context.apply(builder);
+            }
             builder = builder
                 .action(permission.action())
-                .resource(permission.resource().as_str())
+                .resource(resource)
                 .principal_arn(identity.principal_arn())
                 .principal_account(identity.caller().account_id())
                 .source_ip(facts.source_ip.to_string())
@@ -137,7 +164,7 @@ impl Authorizer {
                 };
             }
             let result = match builder.build() {
-                Ok(context) => self.engine.evaluate(&context, identity.policies()),
+                Ok(context) => self.engine.evaluate(&context, &policies),
                 // A context the engine cannot build is not an allow.
                 Err(_) => EvaluationResult::implicit_deny(PolicyType::IdentityBased, Vec::new()),
             };

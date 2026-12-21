@@ -7,9 +7,13 @@ use iam_analyzer_resolve::{CredentialScope, HttpRequest, ResolveError, Resolver,
 
 use crate::authorize::{Authorizer, ConnectionFacts};
 use crate::config::ProxyConfig;
+use crate::credentials::UpstreamCredentials;
+use crate::emulator::EmulatorFiles;
 use crate::error::ProxyError;
 use crate::identity::IdentityStore;
+use crate::policy_fetch::{FetchedPolicies, PolicyFetcher};
 use crate::rejection::{ErrorFormat, Rejection, RejectionKind};
+use crate::resources::ResourceStore;
 use crate::signature::{SignatureError, SignedRequest};
 use crate::upstream::Upstream;
 
@@ -29,8 +33,10 @@ pub enum Outcome {
 #[derive(Debug)]
 pub struct Proxy {
     identities: IdentityStore,
+    resources: ResourceStore,
     authorizer: Authorizer,
     upstream: Upstream,
+    fetch_resource_policies: bool,
     s3_endpoint_host: Option<String>,
     secure_transport: bool,
     max_body_bytes: usize,
@@ -41,19 +47,46 @@ impl Proxy {
     pub fn new(config: &ProxyConfig) -> Result<Self, ProxyError> {
         Ok(Self {
             identities: IdentityStore::load(config)?,
+            resources: ResourceStore::load(config)?,
             authorizer: Authorizer::new(),
-            upstream: Upstream::with_ca_bundle(
-                &config.upstream,
-                config
-                    .upstream_ca_bundle
-                    .as_ref()
-                    .map(|path| config.base_dir.join(path))
-                    .as_deref(),
-            )?,
+            upstream: Self::upstream(config)?,
+            fetch_resource_policies: config.fetch_resource_policies,
             s3_endpoint_host: config.s3_endpoint_host.clone(),
             secure_transport: config.secure_transport,
             max_body_bytes: config.max_body_bytes,
         })
+    }
+
+    /// The upstream a configuration describes.
+    fn upstream(config: &ProxyConfig) -> Result<Upstream, ProxyError> {
+        // For an emulator, whatever the config leaves out comes from the
+        // files the emulator wrote at startup.
+        let emulator = EmulatorFiles::detect(&config.upstream);
+        let ca_bundle = config
+            .upstream_ca_bundle
+            .as_ref()
+            .map(|path| config.base_dir.join(path))
+            .or_else(|| emulator.as_ref().map(EmulatorFiles::ca_bundle));
+        let credentials = match (&config.upstream_credentials, &emulator) {
+            (Some(credentials), _) => {
+                Some(UpstreamCredentials::load(credentials, &config.base_dir)?)
+            }
+            (None, Some(files)) => files
+                .credentials()
+                .map(|path| UpstreamCredentials::from_file(&path, None))
+                .transpose()?,
+            (None, None) => None,
+        };
+        let upstream = Upstream::with_ca_bundle(&config.upstream, ca_bundle.as_deref())?;
+        Ok(match credentials {
+            Some(credentials) => upstream.with_credentials(credentials),
+            None => upstream,
+        })
+    }
+
+    /// Whether forwarded requests are signed again for the upstream.
+    pub fn signs_upstream_requests(&self) -> bool {
+        self.upstream.signs_requests()
     }
 
     /// Largest request body the proxy will buffer.
@@ -73,8 +106,11 @@ impl Proxy {
         source_ip: IpAddr,
     ) -> (Response<Vec<u8>>, Outcome) {
         let request = HttpRequest::from(request);
-        match self.check(&request, source_ip) {
-            Ok(outcome) => (self.upstream.forward(request.into_http()).await, outcome),
+        match self.check(&request, source_ip).await {
+            Ok((outcome, scope)) => {
+                let response = self.upstream.forward(request.into_http(), &scope).await;
+                (response, outcome)
+            }
             Err(rejection) => {
                 let outcome = Outcome::Rejected {
                     code: rejection.code(),
@@ -86,7 +122,11 @@ impl Proxy {
     }
 
     /// Decide whether a request may be forwarded.
-    fn check(&self, request: &HttpRequest, source_ip: IpAddr) -> Result<Outcome, Rejection> {
+    async fn check(
+        &self,
+        request: &HttpRequest,
+        source_ip: IpAddr,
+    ) -> Result<(Outcome, CredentialScope), Rejection> {
         let scope = CredentialScope::from_request(request).map_err(|e| {
             let format = ErrorFormat::for_request(request, None);
             Rejection::new(RejectionKind::InvalidSignature, format, e.to_string())
@@ -105,9 +145,15 @@ impl Proxy {
             )
         })?;
 
-        SignedRequest::parse(request, scope)
-            .and_then(|signed| signed.verify(request, identity.secret_access_key()))
+        let scope = SignedRequest::parse(request, scope)
+            .and_then(|signed| {
+                signed.verify(request, identity.secret_access_key())?;
+                Ok(signed.into_scope())
+            })
             .map_err(|e: SignatureError| reject(RejectionKind::InvalidSignature, e.to_string()))?;
+        self.upstream
+            .check_forwardable(request)
+            .map_err(|message| reject(RejectionKind::CannotAuthorize, message))?;
 
         // ASSUMPTION, not AWS behavior: unless an S3 endpoint host is
         // configured, whatever host the client used is taken as the S3
@@ -127,17 +173,48 @@ impl Proxy {
             source_ip,
             secure_transport: self.secure_transport,
         };
+        // A resource the config attaches a policy to keeps that policy;
+        // for the others, the upstream is asked.
+        let fetched = match self.fetch_resource_policies {
+            true => {
+                let mut to_read = Vec::new();
+                for permission in resolved.permissions() {
+                    let resource = permission.resource().as_str();
+                    if !self.resources.has_policies(resource) {
+                        to_read.push(resource);
+                    }
+                }
+                PolicyFetcher::new(
+                    &self.upstream,
+                    identity.signing_credentials(),
+                    scope.region(),
+                )
+                .fetch_all(&to_read)
+                .await
+                .map_err(|e| {
+                    reject(
+                        RejectionKind::CannotAuthorize,
+                        format!(
+                            "iam-analyzer-proxy cannot authorize this request: \
+                             reading a resource policy failed: {e}"
+                        ),
+                    )
+                })?
+            }
+            false => FetchedPolicies::default(),
+        };
         self.authorizer
-            .authorize(identity, &resolved, facts)
+            .authorize(identity, &self.resources, &fetched, &resolved, facts)
             .map_err(|denial| reject(RejectionKind::AccessDenied, denial.message()))?;
 
-        Ok(Outcome::Forwarded {
+        let outcome = Outcome::Forwarded {
             principal_arn: identity.principal_arn().to_string(),
             operation: format!(
                 "{}:{}",
                 resolved.service().signing_name(),
                 resolved.operation().name()
             ),
-        })
+        };
+        Ok((outcome, scope))
     }
 }

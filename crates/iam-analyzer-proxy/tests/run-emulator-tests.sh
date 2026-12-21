@@ -3,17 +3,18 @@
 # stop it again. Needs the `aws-emulator` command on PATH (Linux package or
 # a container that provides it; see the AWS Emulator User Guide).
 #
-# The emulator runs with authentication off because the proxy forwards the
-# client's own signature, which the emulator's per-run keys did not make.
-# It listens on 127.0.0.1 only.
+# The emulator keeps authentication on: the proxy signs each forwarded
+# request with the keys the emulator writes at startup. It listens on
+# 127.0.0.1 only.
 set -euo pipefail
 
 PORT="${AWS_EMULATOR_PORT:-9297}"
 ENDPOINT="https://127.0.0.1:${PORT}"
 CA_BUNDLE="${HOME}/.aws/emulator/${PORT}/ca.pem"
+CREDENTIALS="${HOME}/.aws/emulator/${PORT}/emulator_credentials"
 LOG="$(mktemp)"
 
-aws-emulator --port "${PORT}" --telemetry off --auth off >"${LOG}" 2>&1 &
+aws-emulator --port "${PORT}" --telemetry off >"${LOG}" 2>&1 &
 EMULATOR_PID=$!
 trap 'kill "${EMULATOR_PID}" 2>/dev/null || true; rm -f "${LOG}"' EXIT
 
@@ -36,4 +37,5 @@ if [ -z "${READY:-}" ]; then
 fi
 
 AWS_EMULATOR_ENDPOINT="${ENDPOINT}" AWS_EMULATOR_CA_BUNDLE="${CA_BUNDLE}" \
+  AWS_EMULATOR_CREDENTIALS_FILE="${CREDENTIALS}" \
   cargo test -p iam-analyzer-proxy --test emulator_tests -- --ignored "$@"
