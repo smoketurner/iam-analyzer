@@ -88,10 +88,14 @@ cargo test -- --nocapture
   - `pattern.rs` - `ArnPattern` for wildcard matching
   - `partition.rs` - `Partition` enum (`aws`, `aws-cn`, `aws-us-gov`, `aws-eusc`, `aws-iso`, `aws-iso-b`, `aws-iso-e`, `aws-iso-f`) and each partition's service principal domains
 
+- **`src/config/`** - File formats, shared by the CLI and other crates
+  - `policy_loader.rs` - `PolicyLoader` loads and validates policy files and reports `LoadEvent`s to an observer
+  - `organization.rs` - Organization config YAML parsing and SCP/RCP hierarchy building
+  - `context_files.rs` - Principal, resource and request context files and the `ContextFile` trait that applies them
+
 - **`src/cli/`** - CLI implementation
   - `args.rs` - Clap argument definitions
-  - `mod.rs` - CLI execution, policy loading, context building
-  - `org_config.rs` - Organization config YAML parsing for SCP/RCP hierarchies
+  - `mod.rs` - CLI execution, output and context building
 
 ### Evaluation Flow
 

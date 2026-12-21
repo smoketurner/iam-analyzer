@@ -1,21 +1,17 @@
 //! CLI implementation for the IAM analyzer.
 
 mod args;
-mod context_files;
-mod org_config;
 
 use args::{Args, ColorChoice, OutputFormat};
 use clap::Parser;
-use context_files::{PrincipalContextFile, RequestContextFile, ResourceContextFile};
-use iam_analyzer::error::{Error, Result};
-use iam_analyzer::eval::{
-    Decision, EvaluationEngine, EvaluationResult, NamedPolicy, OrganizationHierarchy, OuPolicySet,
-    PolicySet, RequestContext, RequestContextBuilder,
+use iam_analyzer::config::{
+    ContextFile, HierarchyKind, LoadEvent, OrganizationConfig, PolicyLoader, PrincipalContextFile,
+    RequestContextFile, ResourceContextFile,
 };
-use iam_analyzer::policy::{Effect, Policy, ServiceValidator, Severity, ValidationIssue};
+use iam_analyzer::error::{Error, Result};
+use iam_analyzer::eval::{Decision, EvaluationEngine, EvaluationResult, PolicySet, RequestContext};
+use iam_analyzer::policy::{Effect, ServiceValidator};
 use iam_analyzer::service::{ActionName, ServiceLoader};
-use org_config::{HierarchyConfig, OrganizationConfig};
-use std::fs;
 use std::io::IsTerminal;
 use std::path::Path;
 
@@ -283,404 +279,44 @@ impl ResultPrinter {
     }
 }
 
-/// Loads and validates policy files.
-struct PolicyLoader {
-    verbosity: u8,
-}
-
-impl PolicyLoader {
-    fn new(verbosity: u8) -> Self {
-        Self { verbosity }
-    }
-
-    /// Load a policy from a JSON file, printing validation warnings.
-    fn load(&self, path: &Path) -> Result<NamedPolicy> {
-        self.load_with_validation(path, true)
-    }
-
-    /// Load a policy from a JSON file with configurable validation output.
-    fn load_with_validation(&self, path: &Path, show_warnings: bool) -> Result<NamedPolicy> {
-        let content = fs::read_to_string(path).map_err(|e| Error::FileRead {
-            path: path.display().to_string(),
-            source: e,
-        })?;
-
-        let policy: Policy = serde_json::from_str(&content)?;
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| path.display().to_string());
-
-        verbose!(
-            2,
-            self.verbosity,
-            "Parsed policy '{}' with {} statements",
-            name,
-            policy.statement.len()
-        );
-
-        // Validate the policy
-        let issues = policy.validate();
-        if !issues.is_empty() {
-            for issue in &issues {
-                if issue.severity == Severity::Error || show_warnings {
-                    eprintln!("Policy '{}': {}", name, issue);
-                }
-            }
-            if ValidationIssue::has_errors(&issues) {
-                return Err(Error::Other(format!(
-                    "Policy '{}' has validation errors",
-                    name
-                )));
-            }
-        }
-
-        Ok(NamedPolicy::new(name, policy))
-    }
-}
-
-impl OrganizationConfig {
-    /// Load organization config from a YAML file.
-    fn load(config_path: &str) -> Result<Self> {
-        let content = fs::read_to_string(config_path).map_err(|e| Error::FileRead {
-            path: config_path.to_string(),
-            source: e,
-        })?;
-
-        serde_saphyr::from_str(&content).map_err(|e| {
-            Error::Other(format!(
-                "Failed to parse organization config '{}': {}",
-                config_path, e
-            ))
-        })
-    }
-
-    /// Build the (SCP hierarchy, RCP hierarchy) this config describes - each
-    /// is an Option since it may not be present. Policy paths are relative to
-    /// the directory of `config_path`.
-    fn build_hierarchies(
-        &self,
-        config_path: &str,
-        loader: &PolicyLoader,
-    ) -> Result<(Option<OrganizationHierarchy>, Option<OrganizationHierarchy>)> {
-        let verbosity = loader.verbosity;
-        let base_dir = Path::new(config_path).parent().unwrap_or(Path::new("."));
-
-        let scp_hierarchy = match &self.scp_hierarchy {
-            Some(config) => {
-                verbose!(2, verbosity, "Loading SCP hierarchy from config");
-                Some(config.build(base_dir, loader)?)
-            }
-            None => None,
-        };
-
-        let rcp_hierarchy = match &self.rcp_hierarchy {
-            Some(config) => {
-                verbose!(2, verbosity, "Loading RCP hierarchy from config");
-                Some(config.build(base_dir, loader)?)
-            }
-            None => None,
-        };
-
-        Ok((scp_hierarchy, rcp_hierarchy))
-    }
-}
-
-impl HierarchyConfig {
-    /// Build the organization hierarchy this config describes.
-    fn build(&self, base_dir: &Path, loader: &PolicyLoader) -> Result<OrganizationHierarchy> {
-        let verbosity = loader.verbosity;
-        let mut hierarchy = OrganizationHierarchy::default();
-
-        // Load root policies
-        for path in &self.root {
-            let full_path = Self::resolve_path(path, base_dir);
-            verbose!(2, verbosity, "Loading root policy: {}", full_path.display());
-            hierarchy.root_policies.push(loader.load(&full_path)?);
-        }
-
-        // Load OU policies
-        for ou in &self.ous {
-            verbose!(2, verbosity, "Loading OU '{}' policies", ou.id);
-            let mut ou_policies = Vec::new();
-            for path in &ou.policies {
-                let full_path = Self::resolve_path(path, base_dir);
-                verbose!(3, verbosity, "  Loading: {}", full_path.display());
-                ou_policies.push(loader.load(&full_path)?);
-            }
-            hierarchy.ou_policies.push(OuPolicySet {
-                ou_id: ou.id.clone(),
-                ou_name: ou.name.clone(),
-                policies: ou_policies,
-            });
-        }
-
-        // Load account policies
-        for path in &self.account {
-            let full_path = Self::resolve_path(path, base_dir);
-            verbose!(
-                2,
-                verbosity,
-                "Loading account policy: {}",
-                full_path.display()
-            );
-            hierarchy.account_policies.push(loader.load(&full_path)?);
-        }
-
-        Ok(hierarchy)
-    }
-
-    /// Resolve a path relative to a base directory.
-    fn resolve_path(path: &str, base_dir: &Path) -> std::path::PathBuf {
-        let p = Path::new(path);
-        if p.is_absolute() {
-            p.to_path_buf()
-        } else {
-            base_dir.join(p)
-        }
-    }
-}
-
-/// A JSON context file that can be loaded and applied to a request context.
-trait ContextFile: serde::de::DeserializeOwned {
-    /// What the file describes, for error messages (e.g. "principal context").
-    const KIND: &'static str;
-
-    /// Load the context from a JSON file.
-    fn load(path: &str) -> Result<Self> {
-        let content = fs::read_to_string(path).map_err(|e| Error::FileRead {
-            path: path.to_string(),
-            source: e,
-        })?;
-
-        serde_json::from_str(&content)
-            .map_err(|e| Error::Other(format!("Failed to parse {} '{}': {}", Self::KIND, path, e)))
-    }
-
-    /// Apply the context to a request context builder.
-    fn apply(&self, builder: RequestContextBuilder) -> RequestContextBuilder;
-}
-
-impl ContextFile for PrincipalContextFile {
-    const KIND: &'static str = "principal context";
-
-    fn apply(&self, mut builder: RequestContextBuilder) -> RequestContextBuilder {
-        if let Some(arn) = &self.arn {
-            builder = builder.principal_arn(arn);
-        }
-        if let Some(account) = &self.account {
-            builder = builder.principal_account(account);
-        }
-        if let Some(org_id) = &self.org_id {
-            builder = builder.principal_org_id(org_id);
-        }
-        if let Some(paths) = &self.org_paths {
-            builder = builder.principal_org_paths(paths.clone());
-        }
-        if let Some(userid) = &self.userid {
-            builder = builder.principal_userid(userid);
-        }
-        if let Some(username) = &self.username {
-            builder = builder.context_key("aws:username", username);
-        }
-        if let Some(principal_type) = &self.principal_type {
-            builder = builder.context_key("aws:PrincipalType", principal_type);
-        }
-        if let Some(is_aws_service) = self.is_aws_service {
-            builder = builder.principal_is_aws_service(is_aws_service);
-        }
-        if let Some(service_name) = &self.service_name {
-            builder = builder.principal_service_name(service_name);
-        }
-        if let Some(service_names) = &self.service_names_list {
-            builder = builder.principal_service_names_list(service_names.clone());
-        }
-        if let Some(is_mgmt) = self.is_management_account {
-            builder = builder.management_account(is_mgmt);
-        }
-        if let Some(tags) = &self.tags {
-            for (key, value) in tags {
-                builder = builder.principal_tag(key, value);
-            }
-        }
-        builder
-    }
-}
-
-impl ContextFile for ResourceContextFile {
-    const KIND: &'static str = "resource context";
-
-    fn apply(&self, mut builder: RequestContextBuilder) -> RequestContextBuilder {
-        if let Some(account) = &self.account {
-            builder = builder.resource_account(account);
-        }
-        if let Some(org_id) = &self.org_id {
-            builder = builder.resource_org_id(org_id);
-        }
-        if let Some(paths) = &self.org_paths {
-            builder = builder.resource_org_paths(paths.clone());
-        }
-        if let Some(tags) = &self.tags {
-            for (key, value) in tags {
-                builder = builder.resource_tag(key, value);
-            }
-        }
-        builder
-    }
-}
-
-impl ContextFile for RequestContextFile {
-    const KIND: &'static str = "request context";
-
-    fn apply(&self, mut builder: RequestContextBuilder) -> RequestContextBuilder {
-        // Apply network context
-        if let Some(network) = &self.network {
-            if let Some(ip) = &network.source_ip {
-                builder = builder.source_ip(ip);
-            }
-            if let Some(vpc) = &network.source_vpc {
-                builder = builder.source_vpc(vpc);
-            }
-            if let Some(vpc_arn) = &network.source_vpc_arn {
-                builder = builder.source_vpc_arn(vpc_arn);
-            }
-            if let Some(vpce) = &network.source_vpce {
-                builder = builder.source_vpce(vpce);
-            }
-            if let Some(ip) = &network.vpc_source_ip {
-                builder = builder.vpc_source_ip(ip);
-            }
-            if let Some(account) = &network.vpce_account {
-                builder = builder.vpce_account(account);
-            }
-            if let Some(org_id) = &network.vpce_org_id {
-                builder = builder.vpce_org_id(org_id);
-            }
-            if let Some(paths) = &network.vpce_org_paths {
-                builder = builder.vpce_org_paths(paths.clone());
-            }
-        }
-
-        // Apply session context
-        if let Some(session) = &self.session {
-            if let Some(mfa) = session.mfa_present {
-                builder = builder.mfa_present(mfa);
-            }
-            if let Some(age) = session.mfa_auth_age {
-                builder = builder.mfa_auth_age(age as u64);
-            }
-            if let Some(time) = &session.token_issue_time {
-                builder = builder.token_issue_time(time);
-            }
-            if let Some(identity) = &session.source_identity {
-                builder = builder.source_identity(identity);
-            }
-            if let Some(provider) = &session.federated_provider {
-                builder = builder.federated_provider(provider);
-            }
-            if let Some(assumed_root) = session.assumed_root {
-                builder = builder.assumed_root(assumed_root);
-            }
-            if let Some(arn) = &session.chatbot_source_arn {
-                builder = builder.chatbot_source_arn(arn);
-            }
-            if let Some(vpc) = &session.ec2_instance_source_vpc {
-                builder = builder.ec2_instance_source_vpc(vpc);
-            }
-            if let Some(ip) = &session.ec2_instance_source_private_ipv4 {
-                builder = builder.ec2_instance_source_private_ipv4(ip);
-            }
-        }
-
-        // Apply request context
-        if let Some(request) = &self.request {
-            if let Some(region) = &request.region {
-                builder = builder.requested_region(region);
-            }
-            if let Some(secure) = request.secure_transport {
-                builder = builder.secure_transport(secure);
-            }
-            if let Some(via) = request.via_aws_service {
-                builder = builder.via_aws_service(via);
-            }
-            if let Some(called_via) = &request.called_via {
-                for service in called_via {
-                    builder = builder.called_via(service);
-                }
-            }
-            if let Some(arn) = &request.source_arn {
-                builder = builder.source_arn(arn);
-            }
-            if let Some(account) = &request.source_account {
-                builder = builder.source_account(account);
-            }
-            if let Some(org_id) = &request.source_org_id {
-                builder = builder.source_org_id(org_id);
-            }
-            if let Some(paths) = &request.source_org_paths {
-                builder = builder.source_org_paths(paths.clone());
-            }
-            if let Some(time) = &request.current_time {
-                builder = builder.current_time(time);
-            }
-            if let Some(epoch) = request.epoch_time {
-                builder = builder.epoch_time(epoch);
-            }
-            if let Some(referer) = &request.referer {
-                builder = builder.referer(referer);
-            }
-            if let Some(ua) = &request.user_agent {
-                builder = builder.user_agent(ua);
-            }
-            if let Some(is_mcp) = request.is_mcp_service_action {
-                builder = builder.is_mcp_service_action(is_mcp);
-            }
-            if let Some(tags) = &request.tags {
-                for (key, value) in tags {
-                    builder = builder.request_tag(key, value);
-                }
-            }
-            if let Some(tag_keys) = &request.tag_keys {
-                builder = builder.explicit_tag_keys(tag_keys.clone());
-            }
-        }
-
-        // Apply custom/service-specific condition keys
-        if let Some(custom) = &self.custom {
-            for (key, value) in custom {
-                match value {
-                    serde_json::Value::String(s) => {
-                        builder = builder.context_key(key, s);
-                    }
-                    serde_json::Value::Bool(b) => {
-                        builder = builder.context_key(key, b.to_string());
-                    }
-                    serde_json::Value::Number(n) => {
-                        builder = builder.context_key(key, n.to_string());
-                    }
-                    serde_json::Value::Array(arr) => {
-                        let strings: Vec<String> = arr
-                            .iter()
-                            .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                            .collect();
-                        if !strings.is_empty() {
-                            builder = builder.context_key_multi(key, strings);
-                        }
-                    }
-                    _ => {} // Ignore null and object values
-                }
-            }
-        }
-
-        builder
-    }
-}
-
 impl Args {
+    /// Print what the policy loader is doing: verbose progress, and every
+    /// validation issue.
+    fn report_load(&self, event: LoadEvent<'_>) {
+        let verbosity = self.verbose;
+        match event {
+            LoadEvent::Hierarchy(kind) => {
+                let name = match kind {
+                    HierarchyKind::Scp => "SCP",
+                    HierarchyKind::Rcp => "RCP",
+                };
+                verbose!(2, verbosity, "Loading {} hierarchy from config", name);
+            }
+            LoadEvent::RootPolicy(path) => {
+                verbose!(2, verbosity, "Loading root policy: {}", path.display());
+            }
+            LoadEvent::Ou(id) => verbose!(2, verbosity, "Loading OU '{}' policies", id),
+            LoadEvent::OuPolicy(path) => verbose!(3, verbosity, "  Loading: {}", path.display()),
+            LoadEvent::AccountPolicy(path) => {
+                verbose!(2, verbosity, "Loading account policy: {}", path.display());
+            }
+            LoadEvent::Parsed { name, statements } => {
+                verbose!(
+                    2,
+                    verbosity,
+                    "Parsed policy '{}' with {} statements",
+                    name,
+                    statements
+                );
+            }
+            LoadEvent::Issue { policy, issue } => eprintln!("Policy '{}': {}", policy, issue),
+        }
+    }
+
     /// Build the policy set from CLI arguments.
     fn build_policy_set(&self) -> Result<PolicySet> {
         let verbosity = self.verbose;
-        let loader = PolicyLoader::new(verbosity);
+        let loader = PolicyLoader::new().with_observer(|event| self.report_load(event));
         let mut policies = PolicySet::default();
 
         // Load identity policies
@@ -887,66 +523,5 @@ impl Args {
         println!("\n---");
         println!("Copy the sections above into separate files.");
         println!("All fields are optional - only include what you need.");
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use context_files::{RequestContext as ReqCtxSection, RequestContextFile as ReqCtxFile};
-    use std::collections::HashMap;
-
-    fn make_rcf_with_tag_keys(
-        tag_keys: Option<Vec<String>>,
-        tags: Option<HashMap<String, String>>,
-    ) -> ReqCtxFile {
-        ReqCtxFile {
-            request: Some(ReqCtxSection {
-                tag_keys,
-                tags,
-                ..Default::default()
-            }),
-            ..Default::default()
-        }
-    }
-
-    #[test]
-    fn test_apply_request_context_tag_keys_populated() {
-        // tag_keys from JSON are wired into aws:TagKeys on the eval context
-        let rcf = make_rcf_with_tag_keys(
-            Some(vec!["CostCenter".to_string(), "Project".to_string()]),
-            None,
-        );
-        let builder = RequestContext::builder()
-            .action("ec2:CreateTags")
-            .resource("arn:aws:ec2:us-east-1:123456789012:instance/i-1234567890abcdef0");
-
-        let built = rcf.apply(builder).build().unwrap();
-
-        let mut keys = built
-            .get_condition_value("aws:TagKeys")
-            .expect("aws:TagKeys must be set when tag_keys is provided in JSON");
-        keys.sort();
-        assert_eq!(keys, vec!["CostCenter".to_string(), "Project".to_string()]);
-    }
-
-    #[test]
-    fn test_apply_request_context_tag_keys_merged_with_tags() {
-        // tag_keys in JSON must merge with keys auto-derived from the tags section
-        let mut tags = HashMap::new();
-        tags.insert("CostCenter".to_string(), "12345".to_string());
-
-        let rcf = make_rcf_with_tag_keys(Some(vec!["Project".to_string()]), Some(tags));
-        let builder = RequestContext::builder()
-            .action("ec2:CreateTags")
-            .resource("arn:aws:ec2:us-east-1:123456789012:instance/i-1234567890abcdef0");
-
-        let built = rcf.apply(builder).build().unwrap();
-
-        let mut keys = built
-            .get_condition_value("aws:TagKeys")
-            .expect("aws:TagKeys must include both derived and explicit keys");
-        keys.sort();
-        assert_eq!(keys, vec!["CostCenter".to_string(), "Project".to_string()]);
     }
 }

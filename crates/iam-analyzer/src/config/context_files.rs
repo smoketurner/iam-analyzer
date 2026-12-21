@@ -6,6 +6,11 @@
 
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::fs;
+use std::path::Path;
+
+use crate::error::{Error, Result};
+use crate::eval::RequestContextBuilder;
 
 /// Principal context file format.
 ///
@@ -227,6 +232,248 @@ pub struct RequestContext {
     pub tag_keys: Option<Vec<String>>,
 }
 
+/// A JSON context file that can be loaded and applied to a request context.
+pub trait ContextFile: serde::de::DeserializeOwned {
+    /// What the file describes, for error messages (e.g. "principal context").
+    const KIND: &'static str;
+
+    /// Load the context from a JSON file.
+    fn load(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+        let content = fs::read_to_string(path).map_err(|e| Error::FileRead {
+            path: path.display().to_string(),
+            source: e,
+        })?;
+
+        serde_json::from_str(&content).map_err(|e| {
+            Error::Other(format!(
+                "Failed to parse {} '{}': {}",
+                Self::KIND,
+                path.display(),
+                e
+            ))
+        })
+    }
+
+    /// Apply the context to a request context builder.
+    fn apply(&self, builder: RequestContextBuilder) -> RequestContextBuilder;
+}
+
+impl ContextFile for PrincipalContextFile {
+    const KIND: &'static str = "principal context";
+
+    fn apply(&self, mut builder: RequestContextBuilder) -> RequestContextBuilder {
+        if let Some(arn) = &self.arn {
+            builder = builder.principal_arn(arn);
+        }
+        if let Some(account) = &self.account {
+            builder = builder.principal_account(account);
+        }
+        if let Some(org_id) = &self.org_id {
+            builder = builder.principal_org_id(org_id);
+        }
+        if let Some(paths) = &self.org_paths {
+            builder = builder.principal_org_paths(paths.clone());
+        }
+        if let Some(userid) = &self.userid {
+            builder = builder.principal_userid(userid);
+        }
+        if let Some(username) = &self.username {
+            builder = builder.context_key("aws:username", username);
+        }
+        if let Some(principal_type) = &self.principal_type {
+            builder = builder.context_key("aws:PrincipalType", principal_type);
+        }
+        if let Some(is_aws_service) = self.is_aws_service {
+            builder = builder.principal_is_aws_service(is_aws_service);
+        }
+        if let Some(service_name) = &self.service_name {
+            builder = builder.principal_service_name(service_name);
+        }
+        if let Some(service_names) = &self.service_names_list {
+            builder = builder.principal_service_names_list(service_names.clone());
+        }
+        if let Some(is_mgmt) = self.is_management_account {
+            builder = builder.management_account(is_mgmt);
+        }
+        if let Some(tags) = &self.tags {
+            for (key, value) in tags {
+                builder = builder.principal_tag(key, value);
+            }
+        }
+        builder
+    }
+}
+
+impl ContextFile for ResourceContextFile {
+    const KIND: &'static str = "resource context";
+
+    fn apply(&self, mut builder: RequestContextBuilder) -> RequestContextBuilder {
+        if let Some(account) = &self.account {
+            builder = builder.resource_account(account);
+        }
+        if let Some(org_id) = &self.org_id {
+            builder = builder.resource_org_id(org_id);
+        }
+        if let Some(paths) = &self.org_paths {
+            builder = builder.resource_org_paths(paths.clone());
+        }
+        if let Some(tags) = &self.tags {
+            for (key, value) in tags {
+                builder = builder.resource_tag(key, value);
+            }
+        }
+        builder
+    }
+}
+
+impl ContextFile for RequestContextFile {
+    const KIND: &'static str = "request context";
+
+    fn apply(&self, mut builder: RequestContextBuilder) -> RequestContextBuilder {
+        // Apply network context
+        if let Some(network) = &self.network {
+            if let Some(ip) = &network.source_ip {
+                builder = builder.source_ip(ip);
+            }
+            if let Some(vpc) = &network.source_vpc {
+                builder = builder.source_vpc(vpc);
+            }
+            if let Some(vpc_arn) = &network.source_vpc_arn {
+                builder = builder.source_vpc_arn(vpc_arn);
+            }
+            if let Some(vpce) = &network.source_vpce {
+                builder = builder.source_vpce(vpce);
+            }
+            if let Some(ip) = &network.vpc_source_ip {
+                builder = builder.vpc_source_ip(ip);
+            }
+            if let Some(account) = &network.vpce_account {
+                builder = builder.vpce_account(account);
+            }
+            if let Some(org_id) = &network.vpce_org_id {
+                builder = builder.vpce_org_id(org_id);
+            }
+            if let Some(paths) = &network.vpce_org_paths {
+                builder = builder.vpce_org_paths(paths.clone());
+            }
+        }
+
+        // Apply session context
+        if let Some(session) = &self.session {
+            if let Some(mfa) = session.mfa_present {
+                builder = builder.mfa_present(mfa);
+            }
+            if let Some(age) = session.mfa_auth_age {
+                builder = builder.mfa_auth_age(age as u64);
+            }
+            if let Some(time) = &session.token_issue_time {
+                builder = builder.token_issue_time(time);
+            }
+            if let Some(identity) = &session.source_identity {
+                builder = builder.source_identity(identity);
+            }
+            if let Some(provider) = &session.federated_provider {
+                builder = builder.federated_provider(provider);
+            }
+            if let Some(assumed_root) = session.assumed_root {
+                builder = builder.assumed_root(assumed_root);
+            }
+            if let Some(arn) = &session.chatbot_source_arn {
+                builder = builder.chatbot_source_arn(arn);
+            }
+            if let Some(vpc) = &session.ec2_instance_source_vpc {
+                builder = builder.ec2_instance_source_vpc(vpc);
+            }
+            if let Some(ip) = &session.ec2_instance_source_private_ipv4 {
+                builder = builder.ec2_instance_source_private_ipv4(ip);
+            }
+        }
+
+        // Apply request context
+        if let Some(request) = &self.request {
+            if let Some(region) = &request.region {
+                builder = builder.requested_region(region);
+            }
+            if let Some(secure) = request.secure_transport {
+                builder = builder.secure_transport(secure);
+            }
+            if let Some(via) = request.via_aws_service {
+                builder = builder.via_aws_service(via);
+            }
+            if let Some(called_via) = &request.called_via {
+                for service in called_via {
+                    builder = builder.called_via(service);
+                }
+            }
+            if let Some(arn) = &request.source_arn {
+                builder = builder.source_arn(arn);
+            }
+            if let Some(account) = &request.source_account {
+                builder = builder.source_account(account);
+            }
+            if let Some(org_id) = &request.source_org_id {
+                builder = builder.source_org_id(org_id);
+            }
+            if let Some(paths) = &request.source_org_paths {
+                builder = builder.source_org_paths(paths.clone());
+            }
+            if let Some(time) = &request.current_time {
+                builder = builder.current_time(time);
+            }
+            if let Some(epoch) = request.epoch_time {
+                builder = builder.epoch_time(epoch);
+            }
+            if let Some(referer) = &request.referer {
+                builder = builder.referer(referer);
+            }
+            if let Some(ua) = &request.user_agent {
+                builder = builder.user_agent(ua);
+            }
+            if let Some(is_mcp) = request.is_mcp_service_action {
+                builder = builder.is_mcp_service_action(is_mcp);
+            }
+            if let Some(tags) = &request.tags {
+                for (key, value) in tags {
+                    builder = builder.request_tag(key, value);
+                }
+            }
+            if let Some(tag_keys) = &request.tag_keys {
+                builder = builder.explicit_tag_keys(tag_keys.clone());
+            }
+        }
+
+        // Apply custom/service-specific condition keys
+        if let Some(custom) = &self.custom {
+            for (key, value) in custom {
+                match value {
+                    serde_json::Value::String(s) => {
+                        builder = builder.context_key(key, s);
+                    }
+                    serde_json::Value::Bool(b) => {
+                        builder = builder.context_key(key, b.to_string());
+                    }
+                    serde_json::Value::Number(n) => {
+                        builder = builder.context_key(key, n.to_string());
+                    }
+                    serde_json::Value::Array(arr) => {
+                        let strings: Vec<String> = arr
+                            .iter()
+                            .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                            .collect();
+                        if !strings.is_empty() {
+                            builder = builder.context_key_multi(key, strings);
+                        }
+                    }
+                    _ => {} // Ignore null and object values
+                }
+            }
+        }
+
+        builder
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -340,5 +587,59 @@ mod tests {
         assert!(ctx.session.is_some());
         assert_eq!(ctx.session.as_ref().unwrap().mfa_present, Some(true));
         assert!(ctx.request.is_none());
+    }
+
+    fn make_rcf_with_tag_keys(
+        tag_keys: Option<Vec<String>>,
+        tags: Option<HashMap<String, String>>,
+    ) -> RequestContextFile {
+        RequestContextFile {
+            request: Some(RequestContext {
+                tag_keys,
+                tags,
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn test_apply_request_context_tag_keys_populated() {
+        // tag_keys from JSON are wired into aws:TagKeys on the eval context
+        let rcf = make_rcf_with_tag_keys(
+            Some(vec!["CostCenter".to_string(), "Project".to_string()]),
+            None,
+        );
+        let builder = crate::eval::RequestContext::builder()
+            .action("ec2:CreateTags")
+            .resource("arn:aws:ec2:us-east-1:123456789012:instance/i-1234567890abcdef0");
+
+        let built = rcf.apply(builder).build().unwrap();
+
+        let mut keys = built
+            .get_condition_value("aws:TagKeys")
+            .expect("aws:TagKeys must be set when tag_keys is provided in JSON");
+        keys.sort();
+        assert_eq!(keys, vec!["CostCenter".to_string(), "Project".to_string()]);
+    }
+
+    #[test]
+    fn test_apply_request_context_tag_keys_merged_with_tags() {
+        // tag_keys in JSON must merge with keys auto-derived from the tags section
+        let mut tags = HashMap::new();
+        tags.insert("CostCenter".to_string(), "12345".to_string());
+
+        let rcf = make_rcf_with_tag_keys(Some(vec!["Project".to_string()]), Some(tags));
+        let builder = crate::eval::RequestContext::builder()
+            .action("ec2:CreateTags")
+            .resource("arn:aws:ec2:us-east-1:123456789012:instance/i-1234567890abcdef0");
+
+        let built = rcf.apply(builder).build().unwrap();
+
+        let mut keys = built
+            .get_condition_value("aws:TagKeys")
+            .expect("aws:TagKeys must include both derived and explicit keys");
+        keys.sort();
+        assert_eq!(keys, vec!["CostCenter".to_string(), "Project".to_string()]);
     }
 }

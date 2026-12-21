@@ -1,0 +1,8 @@
+# Paths are relative to this file.
+scp_hierarchy:
+  root:
+    - full-access.json
+  ous: []
+  account:
+    - full-access.json
+    - account-guardrails.json
