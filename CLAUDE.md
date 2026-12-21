@@ -34,6 +34,7 @@ The repository is a Cargo workspace. Member crates live under `crates/`:
 
 - **`crates/iam-analyzer/`** - the library and CLI. Paths such as `src/eval/` and `tests/fixtures/` elsewhere in this file are relative to this directory.
 - **`crates/iam-analyzer-resolve/`** - library that turns an AWS wire request (S3, DynamoDB, SQS) into IAM actions, resource ARNs and condition keys. See its `README.md` for the supported operations, the sources of each mapping and the known gaps.
+- **`crates/iam-analyzer-proxy/`** - HTTP proxy that verifies SigV4, resolves and evaluates each request, and forwards it to an AWS-compatible endpoint only when allowed. See its `README.md` for the config format, error responses and known gaps.
 
 `examples/` (demo scripts and context files) and the shared `target/` directory stay at the repository root.
 

@@ -347,7 +347,7 @@ impl OrganizationConfig {
             source: e,
         })?;
 
-        serde_yml::from_str(&content).map_err(|e| {
+        serde_saphyr::from_str(&content).map_err(|e| {
             Error::Other(format!(
                 "Failed to parse organization config '{}': {}",
                 config_path, e

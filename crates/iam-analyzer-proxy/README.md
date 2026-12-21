@@ -1,0 +1,104 @@
+# iam-analyzer-proxy
+
+An HTTP proxy that enforces IAM policies in front of an AWS-compatible
+endpoint that does not enforce them, such as a local emulator. Point an AWS
+SDK or the AWS CLI at the proxy instead of the endpoint; requests the
+caller's policies allow are forwarded unchanged, and the rest get the error
+AWS would send.
+
+This is phase 2 of [issue #30](https://github.com/smoketurner/iam-analyzer/issues/30).
+It is a testing tool: it holds secret keys in a plain file and is not a
+security boundary for real AWS credentials.
+
+## What happens to a request
+
+1. **Verify the signature.** The access key in the `Authorization` header is
+   looked up in the configuration and the SigV4 signature is checked by
+   signing the request again with AWS's own signer (`aws-sigv4`).
+2. **Resolve.** `iam-analyzer-resolve` turns the request into the IAM
+   actions, resource ARNs and condition keys it needs.
+3. **Evaluate.** `iam-analyzer` evaluates each action against the caller's
+   policies. Every action must be allowed.
+4. **Forward or reject.** Allowed requests go to the upstream with their
+   original headers, including `Host` and `Authorization`. Anything else is
+   answered by the proxy and never reaches the upstream.
+
+The proxy fails closed: a request it cannot verify, resolve or authorize is
+not forwarded.
+
+## Usage
+
+```bash
+cargo run -p iam-analyzer-proxy -- --config proxy.yaml --listen 127.0.0.1:4577
+aws --endpoint-url http://127.0.0.1:4577 s3 cp s3://allowed-bucket/file.txt -
+```
+
+```yaml
+# proxy.yaml. Policy paths are relative to this file.
+upstream: http://localhost:4566
+
+identities:
+  - access_key_id: AKIAIOSFODNN7EXAMPLE
+    secret_access_key: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+    principal_arn: arn:aws:iam::123456789012:user/alice
+    identity_policies: [policies/alice.json]
+    permission_boundaries: []     # optional
+    session_policies: []          # optional
+```
+
+Optional top-level settings:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `s3_endpoint_host` | the request's own host | Host that is the S3 endpoint. Set it to use virtual-hosted-style bucket addressing; by default every S3 request is read as path-style. |
+| `secure_transport` | `true` | Value of `aws:SecureTransport`. The proxy listens on plain HTTP, so this states what the real request would use. |
+| `max_body_bytes` | 67108864 | Largest request body the proxy buffers. |
+
+Clients must use path-style S3 addressing unless `s3_endpoint_host` is set
+(`force_path_style(true)` in the SDKs).
+
+## Error responses
+
+Every response the proxy generates itself carries the header
+`x-iam-analyzer-proxy: rejected`.
+
+| Case | S3 | DynamoDB, SQS (JSON) | SQS (query) |
+|---|---|---|---|
+| Policies deny | `AccessDenied` 403 | `AccessDeniedException` 400 | `AccessDeniedException` 400 |
+| Unknown access key | `InvalidAccessKeyId` 403 | `UnrecognizedClientException` 400 | `InvalidClientTokenId` 403 |
+| Bad signature | `SignatureDoesNotMatch` 403 | `UnrecognizedClientException` 400 | `AccessDeniedException` 400 |
+| Request not supported by the resolver | `NotImplemented` 501 | `AccessDeniedException` 400 | `AccessDeniedException` 400 |
+
+The access denied message follows the format in the IAM User Guide, for
+example `User: arn:aws:iam::123456789012:user/alice is not authorized to
+perform: s3:GetObject on resource: arn:aws:s3:::bucket/key because no
+identity-based policy allows the s3:GetObject action`.
+
+Sources:
+
+- S3 codes and statuses: <https://docs.aws.amazon.com/AmazonS3/latest/API/API_Error.html>
+- DynamoDB: <https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Programming.Errors.html>
+- SQS: <https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/CommonErrors.html>
+- Message format: <https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html>
+- Wire formats: the Smithy restXml, awsJson1_0 and awsQuery protocol specifications.
+
+Two rows are the proxy's choice, not documented AWS behavior: SQS names no
+error code for a signature that does not match, and "not supported by the
+resolver" is the proxy failing closed where AWS would process the request.
+
+## Known gaps
+
+- **Policy types.** Only identity-based policies, permissions boundaries and
+  session policies. SCPs, RCPs, resource-based policies, VPC endpoint
+  policies and the principal/resource context files are not loaded yet;
+  their loaders live in the `iam-analyzer` CLI and need to move into the
+  library first.
+- **Operations.** Only those `iam-analyzer-resolve` supports; see its README.
+- **Presigned URLs** (signature in the query string) and **SigV4A** are
+  rejected.
+- **Temporary credentials.** Session tokens are not modeled.
+- **Clock skew.** The request date is not compared with the current time.
+- **Streaming uploads.** For `aws-chunked` bodies the header signature is
+  verified but the per-chunk signatures are not.
+- **Bodies are buffered** in memory up to `max_body_bytes`.
+- **HTTP/1.1 only**, and the listener is plain HTTP.

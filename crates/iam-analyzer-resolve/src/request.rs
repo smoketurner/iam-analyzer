@@ -164,6 +164,16 @@ impl HttpRequest {
         self
     }
 
+    /// The wrapped request.
+    pub fn as_http(&self) -> &http::Request<Vec<u8>> {
+        &self.inner
+    }
+
+    /// Unwrap the request, for example to forward it.
+    pub fn into_http(self) -> http::Request<Vec<u8>> {
+        self.inner
+    }
+
     /// The request method.
     pub fn method(&self) -> &Method {
         self.inner.method()

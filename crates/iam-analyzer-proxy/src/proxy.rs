@@ -1,0 +1,136 @@
+//! The proxy's request handling: verify, resolve, authorize, forward.
+
+use std::net::IpAddr;
+
+use http::{Request, Response};
+use iam_analyzer_resolve::{CredentialScope, HttpRequest, ResolveError, Resolver, Service};
+
+use crate::authorize::{Authorizer, ConnectionFacts};
+use crate::config::ProxyConfig;
+use crate::error::ProxyError;
+use crate::identity::IdentityStore;
+use crate::rejection::{ErrorFormat, Rejection, RejectionKind};
+use crate::signature::{SignatureError, SignedRequest};
+use crate::upstream::Upstream;
+
+/// What the proxy did with a request, for logging.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    /// Forwarded to the upstream endpoint.
+    Forwarded {
+        principal_arn: String,
+        operation: String,
+    },
+    /// Answered by the proxy with an error.
+    Rejected { code: &'static str, message: String },
+}
+
+/// Enforces IAM policies on requests before they reach the upstream.
+#[derive(Debug)]
+pub struct Proxy {
+    identities: IdentityStore,
+    authorizer: Authorizer,
+    upstream: Upstream,
+    s3_endpoint_host: Option<String>,
+    secure_transport: bool,
+    max_body_bytes: usize,
+}
+
+impl Proxy {
+    /// Build a proxy from its configuration, loading every policy file.
+    pub fn new(config: &ProxyConfig) -> Result<Self, ProxyError> {
+        Ok(Self {
+            identities: IdentityStore::load(config)?,
+            authorizer: Authorizer::new(),
+            upstream: Upstream::new(&config.upstream)?,
+            s3_endpoint_host: config.s3_endpoint_host.clone(),
+            secure_transport: config.secure_transport,
+            max_body_bytes: config.max_body_bytes,
+        })
+    }
+
+    /// Largest request body the proxy will buffer.
+    pub fn max_body_bytes(&self) -> usize {
+        self.max_body_bytes
+    }
+
+    /// Number of configured identities.
+    pub fn identity_count(&self) -> usize {
+        self.identities.len()
+    }
+
+    /// Handle one request from a client at `source_ip`.
+    pub async fn handle(
+        &self,
+        request: Request<Vec<u8>>,
+        source_ip: IpAddr,
+    ) -> (Response<Vec<u8>>, Outcome) {
+        let request = HttpRequest::from(request);
+        match self.check(&request, source_ip) {
+            Ok(outcome) => (self.upstream.forward(request.into_http()).await, outcome),
+            Err(rejection) => {
+                let outcome = Outcome::Rejected {
+                    code: rejection.code(),
+                    message: rejection.message().to_string(),
+                };
+                (rejection.into_response(), outcome)
+            }
+        }
+    }
+
+    /// Decide whether a request may be forwarded.
+    fn check(&self, request: &HttpRequest, source_ip: IpAddr) -> Result<Outcome, Rejection> {
+        let scope = CredentialScope::from_request(request).map_err(|e| {
+            let format = ErrorFormat::for_request(request, None);
+            Rejection::new(RejectionKind::InvalidSignature, format, e.to_string())
+        })?;
+        let service = Service::from_signing_name(scope.service());
+        let format = ErrorFormat::for_request(request, service);
+        let reject = |kind, message: String| Rejection::new(kind, format, message);
+
+        let identity = self.identities.get(scope.access_key_id()).ok_or_else(|| {
+            reject(
+                RejectionKind::UnknownAccessKey,
+                format!(
+                    "access key '{}' is not in the iam-analyzer-proxy configuration",
+                    scope.access_key_id()
+                ),
+            )
+        })?;
+
+        SignedRequest::parse(request, scope)
+            .and_then(|signed| signed.verify(request, identity.secret_access_key()))
+            .map_err(|e: SignatureError| reject(RejectionKind::InvalidSignature, e.to_string()))?;
+
+        // ASSUMPTION, not AWS behavior: unless an S3 endpoint host is
+        // configured, whatever host the client used is taken as the S3
+        // endpoint, so every S3 request is read as path-style.
+        let s3_host = self.s3_endpoint_host.as_deref().unwrap_or(request.host());
+        let resolved = Resolver::new()
+            .with_s3_endpoint_host(s3_host)
+            .resolve(request, identity.caller())
+            .map_err(|e: ResolveError| {
+                reject(
+                    RejectionKind::CannotAuthorize,
+                    format!("iam-analyzer-proxy cannot authorize this request: {e}"),
+                )
+            })?;
+
+        let facts = ConnectionFacts {
+            source_ip,
+            secure_transport: self.secure_transport,
+        };
+        self.authorizer
+            .authorize(identity, &resolved, facts)
+            .map_err(|denial| reject(RejectionKind::AccessDenied, denial.message()))?;
+
+        Ok(Outcome::Forwarded {
+            principal_arn: identity.principal_arn().to_string(),
+            operation: format!(
+                "{}:{}",
+                resolved.service().signing_name(),
+                resolved.operation().name()
+            ),
+        })
+    }
+}
