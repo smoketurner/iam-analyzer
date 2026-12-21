@@ -248,23 +248,32 @@ impl Emulator {
             .to_string()
     }
 
-    /// Start a proxy in front of the emulator and return clients for it.
+    /// Start a proxy in front of the emulator, told where the emulator's
+    /// files are, and return clients for it.
     async fn proxy(&self) -> SdkClients {
         let credentials = match &self.credentials_file {
             Some(file) => format!("upstream_credentials:\n  file: {}\n", file.display()),
             None => String::new(),
         };
+        self.proxy_with(&format!(
+            "upstream_ca_bundle: {}\n{credentials}",
+            self.ca_bundle.display()
+        ))
+        .await
+    }
+
+    /// Start a proxy in front of the emulator with these upstream settings
+    /// and return clients for it.
+    async fn proxy_with(&self, upstream_settings: &str) -> SdkClients {
         let yaml = format!(
             "upstream: {}\n\
-             upstream_ca_bundle: {}\n\
-             {credentials}\
+             {upstream_settings}\
              identities:\n\
              \x20 - access_key_id: {ACCESS_KEY}\n\
              \x20   secret_access_key: {SECRET_KEY}\n\
              \x20   principal_arn: arn:aws:iam::000000000000:user/alice\n\
              \x20   identity_policies: [emulator-alice.json]\n",
             self.endpoint,
-            self.ca_bundle.display()
         );
         let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
         let config = ProxyConfig::parse(&yaml, fixtures).unwrap();
@@ -446,4 +455,31 @@ async fn sqs_sends_only_to_allowed_queues() {
         .expect_err("the policy does not cover this queue");
     assert_eq!(error.code(), Some("AccessDeniedException"));
     assert_eq!(emulator.message_count(&denied).await, "0");
+}
+
+/// `upstream_emulator` alone finds the CA bundle and the credentials the
+/// emulator wrote under `~/.aws/emulator/<port>/`, so this needs the
+/// emulator to run as the same user as the tests.
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn upstream_emulator_finds_the_ca_bundle_and_credentials() {
+    let emulator = Emulator::from_env();
+    let bucket = emulator.name("iam-proxy-allowed-located");
+    emulator.create_bucket(&bucket).await;
+    let s3 = emulator.proxy_with("upstream_emulator: true\n").await.s3();
+
+    s3.put_object()
+        .bucket(&bucket)
+        .key("reports/q4.txt")
+        .body(ByteStream::from_static(b"signed with the located keys"))
+        .send()
+        .await
+        .expect("PutObject is allowed and accepted by the emulator");
+    assert_eq!(
+        emulator
+            .get_object(&bucket, "reports/q4.txt")
+            .await
+            .as_deref(),
+        Some("signed with the located keys"),
+    );
 }

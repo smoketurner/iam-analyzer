@@ -29,9 +29,15 @@ pub struct ProxyConfig {
     /// forwarded to.
     pub upstream: String,
 
-    /// The host clients use for path-style S3 requests, if S3
-    /// virtual-hosted-style addressing (`<bucket>.<host>`) should be
-    /// recognised. When unset, every S3 request is read as path-style.
+    /// Whether the upstream is an AWS Emulator on this machine. When `true`,
+    /// the CA bundle and the credentials default to the files the emulator
+    /// writes under `~/.aws/emulator/<port>/` (see
+    /// [`EmulatorFiles`](crate::EmulatorFiles)), `<port>` being the port in
+    /// `upstream`. `upstream_ca_bundle` and `upstream_credentials` still
+    /// take precedence when set.
+    #[serde(default)]
+    pub upstream_emulator: bool,
+
     /// PEM file of extra root certificates to trust when the upstream is
     /// HTTPS, such as the `ca.pem` AWS Emulator writes at startup.
     #[serde(default)]
@@ -43,6 +49,9 @@ pub struct ProxyConfig {
     #[serde(default)]
     pub upstream_credentials: Option<UpstreamCredentialsConfig>,
 
+    /// The host clients use for path-style S3 requests, if S3
+    /// virtual-hosted-style addressing (`<bucket>.<host>`) should be
+    /// recognised. When unset, every S3 request is read as path-style.
     #[serde(default)]
     pub s3_endpoint_host: Option<String>,
 

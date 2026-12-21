@@ -83,6 +83,7 @@ Optional top-level settings:
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `upstream_emulator` | `false` | The upstream is AWS Emulator on this machine: take the CA bundle and credentials from `~/.aws/emulator/<port>/`. See [Using it with AWS Emulator](#using-it-with-aws-emulator). |
 | `upstream_credentials` | none | Credentials to sign forwarded requests with. See [Upstream signing](#upstream-signing). |
 | `upstream_ca_bundle` | none | PEM file of extra root certificates to trust for an HTTPS upstream, such as AWS Emulator's `ca.pem`. |
 | `s3_endpoint_host` | the request's own host | Host that is the S3 endpoint. Set it to use virtual-hosted-style bucket addressing; by default every S3 request is read as path-style. |
@@ -96,9 +97,10 @@ Clients must use path-style S3 addressing unless `s3_endpoint_host` is set
 
 [AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/what-is-service.html)
 serves HTTPS with its own certificate authority and only accepts requests
-signed with keys it generates at startup. Give the proxy both files the
-emulator writes, and it signs each forwarded request with the emulator's
-keys:
+signed with keys it generates at startup. It writes both to
+`~/.aws/emulator/<port>/`. With `upstream_emulator: true` the proxy reads
+them from there, `<port>` being the port in `upstream`, and signs each
+forwarded request with the emulator's keys:
 
 ```bash
 aws-emulator --telemetry off
@@ -106,9 +108,7 @@ aws-emulator --telemetry off
 
 ```yaml
 upstream: https://127.0.0.1:9297
-upstream_ca_bundle: /home/me/.aws/emulator/9297/ca.pem
-upstream_credentials:
-  file: /home/me/.aws/emulator/9297/emulator_credentials
+upstream_emulator: true
 identities:
   - access_key_id: AKIAIOSFODNN7EXAMPLE
     secret_access_key: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
@@ -117,8 +117,23 @@ identities:
     identity_policies: [policies/alice.json]
 ```
 
-The emulator makes new keys each time it starts and the proxy reads the file
-once, so start the emulator first and restart the proxy with it.
+The emulator makes new keys each time it starts and deletes its files when
+it stops. The proxy reads them once, so start the emulator first and restart
+the proxy with it; the proxy refuses to start if the directory is missing.
+An emulator started with `--auth off` writes no credentials file, and the
+proxy then forwards without signing.
+
+If the emulator's files are somewhere else, for example when it runs in a
+container as another user, name them instead:
+
+```yaml
+upstream: https://127.0.0.1:9297
+upstream_ca_bundle: /srv/emulator/9297/ca.pem
+upstream_credentials:
+  file: /srv/emulator/9297/emulator_credentials
+```
+
+Either setting also overrides what `upstream_emulator` would find.
 
 ## Upstream signing
 

@@ -8,6 +8,7 @@ use iam_analyzer_resolve::{CredentialScope, HttpRequest, ResolveError, Resolver,
 use crate::authorize::{Authorizer, ConnectionFacts};
 use crate::config::ProxyConfig;
 use crate::credentials::UpstreamCredentials;
+use crate::emulator::EmulatorFiles;
 use crate::error::ProxyError;
 use crate::identity::IdentityStore;
 use crate::rejection::{ErrorFormat, Rejection, RejectionKind};
@@ -55,15 +56,30 @@ impl Proxy {
 
     /// The upstream a configuration describes.
     fn upstream(config: &ProxyConfig) -> Result<Upstream, ProxyError> {
+        // With `upstream_emulator`, whatever the config leaves out comes
+        // from the files the emulator wrote at startup.
+        let emulator = match config.upstream_emulator {
+            true => Some(EmulatorFiles::locate(&config.upstream)?),
+            false => None,
+        };
         let ca_bundle = config
             .upstream_ca_bundle
             .as_ref()
-            .map(|path| config.base_dir.join(path));
-        let upstream = Upstream::with_ca_bundle(&config.upstream, ca_bundle.as_deref())?;
-        Ok(match &config.upstream_credentials {
-            Some(credentials) => {
-                upstream.with_credentials(UpstreamCredentials::load(credentials, &config.base_dir)?)
+            .map(|path| config.base_dir.join(path))
+            .or_else(|| emulator.as_ref().map(EmulatorFiles::ca_bundle));
+        let credentials = match (&config.upstream_credentials, &emulator) {
+            (Some(credentials), _) => {
+                Some(UpstreamCredentials::load(credentials, &config.base_dir)?)
             }
+            (None, Some(files)) => files
+                .credentials()
+                .map(|path| UpstreamCredentials::from_file(&path, None))
+                .transpose()?,
+            (None, None) => None,
+        };
+        let upstream = Upstream::with_ca_bundle(&config.upstream, ca_bundle.as_deref())?;
+        Ok(match credentials {
+            Some(credentials) => upstream.with_credentials(credentials),
             None => upstream,
         })
     }

@@ -17,6 +17,7 @@
 pub mod authorize;
 pub mod config;
 pub mod credentials;
+pub mod emulator;
 pub mod error;
 pub mod identity;
 pub mod proxy;
@@ -29,6 +30,7 @@ pub mod upstream;
 pub use authorize::{Authorizer, ConnectionFacts, Denial};
 pub use config::{IdentityConfig, ProxyConfig, ResourceConfig};
 pub use credentials::{UpstreamCredentials, UpstreamCredentialsConfig};
+pub use emulator::EmulatorFiles;
 pub use error::ProxyError;
 pub use identity::{Identity, IdentityStore};
 pub use proxy::{Outcome, Proxy};

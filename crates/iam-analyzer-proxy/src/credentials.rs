@@ -70,18 +70,27 @@ impl UpstreamCredentials {
                 session_token: keys.session_token.clone(),
             }),
             UpstreamCredentialsConfig::File(file) => {
-                let path = base_dir.join(&file.file);
-                let text = Zeroizing::new(std::fs::read_to_string(&path).map_err(|source| {
-                    ProxyError::Read {
-                        path: path.clone(),
-                        source,
-                    }
-                })?);
-                let profile = file.profile.as_deref().unwrap_or("default");
-                Self::from_shared_file(&text, profile)
-                    .map_err(|message| ProxyError::Config { path, message })
+                Self::from_file(&base_dir.join(&file.file), file.profile.as_deref())
             }
         }
+    }
+
+    /// Read `profile` (`default` when `None`) from the shared credentials
+    /// file at `path`.
+    pub fn from_file(path: &Path, profile: Option<&str>) -> Result<Self, ProxyError> {
+        let text =
+            Zeroizing::new(
+                std::fs::read_to_string(path).map_err(|source| ProxyError::Read {
+                    path: path.to_path_buf(),
+                    source,
+                })?,
+            );
+        Self::from_shared_file(&text, profile.unwrap_or("default")).map_err(|message| {
+            ProxyError::Config {
+                path: path.to_path_buf(),
+                message,
+            }
+        })
     }
 
     /// Read one profile of a shared credentials file.
