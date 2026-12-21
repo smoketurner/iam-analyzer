@@ -64,6 +64,17 @@ pub struct ProxyConfig {
     /// The callers the proxy knows, one per access key.
     pub identities: Vec<IdentityConfig>,
 
+    /// Roles a caller can assume with `sts:AssumeRole`. A role that is not
+    /// listed is read from the upstream's IAM service (see `fetch_roles`).
+    #[serde(default)]
+    pub roles: Vec<RoleConfig>,
+
+    /// Read roles that are not listed under `roles`, and the managed
+    /// session policies passed to `AssumeRole`, from the upstream's IAM
+    /// service. On by default; turn it off for an upstream without IAM.
+    #[serde(default = "ProxyConfig::default_fetch_roles")]
+    pub fetch_roles: bool,
+
     /// Resource-based policies and resource context, by resource ARN.
     #[serde(default)]
     pub resources: Vec<ResourceConfig>,
@@ -120,6 +131,40 @@ pub struct IdentityConfig {
     pub principal_context: Option<PathBuf>,
 }
 
+/// A role, who may assume it and what its sessions may do.
+///
+/// ```yaml
+/// roles:
+///   - arn: arn:aws:iam::123456789012:role/deployer
+///     trust_policy: policies/deployer-trust.json
+///     identity_policies: [policies/deployer.json]
+/// ```
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RoleConfig {
+    /// The role's ARN.
+    pub arn: String,
+    /// The role's trust policy file: who may assume it.
+    pub trust_policy: PathBuf,
+    /// Identity-based policy files of the role.
+    #[serde(default)]
+    pub identity_policies: Vec<PathBuf>,
+    /// Permission boundary policy files of the role.
+    #[serde(default)]
+    pub permission_boundaries: Vec<PathBuf>,
+    /// Organization config (SCP and RCP hierarchies) for the role's
+    /// account, in the format of the CLI's `--organization-config`.
+    #[serde(default)]
+    pub organization_config: Option<PathBuf>,
+    /// The role's unique ID (`AROA...`), the first half of its sessions'
+    /// `aws:userid`. A made-up one is used when it is left out.
+    #[serde(default)]
+    pub role_id: Option<String>,
+    /// The longest session the role allows, in seconds. 3600 when left out.
+    #[serde(default)]
+    pub max_session_duration: Option<u64>,
+}
+
 /// What is attached to the resources matching some ARN patterns.
 ///
 /// ```yaml
@@ -145,6 +190,10 @@ pub struct ResourceConfig {
 
 impl ProxyConfig {
     fn default_fetch_resource_policies() -> bool {
+        true
+    }
+
+    fn default_fetch_roles() -> bool {
         true
     }
 

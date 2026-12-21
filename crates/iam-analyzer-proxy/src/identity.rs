@@ -3,11 +3,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use std::cell::RefCell;
-
-use iam_analyzer::config::{
-    ContextFile, LoadEvent, OrganizationConfig, PolicyLoader, PrincipalContextFile,
-};
+use iam_analyzer::config::PrincipalContextFile;
 use iam_analyzer::{Arn, PolicySet};
 use iam_analyzer_resolve::Caller;
 use secrecy::{ExposeSecret, SecretString};
@@ -15,6 +11,8 @@ use secrecy::{ExposeSecret, SecretString};
 use crate::config::{IdentityConfig, ProxyConfig};
 use crate::credentials::UpstreamCredentials;
 use crate::error::ProxyError;
+use crate::policy_files::{PolicyFiles, PrincipalFiles};
+use crate::principal::Principal;
 
 /// One access key with the principal and policies it stands for.
 #[derive(Debug)]
@@ -55,49 +53,18 @@ impl Identity {
             )));
         }
 
-        // Policy and context files are loaded by the same code as the
-        // iam-analyzer CLI. Validation issues are kept so a failed load can
-        // say what was wrong.
-        let issues = RefCell::new(Vec::new());
-        let loader = PolicyLoader::new().with_observer(|event| {
-            if let LoadEvent::Issue { policy, issue } = event {
-                issues.borrow_mut().push(format!("{policy}: {issue}"));
-            }
-        });
-        let failed = |error: iam_analyzer::Error| {
-            let details = issues.borrow().join("; ");
-            ProxyError::Policy {
-                path: base_dir.to_path_buf(),
-                message: if details.is_empty() {
-                    error.to_string()
-                } else {
-                    format!("{error} ({details})")
-                },
-            }
-        };
-
-        let mut policies = PolicySet {
-            identity_policies: loader
-                .load_all(&config.identity_policies, base_dir)
-                .map_err(failed)?,
-            permission_boundaries: loader
-                .load_all(&config.permission_boundaries, base_dir)
-                .map_err(failed)?,
-            session_policies: loader
-                .load_all(&config.session_policies, base_dir)
-                .map_err(failed)?,
-            ..Default::default()
-        };
-        if let Some(path) = &config.organization_config {
-            OrganizationConfig::load_into(base_dir.join(path), &loader, &mut policies)
-                .map_err(failed)?;
-        }
+        let files = PolicyFiles::new(base_dir);
+        let policies = files.principal(PrincipalFiles {
+            identity_policies: &config.identity_policies,
+            permission_boundaries: &config.permission_boundaries,
+            session_policies: &config.session_policies,
+            organization_config: config.organization_config.as_ref(),
+        })?;
         let principal_context = config
             .principal_context
             .as_ref()
-            .map(|path| PrincipalContextFile::load(base_dir.join(path)))
-            .transpose()
-            .map_err(failed)?;
+            .map(|path| files.principal_context(path))
+            .transpose()?;
 
         Ok(Self {
             access_key_id: config.access_key_id.clone(),
@@ -143,6 +110,29 @@ impl Identity {
     /// The principal context file, if one is configured.
     pub fn principal_context(&self) -> Option<&PrincipalContextFile> {
         self.principal_context.as_ref()
+    }
+
+    /// The identity as the principal of a request.
+    pub fn principal(&self) -> Principal<'_> {
+        Principal {
+            arn: &self.principal_arn,
+            caller: &self.caller,
+            policies: &self.policies,
+            context: self.principal_context.as_ref(),
+            userid: None,
+        }
+    }
+
+    /// The `UserId` that `GetCallerIdentity` reports: the `userid` of the
+    /// principal context file.
+    ///
+    /// ASSUMPTION, not AWS behavior: an identity without one gets a made-up
+    /// ID, because the proxy does not know the user's real unique ID.
+    pub fn user_id(&self) -> &str {
+        self.principal_context
+            .as_ref()
+            .and_then(|context| context.userid.as_deref())
+            .unwrap_or("AIDAIAMANALYZERPROXY")
     }
 }
 

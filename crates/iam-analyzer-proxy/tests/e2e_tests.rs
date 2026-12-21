@@ -152,6 +152,12 @@ impl FakeUpstream {
                     None => json_error("NotFoundException"),
                 })
             }
+            // IAM: this upstream has no roles.
+            None if received.body.starts_with(b"Action=GetRole&") => Some(reply(
+                404,
+                "<ErrorResponse><Error><Code>NoSuchEntity</Code></Error></ErrorResponse>"
+                    .to_string(),
+            )),
             Some("DynamoDB_20120810.GetResourcePolicy") => {
                 Some(match policies.get(body["ResourceArn"].as_str().unwrap()) {
                     Some(policy) => reply(200, serde_json::json!({ "Policy": policy }).to_string()),
@@ -290,7 +296,41 @@ impl Harness {
     fn lambda(&self) -> aws_sdk_lambda::Client {
         SdkClients::new(&self.endpoint).lambda()
     }
+
+    fn sts(&self) -> aws_sdk_sts::Client {
+        SdkClients::new(&self.endpoint).sts()
+    }
+
+    /// A proxy whose config declares the roles the STS tests assume.
+    async fn start_with_roles() -> Self {
+        Self::start_full(ROLES, "").await
+    }
+
+    /// Assume `role/reader` as alice and return the session's credentials.
+    async fn reader_session(&self) -> aws_sdk_sts::types::Credentials {
+        self.sts()
+            .assume_role()
+            .role_arn("arn:aws:iam::123456789012:role/reader")
+            .role_session_name("ci-run")
+            .send()
+            .await
+            .expect("alice may assume the role")
+            .credentials
+            .expect("AssumeRole returns credentials")
+    }
 }
+
+/// The `roles` section of the config the STS tests use.
+const ROLES: &str = "roles:\n\
+    \x20 - arn: arn:aws:iam::123456789012:role/reader\n\
+    \x20   trust_policy: roles/reader-trust.json\n\
+    \x20   identity_policies: [roles/reader.json]\n\
+    \x20 - arn: arn:aws:iam::123456789012:role/partner\n\
+    \x20   trust_policy: roles/partner-trust.json\n\
+    \x20   identity_policies: [roles/reader.json]\n\
+    \x20 - arn: arn:aws:iam::123456789012:role/bob-only\n\
+    \x20   trust_policy: roles/bob-only-trust.json\n\
+    \x20   identity_policies: [roles/reader.json]\n";
 
 #[tokio::test]
 async fn s3_get_object_allowed_is_forwarded_unchanged() {
@@ -1006,4 +1046,268 @@ async fn configured_resource_policies_are_not_fetched() {
         .await
         .expect("allowed");
     assert!(harness.upstream.policy_reads().is_empty());
+}
+
+#[tokio::test]
+async fn get_caller_identity_reports_the_configured_principal() {
+    let harness = Harness::start().await;
+    let identity = harness.sts().get_caller_identity().send().await.unwrap();
+    assert_eq!(identity.arn(), Some("arn:aws:iam::123456789012:user/alice"));
+    assert_eq!(identity.account(), Some("123456789012"));
+    // The proxy answers; the upstream would report its own user.
+    assert!(harness.upstream.received().is_empty());
+}
+
+#[tokio::test]
+async fn assume_role_issues_credentials_that_carry_the_roles_permissions() {
+    let harness = Harness::start_with_roles().await;
+    let output = harness
+        .sts()
+        .assume_role()
+        .role_arn("arn:aws:iam::123456789012:role/reader")
+        .role_session_name("ci-run")
+        .send()
+        .await
+        .expect("alice may assume the role");
+    let user = output.assumed_role_user().unwrap();
+    assert_eq!(
+        user.arn(),
+        "arn:aws:sts::123456789012:assumed-role/reader/ci-run"
+    );
+    assert!(user.assumed_role_id().ends_with(":ci-run"));
+    let credentials = output.credentials().unwrap();
+    assert!(credentials.access_key_id().starts_with("ASIA"));
+    // AssumeRole is answered by the proxy and never reaches the upstream.
+    assert!(harness.upstream.forwarded().is_empty());
+
+    let clients = SdkClients::new(&harness.endpoint);
+    let s3 = clients.s3_with_session(
+        credentials.access_key_id(),
+        credentials.secret_access_key(),
+        credentials.session_token(),
+    );
+    // The role may read role-bucket...
+    s3.get_object()
+        .bucket("role-bucket")
+        .key("report.txt")
+        .send()
+        .await
+        .expect("the role allows this");
+    // ...and the session has the role's permissions, not alice's.
+    let error = s3
+        .get_object()
+        .bucket("allowed-bucket")
+        .key("report.txt")
+        .send()
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), Some("AccessDenied"));
+    assert!(
+        error
+            .message()
+            .unwrap()
+            .contains("arn:aws:sts::123456789012:assumed-role/reader/ci-run"),
+        "{:?}",
+        error.message()
+    );
+    assert_eq!(harness.upstream.forwarded().len(), 1);
+
+    // The session reports itself as the caller.
+    let identity = clients
+        .sts_with_session(
+            credentials.access_key_id(),
+            credentials.secret_access_key(),
+            credentials.session_token(),
+        )
+        .get_caller_identity()
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        identity.arn(),
+        Some("arn:aws:sts::123456789012:assumed-role/reader/ci-run")
+    );
+    assert_eq!(identity.user_id(), Some(user.assumed_role_id()));
+}
+
+#[tokio::test]
+async fn assume_role_is_denied_when_the_trust_policy_names_someone_else() {
+    let harness = Harness::start_with_roles().await;
+    let error = harness
+        .sts()
+        .assume_role()
+        .role_arn("arn:aws:iam::123456789012:role/bob-only")
+        .role_session_name("ci-run")
+        .send()
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+}
+
+#[tokio::test]
+async fn assume_role_of_an_unknown_role_is_denied() {
+    let harness = Harness::start_with_roles().await;
+    let error = harness
+        .sts()
+        .assume_role()
+        .role_arn("arn:aws:iam::123456789012:role/missing")
+        .role_session_name("ci-run")
+        .send()
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+    assert!(harness.upstream.forwarded().is_empty());
+}
+
+#[tokio::test]
+async fn assume_role_checks_the_external_id_condition() {
+    let harness = Harness::start_with_roles().await;
+    let assume = |external_id: Option<&str>| {
+        harness
+            .sts()
+            .assume_role()
+            .role_arn("arn:aws:iam::123456789012:role/partner")
+            .role_session_name("ci-run")
+            .set_external_id(external_id.map(str::to_string))
+            .send()
+    };
+    assert_eq!(
+        assume(None).await.unwrap_err().code(),
+        Some("AccessDeniedException")
+    );
+    assert_eq!(
+        assume(Some("wrong")).await.unwrap_err().code(),
+        Some("AccessDeniedException")
+    );
+    assume(Some("partner-42"))
+        .await
+        .expect("the right external ID");
+}
+
+#[tokio::test]
+async fn a_session_policy_narrows_the_session() {
+    let harness = Harness::start_with_roles().await;
+    let credentials = harness
+        .sts()
+        .assume_role()
+        .role_arn("arn:aws:iam::123456789012:role/reader")
+        .role_session_name("ci-run")
+        .policy(
+            r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"s3:GetObject",
+                "Resource":"arn:aws:s3:::role-bucket/public/*"}]}"#,
+        )
+        .send()
+        .await
+        .unwrap()
+        .credentials
+        .unwrap();
+    let s3 = SdkClients::new(&harness.endpoint).s3_with_session(
+        credentials.access_key_id(),
+        credentials.secret_access_key(),
+        credentials.session_token(),
+    );
+    s3.get_object()
+        .bucket("role-bucket")
+        .key("public/a.txt")
+        .send()
+        .await
+        .expect("inside the session policy");
+    let error = s3
+        .get_object()
+        .bucket("role-bucket")
+        .key("private/a.txt")
+        .send()
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), Some("AccessDenied"));
+}
+
+#[tokio::test]
+async fn a_malformed_session_policy_is_rejected() {
+    let harness = Harness::start_with_roles().await;
+    let error = harness
+        .sts()
+        .assume_role()
+        .role_arn("arn:aws:iam::123456789012:role/reader")
+        .role_session_name("ci-run")
+        .policy("{not a policy")
+        .send()
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), Some("MalformedPolicyDocument"));
+}
+
+#[tokio::test]
+async fn assume_role_parameters_the_proxy_does_not_model_are_refused() {
+    let harness = Harness::start_with_roles().await;
+    let tag = aws_sdk_sts::types::Tag::builder()
+        .key("team")
+        .value("data")
+        .build()
+        .unwrap();
+    let error = harness
+        .sts()
+        .assume_role()
+        .role_arn("arn:aws:iam::123456789012:role/reader")
+        .role_session_name("ci-run")
+        .tags(tag)
+        .send()
+        .await
+        .unwrap_err();
+    assert!(
+        error.message().unwrap().contains("not supported"),
+        "{:?}",
+        error.message()
+    );
+}
+
+#[tokio::test]
+async fn a_duration_outside_the_roles_range_is_rejected() {
+    let harness = Harness::start_with_roles().await;
+    let error = harness
+        .sts()
+        .assume_role()
+        .role_arn("arn:aws:iam::123456789012:role/reader")
+        .role_session_name("ci-run")
+        .duration_seconds(7200)
+        .send()
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), Some("ValidationError"));
+}
+
+#[tokio::test]
+async fn session_credentials_need_their_session_token() {
+    let harness = Harness::start_with_roles().await;
+    let credentials = harness.reader_session().await;
+    let clients = SdkClients::new(&harness.endpoint);
+    let get = |s3: aws_sdk_s3::Client| async move {
+        s3.get_object()
+            .bucket("role-bucket")
+            .key("report.txt")
+            .send()
+            .await
+    };
+    // Without the token, and with another token, the keys are not accepted.
+    let without = clients.s3_as(credentials.access_key_id(), credentials.secret_access_key());
+    assert!(get(without).await.is_err());
+    let wrong = clients.s3_with_session(
+        credentials.access_key_id(),
+        credentials.secret_access_key(),
+        "not-the-token",
+    );
+    assert!(get(wrong).await.is_err());
+    assert!(harness.upstream.forwarded().is_empty());
+}
+
+#[tokio::test]
+async fn other_sts_operations_are_refused() {
+    let harness = Harness::start_with_roles().await;
+    let error = harness.sts().get_session_token().send().await.unwrap_err();
+    assert!(
+        error.message().unwrap().contains("GetSessionToken"),
+        "{:?}",
+        error.message()
+    );
+    assert!(harness.upstream.received().is_empty());
 }

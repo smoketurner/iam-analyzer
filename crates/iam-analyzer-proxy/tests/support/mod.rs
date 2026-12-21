@@ -25,6 +25,10 @@ impl SdkClients {
         Credentials::new(access_key, secret, None, None, "test")
     }
 
+    fn session_credentials(access_key: &str, secret: &str, token: &str) -> Credentials {
+        Credentials::new(access_key, secret, Some(token.to_string()), None, "test")
+    }
+
     /// An S3 client signing with the given key pair.
     pub fn s3_as(&self, access_key: &str, secret: &str) -> aws_sdk_s3::Client {
         let config = aws_sdk_s3::Config::builder()
@@ -35,6 +39,48 @@ impl SdkClients {
             .force_path_style(true)
             .build();
         aws_sdk_s3::Client::from_conf(config)
+    }
+
+    /// An S3 client signing with a role session's temporary credentials.
+    pub fn s3_with_session(
+        &self,
+        access_key: &str,
+        secret: &str,
+        token: &str,
+    ) -> aws_sdk_s3::Client {
+        let config = aws_sdk_s3::Config::builder()
+            .behavior_version(BehaviorVersion::latest())
+            .region(Region::new("us-east-1"))
+            .credentials_provider(Self::session_credentials(access_key, secret, token))
+            .endpoint_url(&self.endpoint)
+            .force_path_style(true)
+            .build();
+        aws_sdk_s3::Client::from_conf(config)
+    }
+
+    /// An STS client signing with the test identity's keys.
+    pub fn sts(&self) -> aws_sdk_sts::Client {
+        self.sts_from(Self::credentials(ACCESS_KEY, SECRET_KEY))
+    }
+
+    /// An STS client signing with a role session's temporary credentials.
+    pub fn sts_with_session(
+        &self,
+        access_key: &str,
+        secret: &str,
+        token: &str,
+    ) -> aws_sdk_sts::Client {
+        self.sts_from(Self::session_credentials(access_key, secret, token))
+    }
+
+    fn sts_from(&self, credentials: Credentials) -> aws_sdk_sts::Client {
+        let config = aws_sdk_sts::Config::builder()
+            .behavior_version(BehaviorVersion::latest())
+            .region(Region::new("us-east-1"))
+            .credentials_provider(credentials)
+            .endpoint_url(&self.endpoint)
+            .build();
+        aws_sdk_sts::Client::from_conf(config)
     }
 
     /// An S3 client signing with the test identity's keys.

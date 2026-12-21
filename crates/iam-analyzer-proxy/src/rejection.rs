@@ -110,6 +110,12 @@ pub enum RejectionKind {
     /// The resolver could not tell what the request needs, so it cannot be
     /// authorized. This is the proxy failing closed, not an AWS behavior.
     CannotAuthorize,
+    /// The temporary credentials of a role session have expired.
+    ExpiredToken,
+    /// A session policy passed to `AssumeRole` is not a valid policy.
+    MalformedPolicyDocument,
+    /// A parameter of a request the proxy answers itself is not valid.
+    InvalidParameter,
 }
 
 impl RejectionKind {
@@ -129,8 +135,25 @@ impl RejectionKind {
     /// `InvalidClientTokenId` (403). They name no code for a signature that
     /// does not match, so `AccessDeniedException` is used for it:
     /// <https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/CommonErrors.html>
+    ///
+    /// Expired temporary credentials are `ExpiredToken` in Amazon S3 ("The
+    /// provided token has expired.", 400 Bad Request, same list). The other
+    /// services' lists name no code for them, so the code for an invalid
+    /// access key or security token is used.
+    ///
+    /// AssumeRole lists `MalformedPolicyDocument` ("The request was rejected
+    /// because the policy document was malformed.", HTTP Status Code: 400):
+    /// <https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html>
+    /// It names no code for an invalid parameter; `ValidationError` is the
+    /// proxy's own choice.
     fn code_and_status(self, format: ErrorFormat) -> (&'static str, StatusCode) {
         match (format, self) {
+            (_, Self::MalformedPolicyDocument) => {
+                ("MalformedPolicyDocument", StatusCode::BAD_REQUEST)
+            }
+            (_, Self::InvalidParameter) => ("ValidationError", StatusCode::BAD_REQUEST),
+            (ErrorFormat::S3Xml, Self::ExpiredToken) => ("ExpiredToken", StatusCode::BAD_REQUEST),
+            (_, Self::ExpiredToken) => Self::UnknownAccessKey.code_and_status(format),
             (ErrorFormat::S3Xml, Self::AccessDenied) => ("AccessDenied", StatusCode::FORBIDDEN),
             (ErrorFormat::S3Xml, Self::UnknownAccessKey) => {
                 ("InvalidAccessKeyId", StatusCode::FORBIDDEN)
@@ -194,7 +217,7 @@ impl Rejection {
     }
 
     /// A request ID unique within this process.
-    fn request_id() -> String {
+    pub(crate) fn request_id() -> String {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         format!(
             "iam-analyzer-proxy-{:012}",

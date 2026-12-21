@@ -108,6 +108,12 @@ impl Server {
                         response.status()
                     );
                 }
+                Outcome::Answered {
+                    principal_arn,
+                    operation,
+                } => eprintln!(
+                    "ALLOW {operation} {line} as {principal_arn} -> answered by the proxy"
+                ),
                 Outcome::Rejected { code, message } => eprintln!("DENY  {line} {code}: {message}"),
             }
         }

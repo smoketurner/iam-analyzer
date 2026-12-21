@@ -465,11 +465,16 @@ pub struct FetchedPolicies {
 }
 
 impl FetchedPolicies {
-    /// The policy read for `resource`, if it has one.
-    pub fn for_resource(&self, resource: &str) -> Option<&NamedPolicy> {
+    /// Add a policy that covers `resource`.
+    pub fn insert(&mut self, resource: &str, policy: NamedPolicy) {
+        self.by_resource.push((resource.to_string(), policy));
+    }
+
+    /// The policies read for `resource`.
+    pub fn for_resource<'a>(&'a self, resource: &'a str) -> impl Iterator<Item = &'a NamedPolicy> {
         self.by_resource
             .iter()
-            .find(|(covered, _)| covered == resource)
+            .filter(move |(covered, _)| covered == resource)
             .map(|(_, policy)| policy)
     }
 }

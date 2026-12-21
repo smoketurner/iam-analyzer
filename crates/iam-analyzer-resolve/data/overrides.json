@@ -98,5 +98,14 @@
         ]
       }
     }
+  },
+
+  "sts": {
+    "operations": {
+      "AssumeRole": {
+        "source": "\"sts:ExternalId - Filters access by the unique identifier required when you assume a role in another account\", \"sts:RoleSessionName - Filters access by the role session name required when you assume a role\" https://docs.aws.amazon.com/service-authorization/latest/reference/list_awssecuritytokenservice.html The request parameters of those names: \"ExternalId: A unique identifier that might be required when you assume a role in another account.\", \"RoleSessionName: An identifier for the assumed role session.\" https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html",
+        "keys": {"sts:ExternalId": "b:ExternalId", "sts:RoleSessionName": "b:RoleSessionName"}
+      }
+    }
   }
 }

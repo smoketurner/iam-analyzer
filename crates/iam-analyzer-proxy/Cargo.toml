@@ -14,6 +14,7 @@ repository.workspace = true
 aws-credential-types = { workspace = true }
 aws-sigv4 = { workspace = true, features = ["sign-http", "http1"] }
 clap = { workspace = true, features = ["std", "derive", "help", "usage", "error-context"] }
+getrandom = { workspace = true, features = ["std"] }
 http = { workspace = true, features = ["std"] }
 http-body-util = { workspace = true }
 hyper = { workspace = true, features = ["http1", "server"] }
@@ -22,6 +23,7 @@ iam-analyzer = { workspace = true }
 iam-analyzer-resolve = { workspace = true }
 jiff = { workspace = true, features = ["std"] }
 reqwest = { workspace = true, features = ["rustls"] }
+roxmltree = { workspace = true, features = ["std"] }
 secrecy = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["std", "derive"] }
 serde-saphyr = { workspace = true, features = ["deserialize"] }
@@ -37,3 +39,4 @@ aws-sdk-kms = { workspace = true, features = ["rt-tokio", "default-https-client"
 aws-sdk-lambda = { workspace = true, features = ["rt-tokio", "default-https-client"] }
 aws-sdk-s3 = { workspace = true, features = ["rt-tokio", "default-https-client"] }
 aws-sdk-sqs = { workspace = true, features = ["rt-tokio", "default-https-client"] }
+aws-sdk-sts = { workspace = true, features = ["rt-tokio", "default-https-client"] }
