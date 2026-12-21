@@ -266,13 +266,6 @@ impl Emulator {
         self.proxy_with(&self.upstream_settings()).await
     }
 
-    /// Like [`Self::proxy`], with resource policies read from the emulator.
-    async fn fetching_proxy(&self) -> SdkClients {
-        let settings = self.upstream_settings();
-        self.proxy_with(&format!("{settings}fetch_resource_policies: true\n"))
-            .await
-    }
-
     /// Make sure the IAM user the test identity stands for exists in the
     /// emulator, which only stores a policy whose principals it knows.
     async fn create_alice(&self) {
@@ -578,7 +571,7 @@ async fn s3_bucket_policy_in_the_emulator_is_enforced_for_the_caller() {
             ),
         )
         .await;
-    let s3 = emulator.fetching_proxy().await.s3();
+    let s3 = emulator.proxy().await.s3();
     let put = |key: &'static str| {
         s3.put_object()
             .bucket(&bucket)
@@ -613,7 +606,7 @@ async fn sqs_queue_policy_in_the_emulator_grants_access() {
     // Not a queue the identity policy allows.
     let name = emulator.name("iam-proxy-shared");
     let queue_url = emulator.create_queue(&name).await;
-    let sqs = emulator.fetching_proxy().await.sqs();
+    let sqs = emulator.proxy().await.sqs();
     let send = || {
         sqs.send_message()
             .queue_url(&queue_url)
@@ -648,7 +641,7 @@ async fn dynamodb_table_policy_in_the_emulator_is_enforced_for_the_caller() {
     let table = emulator.name("iam-proxy-policy");
     emulator.create_table(&table).await;
     let table_arn = format!("arn:aws:dynamodb:us-east-1:000000000000:table/{table}");
-    let dynamodb = emulator.fetching_proxy().await.dynamodb();
+    let dynamodb = emulator.proxy().await.dynamodb();
     let put = |id: &'static str| {
         dynamodb
             .put_item()

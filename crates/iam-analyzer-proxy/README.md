@@ -79,14 +79,8 @@ when it matters whether the bucket is in the caller's account.
 
 A policy that test code attaches at run time (`PutBucketPolicy`, the SQS
 `Policy` attribute, DynamoDB `PutResourcePolicy`) is stored in the upstream,
-not in the config. With
-
-```yaml
-fetch_resource_policies: true
-```
-
-the proxy reads it back before evaluating each request and evaluates it for
-the real caller:
+not in the config. The proxy reads it back before evaluating each request
+and evaluates it for the real caller:
 
 | Resource | Read with |
 |---|---|
@@ -103,6 +97,9 @@ the real caller:
   (two for SQS).
 - If the read fails, or the policy is not valid, the request is rejected. A
   missing policy, bucket, queue or table is not a failure.
+- For an upstream that does not implement these operations, turn the reads
+  off with `fetch_resource_policies: false`; otherwise every request for
+  such a resource is rejected.
 - DynamoDB's `GetResourcePolicy` is eventually consistent, so a table policy
   may not be seen for a moment after it is attached.
 - AWS Emulator only stores a policy whose principals exist, so create the
@@ -114,7 +111,7 @@ Optional top-level settings:
 |---|---|---|
 | `upstream_credentials` | a detected emulator's, else none | Credentials to sign forwarded requests with. See [Upstream signing](#upstream-signing). |
 | `upstream_ca_bundle` | a detected emulator's, else none | PEM file of extra root certificates to trust for an HTTPS upstream. |
-| `fetch_resource_policies` | `false` | Read resource-based policies from the upstream. See [Resource policies stored in the upstream](#resource-policies-stored-in-the-upstream). |
+| `fetch_resource_policies` | `true` | Read resource-based policies from the upstream. See [Resource policies stored in the upstream](#resource-policies-stored-in-the-upstream). |
 | `s3_endpoint_host` | the request's own host | Host that is the S3 endpoint. Set it to use virtual-hosted-style bucket addressing; by default every S3 request is read as path-style. |
 | `secure_transport` | `true` | Value of `aws:SecureTransport`. The proxy listens on plain HTTP, so this states what the real request would use. |
 | `max_body_bytes` | 67108864 | Largest request body the proxy buffers. |

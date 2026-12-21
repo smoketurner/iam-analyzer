@@ -74,8 +74,9 @@ pub struct ProxyConfig {
     /// DynamoDB table or stream (see
     /// [`PolicyFetcher`](crate::PolicyFetcher)). A resource whose `resources`
     /// entry lists `resource_policies` uses those instead. Defaults to
-    /// `false`.
-    #[serde(default)]
+    /// `true`; set it to `false` for an upstream that does not implement
+    /// these operations, because a read that fails rejects the request.
+    #[serde(default = "ProxyConfig::default_fetch_resource_policies")]
     pub fetch_resource_policies: bool,
 
     /// Policies of the VPC endpoint the proxy stands for. When set, every
@@ -143,6 +144,10 @@ pub struct ResourceConfig {
 }
 
 impl ProxyConfig {
+    fn default_fetch_resource_policies() -> bool {
+        true
+    }
+
     fn default_secure_transport() -> bool {
         true
     }

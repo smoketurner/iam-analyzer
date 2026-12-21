@@ -292,7 +292,7 @@ async fn s3_get_object_allowed_is_forwarded_unchanged() {
     let body = output.body.collect().await.unwrap().into_bytes();
     assert_eq!(&body[..], b"hello from upstream");
 
-    let received = harness.upstream.received();
+    let received = harness.upstream.forwarded();
     assert_eq!(received.len(), 1);
     assert_eq!(received[0].method, "GET");
     assert!(
@@ -317,7 +317,7 @@ async fn s3_put_object_body_reaches_upstream() {
         .send()
         .await
         .expect("allowed request succeeds");
-    let received = harness.upstream.received();
+    let received = harness.upstream.forwarded();
     assert_eq!(received.len(), 1);
     assert_eq!(received[0].method, "PUT");
     let body = String::from_utf8_lossy(&received[0].body);
@@ -345,7 +345,7 @@ async fn s3_implicit_deny_is_access_denied_and_not_forwarded() {
         )
     );
     assert_eq!(error.raw_response().unwrap().status().as_u16(), 403);
-    assert!(harness.upstream.received().is_empty());
+    assert!(harness.upstream.forwarded().is_empty());
 }
 
 #[tokio::test]
@@ -368,7 +368,7 @@ async fn s3_explicit_deny_names_the_policy_type() {
         "{:?}",
         error.message()
     );
-    assert!(harness.upstream.received().is_empty());
+    assert!(harness.upstream.forwarded().is_empty());
 }
 
 #[tokio::test]
@@ -383,7 +383,7 @@ async fn s3_wrong_secret_is_signature_does_not_match() {
         .await
         .expect_err("rejected");
     assert_eq!(error.code(), Some("SignatureDoesNotMatch"));
-    assert!(harness.upstream.received().is_empty());
+    assert!(harness.upstream.forwarded().is_empty());
 }
 
 #[tokio::test]
@@ -398,7 +398,7 @@ async fn s3_unknown_access_key_is_invalid_access_key_id() {
         .await
         .expect_err("rejected");
     assert_eq!(error.code(), Some("InvalidAccessKeyId"));
-    assert!(harness.upstream.received().is_empty());
+    assert!(harness.upstream.forwarded().is_empty());
 }
 
 #[tokio::test]
@@ -415,7 +415,7 @@ async fn s3_unsupported_operation_fails_closed() {
         .await
         .expect_err("rejected");
     assert_eq!(error.code(), Some("NotImplemented"));
-    assert!(harness.upstream.received().is_empty());
+    assert!(harness.upstream.forwarded().is_empty());
 }
 
 #[tokio::test]
@@ -460,7 +460,7 @@ async fn dynamodb_allowed_and_denied() {
         .send()
         .await
         .expect("allowed request succeeds");
-    assert_eq!(harness.upstream.received().len(), 1);
+    assert_eq!(harness.upstream.forwarded().len(), 1);
 
     let error = harness
         .dynamodb()
@@ -480,7 +480,7 @@ async fn dynamodb_allowed_and_denied() {
         )
     );
     assert_eq!(error.raw_response().unwrap().status().as_u16(), 400);
-    assert_eq!(harness.upstream.received().len(), 1);
+    assert_eq!(harness.upstream.forwarded().len(), 1);
 }
 
 #[tokio::test]
@@ -495,7 +495,7 @@ async fn sqs_allowed_and_denied() {
         .send()
         .await
         .expect("allowed request succeeds");
-    assert_eq!(harness.upstream.received().len(), 1);
+    assert_eq!(harness.upstream.forwarded().len(), 1);
 
     let error = harness
         .sqs()
@@ -506,7 +506,7 @@ async fn sqs_allowed_and_denied() {
         .await
         .expect_err("denied");
     assert_eq!(error.code(), Some("AccessDeniedException"));
-    assert_eq!(harness.upstream.received().len(), 1);
+    assert_eq!(harness.upstream.forwarded().len(), 1);
 }
 
 #[tokio::test]
@@ -570,7 +570,7 @@ async fn scp_condition_denies_without_the_principal_context() {
         .await
         .expect_err("no team tag, so the SCP denies");
     assert_eq!(error.code(), Some("AccessDeniedException"));
-    assert!(harness.upstream.received().is_empty());
+    assert!(harness.upstream.forwarded().is_empty());
 }
 
 #[tokio::test]
@@ -605,10 +605,12 @@ async fn upstream_credentials_sign_the_forwarded_request() {
         .await
         .expect("allowed request succeeds");
 
-    // Check each forwarded request the way a signature-checking upstream
-    // would: with the upstream's secret, against what actually arrived.
+    // Check each request the way a signature-checking upstream would: with
+    // the upstream's secret, against what actually arrived. That covers the
+    // two forwarded requests and the policy read before each.
+    assert_eq!(harness.upstream.forwarded().len(), 2);
+    assert_eq!(harness.upstream.policy_reads().len(), 2);
     let received = harness.upstream.received();
-    assert_eq!(received.len(), 2);
     for forwarded in &received {
         let upstream_host = harness.upstream.address.to_string();
         assert_eq!(forwarded.host, upstream_host, "Host is the upstream's");
@@ -657,7 +659,7 @@ async fn resource_policy_deny_overrides_the_identity_policy() {
         "{:?}",
         error.message()
     );
-    assert_eq!(harness.upstream.received().len(), 1);
+    assert_eq!(harness.upstream.forwarded().len(), 1);
 }
 
 #[tokio::test]
@@ -685,7 +687,7 @@ async fn resource_policy_allow_grants_same_account_access() {
         .send()
         .await
         .expect("the queue policy allows alice");
-    assert_eq!(harness.upstream.received().len(), 1);
+    assert_eq!(harness.upstream.forwarded().len(), 1);
 }
 
 #[tokio::test]
@@ -708,7 +710,7 @@ async fn resource_context_supplies_resource_tags() {
         "{:?}",
         error.message()
     );
-    assert!(harness.upstream.received().is_empty());
+    assert!(harness.upstream.forwarded().is_empty());
 }
 
 #[tokio::test]
@@ -745,8 +747,6 @@ async fn vpc_endpoint_policy_limits_every_request() {
     );
 }
 
-const FETCH: &str = "fetch_resource_policies: true\n";
-
 /// Like `resources/bucket-policy.json`, as a test would attach it at run
 /// time.
 const ARCHIVE_DENY: &str = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Deny",
@@ -755,7 +755,7 @@ const ARCHIVE_DENY: &str = r#"{"Version":"2012-10-17","Statement":[{"Effect":"De
 
 #[tokio::test]
 async fn fetched_bucket_policy_is_evaluated_for_the_caller() {
-    let harness = Harness::start_full(FETCH, "").await;
+    let harness = Harness::start().await;
     let get = |key: &'static str| {
         harness
             .s3()
@@ -807,7 +807,7 @@ async fn fetched_bucket_policy_is_evaluated_for_the_caller() {
 
 #[tokio::test]
 async fn fetched_queue_policy_grants_same_account_access() {
-    let harness = Harness::start_full(FETCH, "").await;
+    let harness = Harness::start().await;
     let send = || {
         harness
             .sqs()
@@ -829,7 +829,7 @@ async fn fetched_queue_policy_grants_same_account_access() {
 
 #[tokio::test]
 async fn fetched_table_policy_denies() {
-    let harness = Harness::start_full(FETCH, "").await;
+    let harness = Harness::start().await;
     let get = || {
         harness
             .dynamodb()
@@ -852,7 +852,7 @@ async fn fetched_table_policy_denies() {
 
 #[tokio::test]
 async fn a_policy_that_cannot_be_read_fails_closed() {
-    let harness = Harness::start_full(FETCH, "").await;
+    let harness = Harness::start().await;
     harness.upstream.attach("allowed-bucket", "BROKEN");
     let error = harness
         .s3()
@@ -887,7 +887,7 @@ async fn a_policy_that_cannot_be_read_fails_closed() {
 
 #[tokio::test]
 async fn configured_resource_policies_are_not_fetched() {
-    let harness = Harness::start_full(&format!("{FETCH}{RESOURCES}"), "").await;
+    let harness = Harness::start_full(RESOURCES, "").await;
     harness
         .s3()
         .get_object()
@@ -901,8 +901,8 @@ async fn configured_resource_policies_are_not_fetched() {
         "the config attaches a policy to this bucket"
     );
 
-    // Without the setting nothing is read either.
-    let harness = Harness::start().await;
+    // With the setting off nothing is read either.
+    let harness = Harness::start_full("fetch_resource_policies: false\n", "").await;
     harness
         .s3()
         .get_object()
