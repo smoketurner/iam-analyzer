@@ -517,3 +517,127 @@ async fn upstream_credentials_sign_the_forwarded_request() {
         assert!(signed.verify(&request, SECRET_KEY).is_err());
     }
 }
+
+/// Top-level settings that attach policies and context to resources.
+const RESOURCES: &str = "resources:\n\
+    \x20 - arns: ['arn:aws:s3:::allowed-bucket', 'arn:aws:s3:::allowed-bucket/*']\n\
+    \x20   resource_policies: [resources/bucket-policy.json]\n\
+    \x20 - arns: ['arn:aws:sqs:us-east-1:123456789012:shared']\n\
+    \x20   resource_policies: [resources/queue-policy.json]\n\
+    \x20 - arns: ['arn:aws:dynamodb:*:123456789012:table/orders']\n\
+    \x20   resource_policies: [resources/table-policy.json]\n\
+    \x20   resource_context: resources/table-context.json\n";
+
+#[tokio::test]
+async fn resource_policy_deny_overrides_the_identity_policy() {
+    let harness = Harness::start_full(RESOURCES, "").await;
+    let get = |key: &'static str| {
+        harness
+            .s3()
+            .get_object()
+            .bucket("allowed-bucket")
+            .key(key)
+            .send()
+    };
+    get("reports/q4.txt")
+        .await
+        .expect("the bucket policy does not cover this key");
+    let error = get("archive/2019.txt")
+        .await
+        .expect_err("denied by the bucket policy");
+    assert_eq!(error.code(), Some("AccessDenied"));
+    assert!(
+        error
+            .message()
+            .unwrap()
+            .ends_with("with an explicit deny in a resource-based policy"),
+        "{:?}",
+        error.message()
+    );
+    assert_eq!(harness.upstream.received().len(), 1);
+}
+
+#[tokio::test]
+async fn resource_policy_allow_grants_same_account_access() {
+    let queue = |harness: &Harness| format!("{}/123456789012/shared", harness.endpoint);
+
+    // Without the queue policy, nothing allows alice to send to "shared".
+    let harness = Harness::start().await;
+    let error = harness
+        .sqs()
+        .send_message()
+        .queue_url(queue(&harness))
+        .message_body("work")
+        .send()
+        .await
+        .expect_err("no policy allows it");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+
+    let harness = Harness::start_full(RESOURCES, "").await;
+    harness
+        .sqs()
+        .send_message()
+        .queue_url(queue(&harness))
+        .message_body("work")
+        .send()
+        .await
+        .expect("the queue policy allows alice");
+    assert_eq!(harness.upstream.received().len(), 1);
+}
+
+#[tokio::test]
+async fn resource_context_supplies_resource_tags() {
+    let harness = Harness::start_full(RESOURCES, "").await;
+    let error = harness
+        .dynamodb()
+        .get_item()
+        .table_name("orders")
+        .key("id", AttributeValue::S("1".into()))
+        .send()
+        .await
+        .expect_err("the table is tagged restricted");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+    assert!(
+        error
+            .message()
+            .unwrap()
+            .ends_with("with an explicit deny in a resource-based policy"),
+        "{:?}",
+        error.message()
+    );
+    assert!(harness.upstream.received().is_empty());
+}
+
+#[tokio::test]
+async fn vpc_endpoint_policy_limits_every_request() {
+    let harness = Harness::start_full(
+        "vpc_endpoint_policies: [resources/s3-only-endpoint.json]\n",
+        "",
+    )
+    .await;
+    harness
+        .s3()
+        .get_object()
+        .bucket("allowed-bucket")
+        .key("file.txt")
+        .send()
+        .await
+        .expect("the endpoint policy allows S3");
+    let error = harness
+        .dynamodb()
+        .get_item()
+        .table_name("orders")
+        .key("id", AttributeValue::S("1".into()))
+        .send()
+        .await
+        .expect_err("the endpoint policy allows only S3");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+    assert!(
+        error
+            .message()
+            .unwrap()
+            .ends_with("because no VPC endpoint policy allows the dynamodb:GetItem action"),
+        "{:?}",
+        error.message()
+    );
+}

@@ -62,6 +62,15 @@ pub struct ProxyConfig {
     /// The callers the proxy knows, one per access key.
     pub identities: Vec<IdentityConfig>,
 
+    /// Resource-based policies and resource context, by resource ARN.
+    #[serde(default)]
+    pub resources: Vec<ResourceConfig>,
+
+    /// Policies of the VPC endpoint the proxy stands for. When set, every
+    /// request is evaluated as arriving through that endpoint.
+    #[serde(default)]
+    pub vpc_endpoint_policies: Vec<PathBuf>,
+
     /// Directory that relative policy paths are resolved against.
     #[serde(skip)]
     pub base_dir: PathBuf,
@@ -96,6 +105,29 @@ pub struct IdentityConfig {
     /// `principal_arn` above takes precedence over the file's `arn`.
     #[serde(default)]
     pub principal_context: Option<PathBuf>,
+}
+
+/// What is attached to the resources matching some ARN patterns.
+///
+/// ```yaml
+/// resources:
+///   - arns: ["arn:aws:s3:::reports", "arn:aws:s3:::reports/*"]
+///     resource_policies: [policies/reports-bucket.json]
+///     resource_context: contexts/reports-bucket.json
+/// ```
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResourceConfig {
+    /// ARNs or ARN patterns (`*` and `?` wildcards) of the resources. A
+    /// request's resource has to match one of them.
+    pub arns: Vec<String>,
+    /// Resource-based policies attached to those resources.
+    #[serde(default)]
+    pub resource_policies: Vec<PathBuf>,
+    /// Resource context file (account, organization, tags), in the format
+    /// of the CLI's `--resource-context`.
+    #[serde(default)]
+    pub resource_context: Option<PathBuf>,
 }
 
 impl ProxyConfig {

@@ -11,6 +11,7 @@ use crate::credentials::UpstreamCredentials;
 use crate::error::ProxyError;
 use crate::identity::IdentityStore;
 use crate::rejection::{ErrorFormat, Rejection, RejectionKind};
+use crate::resources::ResourceStore;
 use crate::signature::{SignatureError, SignedRequest};
 use crate::upstream::Upstream;
 
@@ -30,6 +31,7 @@ pub enum Outcome {
 #[derive(Debug)]
 pub struct Proxy {
     identities: IdentityStore,
+    resources: ResourceStore,
     authorizer: Authorizer,
     upstream: Upstream,
     s3_endpoint_host: Option<String>,
@@ -42,6 +44,7 @@ impl Proxy {
     pub fn new(config: &ProxyConfig) -> Result<Self, ProxyError> {
         Ok(Self {
             identities: IdentityStore::load(config)?,
+            resources: ResourceStore::load(config)?,
             authorizer: Authorizer::new(),
             upstream: Self::upstream(config)?,
             s3_endpoint_host: config.s3_endpoint_host.clone(),
@@ -150,7 +153,7 @@ impl Proxy {
             secure_transport: self.secure_transport,
         };
         self.authorizer
-            .authorize(identity, &resolved, facts)
+            .authorize(identity, &self.resources, &resolved, facts)
             .map_err(|denial| reject(RejectionKind::AccessDenied, denial.message()))?;
 
         let outcome = Outcome::Forwarded {

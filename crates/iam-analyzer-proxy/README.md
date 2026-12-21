@@ -52,6 +52,33 @@ identities:
     principal_context: alice-context.json
 ```
 
+### Resources and the endpoint
+
+Resource-based policies and resource context are attached by resource ARN.
+An entry applies to a request when the request's resource matches one of its
+`arns`; every matching entry applies.
+
+```yaml
+resources:
+  - arns: ["arn:aws:s3:::reports", "arn:aws:s3:::reports/*"]
+    resource_policies: [policies/reports-bucket.json]
+    # Account, organization and tags of the resource, in the format of the
+    # CLI's --resource-context.
+    resource_context: contexts/reports-bucket.json
+
+# Evaluate every request as arriving through a VPC endpoint with these
+# policies.
+vpc_endpoint_policies: [policies/endpoint.json]
+```
+
+List a bucket and its objects as two ARNs, as above: a bucket policy covers
+both. An S3 ARN has no account ID, so set `account` in the resource context
+when it matters whether the bucket is in the caller's account.
+
+These are read from the config, not from the upstream: a policy that test
+code attaches at runtime (`PutBucketPolicy`, for example) is not seen by the
+proxy.
+
 Optional top-level settings:
 
 | Setting | Default | Meaning |
@@ -178,12 +205,8 @@ resolver" is the proxy failing closed where AWS would process the request.
 
 ## Known gaps
 
-- **Policy types.** Identity-based policies, permissions boundaries,
-  session policies and the SCP and RCP hierarchies. Resource-based policies,
-  VPC endpoint policies and the resource context file are not loaded yet:
-  they belong to a resource or an endpoint, not to a caller, and the config
-  has no place for them. Without a resource context, RCPs see only what the
-  resource ARN shows.
+- **Resource policies are static.** They come from the config; the proxy
+  does not read the policies stored in the upstream.
 - **Operations.** Only those `iam-analyzer-resolve` supports; see its README.
 - **Presigned URLs** (signature in the query string) and **SigV4A** are
   rejected.
