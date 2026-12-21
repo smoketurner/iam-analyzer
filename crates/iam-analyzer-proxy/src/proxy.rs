@@ -58,11 +58,7 @@ impl Proxy {
     fn upstream(config: &ProxyConfig) -> Result<Upstream, ProxyError> {
         // For an emulator, whatever the config leaves out comes from the
         // files the emulator wrote at startup.
-        let emulator = match config.upstream_emulator {
-            Some(true) => Some(EmulatorFiles::locate(&config.upstream)?),
-            Some(false) => None,
-            None => EmulatorFiles::detect(&config.upstream),
-        };
+        let emulator = EmulatorFiles::detect(&config.upstream);
         let ca_bundle = config
             .upstream_ca_bundle
             .as_ref()

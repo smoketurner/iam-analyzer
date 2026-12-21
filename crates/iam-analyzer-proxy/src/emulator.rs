@@ -2,8 +2,6 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::error::ProxyError;
-
 /// The directory a running AWS Emulator writes its certificate authority
 /// and credentials to.
 ///
@@ -30,19 +28,6 @@ pub struct EmulatorFiles {
 }
 
 impl EmulatorFiles {
-    /// The files of the emulator serving `upstream`, under the current
-    /// user's home directory.
-    pub fn locate(upstream: &str) -> Result<Self, ProxyError> {
-        let home = std::env::home_dir().ok_or_else(|| {
-            ProxyError::Setup(
-                "upstream_emulator is set but the home directory is unknown; \
-                 set upstream_ca_bundle and upstream_credentials instead"
-                    .to_string(),
-            )
-        })?;
-        Self::locate_in(upstream, &home)
-    }
-
     /// The files of an emulator that `upstream` appears to be, under the
     /// current user's home directory, or `None` when it does not look like
     /// one.
@@ -68,32 +53,13 @@ impl EmulatorFiles {
         if url.scheme() != "https" || !loopback {
             return None;
         }
-        Self::locate_in(upstream, home).ok()
-    }
-
-    /// The files of the emulator serving `upstream`, under `home`.
-    ///
-    /// The emulator's directory is named after its port, so `upstream` has
-    /// to name the port. The directory only exists while the emulator runs.
-    pub fn locate_in(upstream: &str, home: &Path) -> Result<Self, ProxyError> {
-        let port = reqwest::Url::parse(upstream)
-            .ok()
-            .and_then(|url| url.port())
-            .ok_or_else(|| {
-                ProxyError::Setup(format!(
-                    "upstream_emulator is set but upstream '{upstream}' names no port; \
-                     write the emulator's port, as in https://127.0.0.1:9297"
-                ))
-            })?;
-        let dir = home.join(".aws").join("emulator").join(port.to_string());
-        if !dir.is_dir() {
-            return Err(ProxyError::Setup(format!(
-                "upstream_emulator is set but {} does not exist; \
-                 start AWS Emulator on port {port} before the proxy",
-                dir.display()
-            )));
-        }
-        Ok(Self { dir })
+        // The emulator's directory is named after its port and only exists
+        // while the emulator runs.
+        let dir = home
+            .join(".aws")
+            .join("emulator")
+            .join(url.port()?.to_string());
+        dir.is_dir().then_some(Self { dir })
     }
 
     /// The emulator's certificate authority, `ca.pem`.
@@ -135,7 +101,7 @@ mod tests {
     #[test]
     fn files_are_in_the_directory_named_after_the_upstream_port() {
         let home = Home::with_emulator("located", 9297);
-        let files = EmulatorFiles::locate_in("https://127.0.0.1:9297", &home.0).unwrap();
+        let files = EmulatorFiles::detect_in("https://127.0.0.1:9297", &home.0).unwrap();
         let dir = home.0.join(".aws/emulator/9297");
         assert_eq!(files.ca_bundle(), dir.join("ca.pem"));
         assert_eq!(files.credentials(), None, "no file: --auth off");
@@ -174,24 +140,5 @@ mod tests {
                 "{upstream}"
             );
         }
-    }
-
-    #[test]
-    fn an_upstream_without_a_port_is_refused() {
-        let home = Home::with_emulator("no-port", 443);
-        let error = EmulatorFiles::locate_in("https://localhost", &home.0).unwrap_err();
-        assert!(error.to_string().contains("names no port"), "{error}");
-    }
-
-    #[test]
-    fn a_missing_directory_says_to_start_the_emulator() {
-        let home = Home::with_emulator("not-running", 9297);
-        let error = EmulatorFiles::locate_in("https://127.0.0.1:9300", &home.0).unwrap_err();
-        assert!(
-            error
-                .to_string()
-                .contains("start AWS Emulator on port 9300"),
-            "{error}"
-        );
     }
 }

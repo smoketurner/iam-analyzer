@@ -83,9 +83,8 @@ Optional top-level settings:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `upstream_emulator` | detected | Whether the upstream is AWS Emulator on this machine, whose CA bundle and credentials are in `~/.aws/emulator/<port>/`. See [Using it with AWS Emulator](#using-it-with-aws-emulator). |
-| `upstream_credentials` | none | Credentials to sign forwarded requests with. See [Upstream signing](#upstream-signing). |
-| `upstream_ca_bundle` | none | PEM file of extra root certificates to trust for an HTTPS upstream, such as AWS Emulator's `ca.pem`. |
+| `upstream_credentials` | a detected emulator's, else none | Credentials to sign forwarded requests with. See [Upstream signing](#upstream-signing). |
+| `upstream_ca_bundle` | a detected emulator's, else none | PEM file of extra root certificates to trust for an HTTPS upstream. |
 | `s3_endpoint_host` | the request's own host | Host that is the S3 endpoint. Set it to use virtual-hosted-style bucket addressing; by default every S3 request is read as path-style. |
 | `secure_transport` | `true` | Value of `aws:SecureTransport`. The proxy listens on plain HTTP, so this states what the real request would use. |
 | `max_body_bytes` | 67108864 | Largest request body the proxy buffers. |
@@ -122,9 +121,8 @@ it stops. The proxy reads them once, so start the emulator first and restart
 the proxy with it. The startup line says `signing upstream requests` when
 the emulator's keys were found.
 
-Detection is the proxy's own convenience. `upstream_emulator: true` makes
-the directory required, so the proxy refuses to start before the emulator;
-`upstream_emulator: false` turns detection off.
+Detection is the proxy's own convenience. A proxy started before the
+emulator finds no directory and comes up without the emulator's files.
 An emulator started with `--auth off` writes no credentials file, and the
 proxy then forwards without signing.
 
@@ -142,7 +140,7 @@ Either setting also overrides what detection would find.
 
 ## Upstream signing
 
-Without `upstream_credentials` the proxy forwards the client's `Host` and
+Without `upstream_credentials` or a detected emulator the proxy forwards the client's `Host` and
 `Authorization` headers unchanged. That suits an upstream that ignores
 signatures.
 
