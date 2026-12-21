@@ -79,17 +79,6 @@ pub struct ProxyConfig {
     #[serde(default = "ProxyConfig::default_fetch_resource_policies")]
     pub fetch_resource_policies: bool,
 
-    /// Resolve requests that have no hand-written mapping from AWS's
-    /// published service data (see `iam_analyzer_resolve::derived`), which
-    /// covers most operations of every AWS service. A derived mapping
-    /// matches request fields to ARN variables by name and sets no
-    /// service-specific condition keys, so it can be wrong where a
-    /// hand-written one is not; responses say which was used in the
-    /// `x-iam-analyzer-proxy-mapping` header. Defaults to `true`; set it to
-    /// `false` to reject every request without a hand-written mapping.
-    #[serde(default = "ProxyConfig::default_derived_mappings")]
-    pub derived_mappings: bool,
-
     /// Policies of the VPC endpoint the proxy stands for. When set, every
     /// request is evaluated as arriving through that endpoint.
     #[serde(default)]
@@ -156,10 +145,6 @@ pub struct ResourceConfig {
 
 impl ProxyConfig {
     fn default_fetch_resource_policies() -> bool {
-        true
-    }
-
-    fn default_derived_mappings() -> bool {
         true
     }
 

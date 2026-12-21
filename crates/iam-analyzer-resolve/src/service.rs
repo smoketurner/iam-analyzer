@@ -1,10 +1,7 @@
-//! The services and wire protocols the resolver understands.
+//! The wire protocols the resolver understands.
 
 use crate::catalog::Catalog;
-use crate::dynamodb::DynamoDbOperation;
 use crate::request::HttpRequest;
-use crate::s3::S3Operation;
-use crate::sqs::SqsOperation;
 
 /// A wire protocol, as declared on the service shape of the public Smithy
 /// models (<https://github.com/aws/api-models-aws>).
@@ -89,56 +86,6 @@ impl Protocol {
     }
 }
 
-/// A supported AWS service.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Service {
-    S3,
-    DynamoDb,
-    Sqs,
-}
-
-impl Service {
-    /// Every supported service.
-    pub const ALL: [Service; 3] = [Service::S3, Service::DynamoDb, Service::Sqs];
-
-    /// Find the service a request was signed for. The name is the
-    /// `aws.auth#sigv4` `name` of the service shape in its Smithy model.
-    pub fn from_signing_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|s| s.signing_name() == name)
-    }
-
-    /// The SigV4 signing name. For these three services it equals the ARN
-    /// namespace (`aws.api#service` `arnNamespace`) and the IAM action prefix.
-    /// True if this crate has a hand-written mapping for the operation.
-    pub fn maps(self, operation: &str) -> bool {
-        match self {
-            Service::S3 => S3Operation::ALL.iter().any(|op| op.name() == operation),
-            Service::DynamoDb => DynamoDbOperation::from_name(operation).is_some(),
-            Service::Sqs => SqsOperation::from_name(operation).is_some(),
-        }
-    }
-
-    pub fn signing_name(self) -> &'static str {
-        match self {
-            Service::S3 => "s3",
-            Service::DynamoDb => "dynamodb",
-            Service::Sqs => "sqs",
-        }
-    }
-
-    /// The protocols the service accepts. Amazon SQS declares
-    /// `aws.protocols#awsJson1_0` together with
-    /// `aws.protocols#awsQueryCompatible`, and still documents its query
-    /// API, so both are listed.
-    pub fn protocols(self) -> &'static [Protocol] {
-        match self {
-            Service::S3 => &[Protocol::RestXml],
-            Service::DynamoDb => &[Protocol::AwsJson1_0],
-            Service::Sqs => &[Protocol::AwsJson1_0, Protocol::AwsQuery],
-        }
-    }
-}
-
 /// The `X-Amz-Target` header of an awsJson request.
 ///
 /// The Smithy awsJson1_0 specification says a service claims a request when:
@@ -180,17 +127,6 @@ impl<'a> AmzTarget<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn signing_names_round_trip() {
-        for service in Service::ALL {
-            assert_eq!(
-                Service::from_signing_name(service.signing_name()),
-                Some(service)
-            );
-        }
-        assert_eq!(Service::from_signing_name("ec2"), None);
-    }
 
     #[test]
     fn amz_target() {

@@ -1,4 +1,4 @@
-//! The generated catalog of AWS operations behind derived mappings.
+//! The generated catalog of AWS operations every request is resolved from.
 //!
 //! `data/catalog.json` is written by `data/generate.py` from two AWS
 //! sources: the Smithy API models (<https://github.com/aws/api-models-aws>)
@@ -7,13 +7,20 @@
 //! It says, for every operation of every service, how the operation is
 //! recognised on the wire, which IAM action authorizes it and which request
 //! members name its resources.
+//!
+//! Facts AWS documents only in prose (an action that depends on a header,
+//! a condition key a parameter supplies) are kept in `data/overrides.json`,
+//! each with its AWS source, and merged in by the generator. The resolver
+//! reads the one merged catalog and treats every service alike.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
 
 use serde::Deserialize;
 
+use crate::request::Parameters;
 use crate::service::Protocol;
+use crate::sigv4::CredentialScope;
 
 /// Where an input member is sent in a request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -27,15 +34,34 @@ pub enum MemberLocation {
     Query,
     /// An HTTP header.
     Header,
+    /// A segment of the request path, by position.
+    Path,
 }
 
-/// A reference to one input member, such as `b:KeyId` in the catalog.
+/// What to take from a member's value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MemberPart {
+    /// The value itself.
+    Whole,
+    /// The value is an `http` or `https` URL; take this segment of its
+    /// path.
+    UrlPathSegment(usize),
+}
+
+/// A reference to an input member, such as `b:KeyId` in the catalog.
+///
+/// `b:` is a body member, `q:` a query parameter, `h:` a header, `l:` a
+/// path label and `p:N` the Nth segment of the request path. `[]` marks a
+/// list, a trailing `*` any member whose name has that prefix, and
+/// `|url-path:N` takes the Nth path segment of a URL value.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
 #[serde(try_from = "String")]
 pub struct MemberRef {
     location: MemberLocation,
     name: String,
     is_list: bool,
+    is_prefix: bool,
+    part: MemberPart,
 }
 
 impl MemberRef {
@@ -44,7 +70,8 @@ impl MemberRef {
         self.location
     }
 
-    /// The member's name on the wire.
+    /// The member's name on the wire, or the name prefix if
+    /// [`is_prefix`](Self::is_prefix).
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -52,6 +79,39 @@ impl MemberRef {
     /// True if the member is a list of strings.
     pub fn is_list(&self) -> bool {
         self.is_list
+    }
+
+    /// True if the reference stands for every member whose name starts
+    /// with [`name`](Self::name).
+    pub fn is_prefix(&self) -> bool {
+        self.is_prefix
+    }
+
+    /// True if `candidate` is a member this reference names.
+    pub fn names(&self, candidate: &str) -> bool {
+        match self.is_prefix {
+            true => candidate.starts_with(&self.name),
+            false => candidate == self.name,
+        }
+    }
+
+    /// The part of a value this reference takes.
+    pub fn part<'v>(&self, value: &'v str) -> Option<&'v str> {
+        match self.part {
+            MemberPart::Whole => Some(value),
+            MemberPart::UrlPathSegment(index) => {
+                let (scheme, rest) = value.split_once("://")?;
+                if !matches!(scheme, "http" | "https") {
+                    return None;
+                }
+                let (_, path) = rest.split_once('/')?;
+                let path = path.split(['?', '#']).next()?;
+                path.trim_end_matches('/')
+                    .split('/')
+                    .nth(index)
+                    .filter(|segment| !segment.is_empty())
+            }
+        }
     }
 }
 
@@ -67,9 +127,25 @@ impl TryFrom<String> for MemberRef {
             "l" => MemberLocation::Label,
             "q" => MemberLocation::Query,
             "h" => MemberLocation::Header,
+            "p" => MemberLocation::Path,
             other => return Err(format!("unknown member location '{other}'")),
         };
+        let (name, part) = match name.split_once("|url-path:") {
+            Some((name, index)) => (
+                name,
+                MemberPart::UrlPathSegment(
+                    index
+                        .parse()
+                        .map_err(|_| format!("'{text}' has no segment number"))?,
+                ),
+            ),
+            None => (name, MemberPart::Whole),
+        };
         let (name, is_list) = match name.strip_suffix("[]") {
+            Some(name) => (name, true),
+            None => (name, false),
+        };
+        let (name, is_prefix) = match name.strip_suffix('*') {
             Some(name) => (name, true),
             None => (name, false),
         };
@@ -77,7 +153,78 @@ impl TryFrom<String> for MemberRef {
             location,
             name: name.to_string(),
             is_list,
+            is_prefix,
+            part,
         })
+    }
+}
+
+/// One alternative of a rule's condition.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Condition {
+    member: MemberRef,
+    /// The member must have this value, compared without case.
+    #[serde(default)]
+    is: Option<String>,
+    /// The member must be present with another value than this.
+    #[serde(default)]
+    not: Option<String>,
+}
+
+impl Condition {
+    /// The member the condition looks at.
+    pub fn member(&self) -> &MemberRef {
+        &self.member
+    }
+
+    /// True if the member's values satisfy the condition. `present` says
+    /// whether the request carries the member at all.
+    pub fn holds(&self, present: bool, values: &[String]) -> bool {
+        let any = |test: &dyn Fn(&str) -> bool| values.iter().any(|value| test(value.trim()));
+        match (&self.is, &self.not) {
+            (Some(expected), _) => any(&|value| value.eq_ignore_ascii_case(expected)),
+            (None, Some(excluded)) => any(&|value| value != excluded),
+            (None, None) => present,
+        }
+    }
+}
+
+/// What a request detail changes about an operation's authorization. Each
+/// rule comes from `data/overrides.json`, where its AWS source is quoted.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Rule {
+    /// The rule applies when any of these holds.
+    when: Vec<Condition>,
+    /// The operation is authorized by this action instead of its usual one.
+    #[serde(default)]
+    action: Option<String>,
+    /// These actions are needed as well.
+    #[serde(default)]
+    add: Vec<String>,
+    /// AWS does not document what the request needs, so it is refused.
+    #[serde(default)]
+    refuse: Option<String>,
+}
+
+impl Rule {
+    /// The conditions, any of which makes the rule apply.
+    pub fn when(&self) -> &[Condition] {
+        &self.when
+    }
+
+    /// The action that replaces the operation's usual one.
+    pub fn action(&self) -> Option<&str> {
+        self.action.as_deref()
+    }
+
+    /// The actions needed in addition.
+    pub fn add(&self) -> &[String] {
+        &self.add
+    }
+
+    /// Why the request is refused.
+    pub fn refuse(&self) -> Option<&str> {
+        self.refuse.as_deref()
     }
 }
 
@@ -92,8 +239,7 @@ impl ResourceBinding {
     }
 
     /// The members that may fill each variable of the type's ARN format,
-    /// best match first. Matched to the variables by name: this is the
-    /// catalog's guess, not AWS data.
+    /// best match first.
     pub fn variables(&self) -> &BTreeMap<String, Vec<MemberRef>> {
         &self.1
     }
@@ -115,22 +261,38 @@ enum Segment {
 }
 
 /// How a REST operation is recognised: the method and URI pattern of its
-/// `smithy.api#http` trait. A pattern has literal segments, `{label}`
-/// segments, at most one greedy `{label+}` and query string literals such
-/// as `?tagging`.
+/// `smithy.api#http` trait, and the query parameters and headers its input
+/// requires. A pattern has literal segments, `{label}` segments, at most
+/// one greedy `{label+}` and query string literals such as `?tagging`.
 ///
 /// <https://smithy.io/2.0/spec/http-bindings.html#http-trait>
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(from = "(String, String, Vec<String>)")]
+#[serde(from = "RouteData")]
 pub struct Route {
     method: String,
     segments: Vec<Segment>,
     /// Query literals: `(name, Some(value))` or `(name, None)`.
-    query: Vec<(String, Option<String>)>,
+    literals: Vec<(String, Option<String>)>,
+    required_query: Vec<String>,
+    required_headers: Vec<String>,
+    /// The other query parameters the operation takes; `None` if it takes
+    /// any (`smithy.api#httpQueryParams`).
+    other_query: Option<Vec<String>>,
 }
 
-impl From<(String, String, Vec<String>)> for Route {
-    fn from((method, path, query): (String, String, Vec<String>)) -> Self {
+/// A route as the catalog stores it.
+type RouteData = (
+    String,
+    String,
+    Vec<String>,
+    Vec<String>,
+    Vec<String>,
+    Option<Vec<String>>,
+);
+
+impl From<RouteData> for Route {
+    fn from(data: RouteData) -> Self {
+        let (method, path, literals, required_query, required_headers, other_query) = data;
         let segments = path
             .split('/')
             .filter(|segment| !segment.is_empty())
@@ -144,7 +306,7 @@ impl From<(String, String, Vec<String>)> for Route {
                 },
             )
             .collect();
-        let query = query
+        let literals = literals
             .into_iter()
             .map(|literal| match literal.split_once('=') {
                 Some((name, value)) => (name.to_string(), Some(value.to_string())),
@@ -154,7 +316,10 @@ impl From<(String, String, Vec<String>)> for Route {
         Self {
             method,
             segments,
-            query,
+            literals,
+            required_query,
+            required_headers,
+            other_query,
         }
     }
 }
@@ -170,13 +335,16 @@ pub struct RouteMatch {
 }
 
 impl Route {
-    /// Match a request's method, raw path segments and query against the
-    /// route. `has_query` answers whether a query literal is present.
+    /// Match a request against the route.
+    ///
+    /// `x-id=<Operation>` is a hint SDKs add; a request without it still
+    /// matches, and one with another operation's does not.
     pub fn matches(
         &self,
         method: &str,
         path: &[&str],
-        has_query: impl Fn(&str, Option<&str>) -> Option<bool>,
+        query: &Parameters,
+        has_header: impl Fn(&str) -> bool,
     ) -> Option<RouteMatch> {
         if !self.method.eq_ignore_ascii_case(method) {
             return None;
@@ -202,7 +370,11 @@ impl Route {
                     // Everything but the segments the rest of the route
                     // still needs.
                     let take = rest.len().checked_sub(after).filter(|take| *take > 0)?;
-                    matched.labels.insert(name.clone(), rest[..take].join("/"));
+                    let value = rest[..take].join("/");
+                    if value.is_empty() {
+                        return None;
+                    }
+                    matched.labels.insert(name.clone(), value);
                     rest = &rest[take..];
                 }
             }
@@ -211,15 +383,36 @@ impl Route {
         if !matches!(rest, [] | [""]) {
             return None;
         }
-        for (name, value) in &self.query {
-            match has_query(name, value.as_deref()) {
-                Some(true) => matched.specificity.1 += 1,
-                Some(false) => return None,
-                // An optional literal that the request does not carry.
-                None => {}
+        for (name, value) in &self.literals {
+            match (query.get(name), value) {
+                (Some(actual), Some(expected)) if actual == expected => {}
+                (Some(_), None) => {}
+                (None, Some(_)) if name == "x-id" => continue,
+                _ => return None,
             }
+            matched.specificity.1 += 1;
         }
+        let required = self.required_query.iter().all(|name| query.contains(name))
+            && self.required_headers.iter().all(|name| has_header(name));
+        if !required {
+            return None;
+        }
+        matched.specificity.1 += self.required_query.len() + self.required_headers.len();
         Some(matched)
+    }
+
+    /// A query parameter of the request that is not part of the operation.
+    /// Such a request may be another operation on the same path, so it is
+    /// not resolved as this one.
+    pub fn unknown_query<'q>(&self, query: &'q Parameters) -> Option<&'q str> {
+        let other = self.other_query.as_ref()?;
+        query.names().find(|name| {
+            *name != "x-id"
+                && !CredentialScope::is_presign_parameter(name)
+                && !self.literals.iter().any(|(literal, _)| literal == name)
+                && !self.required_query.iter().any(|known| known == name)
+                && !other.iter().any(|known| known == name)
+        })
     }
 }
 
@@ -233,6 +426,10 @@ pub struct CatalogOperation {
     action: Option<String>,
     #[serde(default)]
     resources: Vec<ResourceBinding>,
+    #[serde(default)]
+    rules: Vec<Rule>,
+    #[serde(default)]
+    keys: BTreeMap<String, MemberRef>,
 }
 
 impl CatalogOperation {
@@ -256,6 +453,17 @@ impl CatalogOperation {
     /// none, which is when IAM policies must use `"Resource": "*"`.
     pub fn resources(&self) -> &[ResourceBinding] {
         &self.resources
+    }
+
+    /// What request details change about the authorization, in order.
+    pub fn rules(&self) -> &[Rule] {
+        &self.rules
+    }
+
+    /// The condition keys the request supplies, and the member each comes
+    /// from.
+    pub fn keys(&self) -> &BTreeMap<String, MemberRef> {
+        &self.keys
     }
 }
 

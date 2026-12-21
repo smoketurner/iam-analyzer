@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate catalog.json, the data behind the resolver's derived mappings.
+"""Generate catalog.json, the data the resolver resolves every request from.
 
 Sources (both published by AWS):
   - Smithy API models: a local clone of https://github.com/aws/api-models-aws
@@ -9,14 +9,18 @@ Sources (both published by AWS):
 The Smithy model says how an operation is recognised on the wire and what
 its input members are. The Service Reference says which IAM action
 authorizes the operation, which resource types the action applies to and
-each type's ARN format. AWS publishes nothing that links an ARN variable
-such as ${KeyId} to a request member, so this script links them BY NAME.
-That link is this project's guess, not AWS data, which is why the resolver
-labels every answer that depends on it as "derived".
+each type's ARN format. An ARN variable such as ${KeyId} is paired with the
+request member of the same name; where the names differ, overrides.json
+says which member to use.
 
 Usage:
   git clone --depth 1 https://github.com/aws/api-models-aws /path/to/api-models-aws
   python3 generate.py /path/to/api-models-aws [/path/to/service-reference-cache]
+
+Reads overrides.json, next to this file, and merges it in: the facts AWS
+documents only in prose (an action that depends on a header, a condition
+key a parameter supplies, a field that holds the resource under another
+name). Each entry there quotes its AWS source.
 
 Writes catalog.json next to this file. Never edit catalog.json by hand.
 """
@@ -148,6 +152,10 @@ class Service:
         )
         self.traits = self.shape.get("traits", {})
         self.protocols = [name for trait, name in PROTOCOLS.items() if trait in self.traits]
+        # A service that moved from awsQuery to awsJson still answers query
+        # requests (aws.protocols#awsQueryCompatible), as Amazon SQS does.
+        if "aws.protocols#awsQueryCompatible" in self.traits and "awsQuery" not in self.protocols:
+            self.protocols.append("awsQuery")
         self.signing_name = self.traits.get("aws.auth#sigv4", {}).get("name")
         self.arn_namespace = self.traits.get("aws.api#service", {}).get("arnNamespace")
 
@@ -196,6 +204,35 @@ class Service:
                 found.append(Member(name, "body", wire, is_arn, is_list))
         return found
 
+    def route(self, operation):
+        """How a REST operation is recognised: `[method, path, literals,
+        required query names, required header names, other query names]`.
+        The last is None when the operation takes any query parameter
+        (smithy.api#httpQueryParams)."""
+        http = operation.get("traits", {}).get("smithy.api#http")
+        if not http or not self.is_rest():
+            return None
+        path, _, query = http["uri"].partition("?")
+        required_query, required_headers, other_query, any_query = [], [], [], False
+        target = operation.get("input", {}).get("target")
+        for member in self.shapes.get(target, {}).get("members", {}).values():
+            traits = member.get("traits", {})
+            required = "smithy.api#required" in traits
+            if "smithy.api#httpQueryParams" in traits:
+                any_query = True
+            elif "smithy.api#httpQuery" in traits:
+                (required_query if required else other_query).append(traits["smithy.api#httpQuery"])
+            elif "smithy.api#httpHeader" in traits and required:
+                required_headers.append(traits["smithy.api#httpHeader"].lower())
+        return [
+            http["method"],
+            path,
+            sorted(filter(None, query.split("&"))),
+            sorted(required_query),
+            sorted(required_headers),
+            None if any_query else sorted(other_query),
+        ]
+
     def query_name(self, member, target_shape, is_list):
         """The form field a member is sent as in the query protocols. A list
         `Name` is sent as `Name.1`, `Name.2` (ec2Query, or a flattened
@@ -218,9 +255,64 @@ class Service:
         raise KeyError("member without a structure")
 
 
+class Overrides:
+    """overrides.json: facts about operations that AWS documents in prose
+    and publishes in neither the Smithy models nor the Service Reference.
+    They are merged into the generated entries, so every operation of every
+    service is described and resolved the same way."""
+
+    OPERATION_KEYS = {"source", "action", "rules", "keys", "resources", "unroutable"}
+
+    def __init__(self, path):
+        data = json.loads(path.read_text())
+        self.services = {key: value for key, value in data.items() if not key.startswith("_")}
+        self.used = set()
+
+    def service(self, service_id):
+        return self.services.get(service_id, {})
+
+    def bindings(self, service_id, resource_type, members):
+        """A service-wide binding for a resource type, limited to the
+        members this operation declares, so a field the service would
+        ignore can never name the resource."""
+        binding = self.service(service_id).get("resources", {}).get(resource_type)
+        if binding is None:
+            return None
+        declared = {m.ref.rstrip("[]").split("|")[0] for m in members}
+
+        def kept(refs):
+            # A request-path reference stands in for the member before it,
+            # so it goes when that member does.
+            result, previous = [], False
+            for ref in refs:
+                previous = previous if ref.startswith("p:") else ref.split("|")[0] in declared
+                if previous:
+                    result.append(ref)
+            return result
+
+        variables = {var: kept(refs) for var, refs in binding.get("variables", {}).items()}
+        return [resource_type, variables, kept(binding.get("arns", []))]
+
+    def operation(self, service_id, name):
+        entry = self.service(service_id).get("operations", {}).get(name)
+        if entry is not None:
+            self.used.add((service_id, name))
+            unknown = set(entry) - self.OPERATION_KEYS
+            if unknown:
+                raise SystemExit(f"overrides: {service_id} {name} has unknown keys {sorted(unknown)}")
+        return entry or {}
+
+    def check_used(self):
+        for service_id, service in self.services.items():
+            for name in service.get("operations", {}):
+                if (service_id, name) not in self.used:
+                    raise SystemExit(f"overrides: {service_id} has no operation {name}")
+
+
 class Catalog:
     def __init__(self, models, reference):
         self.models = models
+        self.overrides = Overrides(HERE / "overrides.json")
         self.reference = {prefix: Reference(prefix, data) for prefix, data in reference.items()}
         self.counts = {}
         # ARN formats by IAM prefix and resource type, for the types in use.
@@ -259,23 +351,37 @@ class Catalog:
     def operation(self, service, name, shape):
         self.count("operations")
         entry = {"name": name}
-        http = shape.get("traits", {}).get("smithy.api#http")
-        if http and service.is_rest():
-            path, _, query = http["uri"].partition("?")
-            entry["route"] = [http["method"], path, sorted(filter(None, query.split("&")))]
+        override = self.overrides.operation(service.id, name)
+        route = service.route(shape)
+        if route and "unroutable" not in override:
+            entry["route"] = route
+        for key in ("rules", "keys"):
+            if key in override:
+                entry[key] = override[key]
         iam = shape.get("traits", {}).get("aws.iam#iamAction", {})
         members = service.members(shape)
         for reference in self.references_for(service):
             action = reference.action_for(name, iam.get("name"))
+            if "action" in override:
+                prefix, _, action = override["action"].partition(":")
+                if prefix != reference.prefix:
+                    continue
             if action is None:
                 continue
+            self.check_actions(reference, service, name, action, override)
             types = [r["Name"] for r in reference.actions.get(action, {}).get("Resources", [])]
             declared = iam.get("resources", {})
             if declared:
                 types = list(declared.get("required", {})) + list(declared.get("optional", {}))
-            resources = [self.resource(reference, t, members, len(types) == 1) for t in types]
+            resources = [
+                self.overrides.bindings(service.id, t, members)
+                or self.resource(reference, t, members, len(types) == 1)
+                for t in types
+            ]
+            for binding in filter(None, resources):
+                self.formats.setdefault(reference.prefix, {})[binding[0]] = reference.resources[binding[0]]
             entry["action"] = f"{reference.prefix}:{action}"
-            entry["resources"] = [r for r in resources if r]
+            entry["resources"] = override.get("resources", [r for r in resources if r])
             self.count("with_action")
             if not entry["resources"]:
                 self.count("resource_any")
@@ -287,6 +393,24 @@ class Catalog:
         else:
             self.count("without_action")
         return entry
+
+    def check_actions(self, reference, service, name, action, override):
+        """Every action an override names must be one the Service Reference
+        lists for the operation, so a typo cannot invent a permission."""
+        listed = {
+            a["Name"]
+            for a in reference.operations.get(name, {}).get("AuthorizedActions", [])
+            if a["Service"] == reference.prefix
+        }
+        named = [action] if "action" in override else []
+        for rule in override.get("rules", []):
+            named += [a.split(":")[1] for a in rule.get("add", [])]
+            named += [rule["action"].split(":")[1]] if "action" in rule else []
+        for candidate in named:
+            if candidate not in listed:
+                raise SystemExit(
+                    f"overrides: {reference.prefix}:{candidate} is not an authorized action of {service.id} {name}"
+                )
 
     def service(self, directory):
         service = Service(directory)
@@ -307,6 +431,7 @@ class Catalog:
             ["git", "-C", str(self.models), "rev-parse", "HEAD"], capture_output=True, text=True
         ).stdout.strip()
         services = [self.service(d) for d in sorted((self.models / "models").iterdir())]
+        self.overrides.check_used()
         return {
             "sources": {
                 "smithy": f"https://github.com/aws/api-models-aws/tree/{commit}",

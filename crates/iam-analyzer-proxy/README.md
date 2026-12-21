@@ -78,19 +78,11 @@ when it matters whether the bucket is in the caller's account.
 
 ### Which requests it understands
 
-Requests of any AWS service, in two tiers:
-
-- **Verified:** 39 operations of S3, DynamoDB and SQS, mapped by hand from
-  AWS documentation.
-- **Derived:** most other operations of every service, mapped from AWS's
-  published service data. The action is AWS's; the resource ARN is built by
-  matching request fields to ARN variables by name, and service-specific
-  condition keys are not set, so a derived answer can be wrong where a
-  verified one is not. `iam-analyzer-resolve`'s README lists how.
-
-Every forwarded response carries `x-iam-analyzer-proxy-mapping: verified` or
-`derived`, and the log line for each allowed request says the same. Set
-`derived_mappings: false` to reject everything without a verified mapping.
+Requests of any AWS service. Every service is resolved the same way, from
+a catalog generated from AWS's API models and Service Reference: about
+19,900 operations. A request the catalog cannot resolve is rejected, never
+forwarded. `iam-analyzer-resolve`'s README says how a request is resolved
+and lists the known gaps.
 
 ### Resource policies stored in the upstream
 
@@ -129,7 +121,6 @@ Optional top-level settings:
 |---|---|---|
 | `upstream_credentials` | a detected emulator's, else none | Credentials to sign forwarded requests with. See [Upstream signing](#upstream-signing). |
 | `upstream_ca_bundle` | a detected emulator's, else none | PEM file of extra root certificates to trust for an HTTPS upstream. |
-| `derived_mappings` | `true` | Resolve requests without a hand-written mapping from AWS's service data. See [Which requests it understands](#which-requests-it-understands). |
 | `fetch_resource_policies` | `true` | Read resource-based policies from the upstream. See [Resource policies stored in the upstream](#resource-policies-stored-in-the-upstream). |
 | `s3_endpoint_host` | the request's own host | Host that is the S3 endpoint. Set it to use virtual-hosted-style bucket addressing; by default every S3 request is read as path-style. |
 | `secure_transport` | `true` | Value of `aws:SecureTransport`. The proxy listens on plain HTTP, so this states what the real request would use. |

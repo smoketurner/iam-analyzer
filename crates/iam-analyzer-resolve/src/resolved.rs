@@ -2,11 +2,7 @@
 
 use iam_analyzer::Partition;
 
-use crate::derived::DerivedOperation;
-use crate::dynamodb::DynamoDbOperation;
-use crate::s3::S3Operation;
-use crate::service::Service;
-use crate::sqs::SqsOperation;
+use crate::service::Protocol;
 
 /// The identity making the request, as far as resource ARNs depend on it.
 ///
@@ -117,80 +113,38 @@ impl ContextKey {
     }
 }
 
-/// The API operation a request invokes.
+/// The operation a request invokes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Operation {
-    S3(S3Operation),
-    DynamoDb(DynamoDbOperation),
-    Sqs(SqsOperation),
-    /// An operation of any service, resolved from the generated catalog.
-    Derived(DerivedOperation),
-}
-
-/// Where a request's actions and resources came from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Mapping {
-    /// A hand-written mapping, each part of it quoted from AWS
-    /// documentation.
-    Verified,
-    /// Generated from AWS's Smithy models and Service Reference, with
-    /// request members matched to ARN variables by name. See
-    /// [`crate::derived`].
-    Derived,
-}
-
-impl Mapping {
-    /// `verified` or `derived`.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Mapping::Verified => "verified",
-            Mapping::Derived => "derived",
-        }
-    }
+pub struct Operation {
+    pub(crate) service: &'static str,
+    pub(crate) signing_name: &'static str,
+    pub(crate) name: &'static str,
+    pub(crate) protocol: Protocol,
 }
 
 impl Operation {
-    /// The hand-mapped service the operation belongs to, or `None` for a
-    /// derived operation.
-    pub fn service(self) -> Option<Service> {
-        match self {
-            Operation::S3(_) => Some(Service::S3),
-            Operation::DynamoDb(_) => Some(Service::DynamoDb),
-            Operation::Sqs(_) => Some(Service::Sqs),
-            Operation::Derived(_) => None,
-        }
+    /// The service's model name in `api-models-aws`, such as `kms`.
+    pub fn service(self) -> &'static str {
+        self.service
     }
 
-    /// The SigV4 signing name of the operation's service.
+    /// The SigV4 signing name of the service.
     pub fn signing_name(self) -> &'static str {
-        match self {
-            Operation::Derived(op) => op.signing_name(),
-            Operation::S3(_) => Service::S3.signing_name(),
-            Operation::DynamoDb(_) => Service::DynamoDb.signing_name(),
-            Operation::Sqs(_) => Service::Sqs.signing_name(),
-        }
+        self.signing_name
     }
 
     /// The operation's name in the AWS API, such as `GetObject`.
     pub fn name(self) -> &'static str {
-        match self {
-            Operation::S3(op) => op.name(),
-            Operation::DynamoDb(op) => op.name(),
-            Operation::Sqs(op) => op.name(),
-            Operation::Derived(op) => op.name(),
-        }
+        self.name
     }
 
-    /// Whether the mapping is hand-written or derived.
-    pub fn mapping(self) -> Mapping {
-        match self {
-            Operation::Derived(_) => Mapping::Derived,
-            _ => Mapping::Verified,
-        }
+    /// The protocol the request was sent in.
+    pub fn protocol(self) -> Protocol {
+        self.protocol
     }
 }
 
-/// What one service's resolver derived from a request.
+/// What a request needs, before the credential scope is attached.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Resolution {
     pub(crate) operation: Operation,
@@ -212,16 +166,6 @@ pub struct ResolvedRequest {
 }
 
 impl ResolvedRequest {
-    /// The service the request was sent to.
-    pub fn service(&self) -> Option<Service> {
-        self.operation.service()
-    }
-
-    /// Whether the mapping is hand-written or derived.
-    pub fn mapping(&self) -> Mapping {
-        self.operation.mapping()
-    }
-
     /// The API operation.
     pub fn operation(&self) -> Operation {
         self.operation

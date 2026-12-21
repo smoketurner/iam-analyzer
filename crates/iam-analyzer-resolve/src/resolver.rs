@@ -1,15 +1,12 @@
 //! The entry point: resolve a wire request to IAM permissions.
 
 use crate::catalog::Catalog;
-use crate::derived::DerivedRequest;
-use crate::dynamodb::DynamoDbRequest;
 use crate::error::ResolveError;
+use crate::identified::IdentifiedRequest;
 use crate::request::HttpRequest;
-use crate::resolved::{Caller, ContextKey, Resolution, ResolvedRequest};
-use crate::s3::S3Request;
-use crate::service::Service;
+use crate::resolved::{Caller, ContextKey, ResolvedRequest};
+use crate::s3::S3Endpoint;
 use crate::sigv4::CredentialScope;
-use crate::sqs::SqsRequest;
 
 /// Resolves AWS wire requests to the IAM actions, resources and condition
 /// keys AWS would authorize them against.
@@ -40,19 +37,9 @@ use crate::sqs::SqsRequest;
 /// );
 /// assert_eq!(resolved.context_key("aws:RequestedRegion"), Some("us-east-1"));
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Resolver {
     s3_endpoint_host: Option<String>,
-    derived: bool,
-}
-
-impl Default for Resolver {
-    fn default() -> Self {
-        Self {
-            s3_endpoint_host: None,
-            derived: true,
-        }
-    }
 }
 
 impl Resolver {
@@ -81,39 +68,17 @@ impl Resolver {
     ) -> Result<ResolvedRequest, ResolveError> {
         let scope = CredentialScope::from_request(request)?;
         let region = scope.region();
-
-        let verified = Service::from_signing_name(scope.service())
-            .map(|service| (service, self.verified(service, request, caller, region)));
-        let resolution = match verified {
-            Some((_, Ok(resolution))) => resolution,
-            Some((_, Err(error))) if !matches!(error, ResolveError::Unsupported(_)) => {
-                return Err(error);
+        // Amazon S3 can name the bucket in the host; its model's paths are
+        // path-style.
+        let path = match scope.service() {
+            "s3" => {
+                S3Endpoint::new(region, self.s3_endpoint_host.as_deref()).path_style(request)?
             }
-            Some((_, Err(error))) if !self.derived => return Err(error),
-            None if !self.derived => {
-                return Err(ResolveError::unsupported(format!(
-                    "service '{}'",
-                    scope.service()
-                )));
-            }
-            unsupported => {
-                let catalog = Catalog::builtin();
-                let derived = DerivedRequest::identify(catalog, request, scope.service());
-                match (unsupported, derived) {
-                    // A variant of a hand-mapped operation was refused on
-                    // purpose: its IAM effect is known to differ, so the
-                    // generic mapping must not stand in for it.
-                    (Some((service, Err(error))), Ok(derived))
-                        if service.maps(derived.operation().name()) =>
-                    {
-                        return Err(error);
-                    }
-                    (Some((_, Err(error))), Err(_)) => return Err(error),
-                    (_, Ok(derived)) => derived.resolution(catalog, caller, region)?,
-                    (_, Err(error)) => return Err(error),
-                }
-            }
+            _ => request.path().to_string(),
         };
+        let catalog = Catalog::builtin();
+        let resolution = IdentifiedRequest::identify(catalog, request, scope.service(), &path)?
+            .resolution(catalog, caller, region)?;
 
         let mut context_keys = Self::global_context_keys(request, region);
         context_keys.extend(resolution.context_keys);
@@ -146,30 +111,6 @@ impl Resolver {
     /// the SigV4 credential scope, and `aws:UserAgent` from the `User-Agent`
     /// header. Against a real AWS endpoint the signed Region is the Region
     /// called; a local endpoint has no Region of its own.
-    /// Turn derived mappings on or off. They are on by default; with them
-    /// off, only hand-written mappings resolve and everything else is
-    /// [`ResolveError::Unsupported`].
-    pub fn with_derived_mappings(mut self, derived: bool) -> Self {
-        self.derived = derived;
-        self
-    }
-
-    /// Resolve with the hand-written mapping of `service`.
-    fn verified(
-        &self,
-        service: Service,
-        request: &HttpRequest,
-        caller: &Caller,
-        region: &str,
-    ) -> Result<Resolution, ResolveError> {
-        Ok(match service {
-            Service::S3 => S3Request::parse(request, region, self.s3_endpoint_host.as_deref())?
-                .resolution(caller.partition()),
-            Service::DynamoDb => DynamoDbRequest::parse(request)?.resolution(caller, region),
-            Service::Sqs => SqsRequest::parse(request)?.resolution(caller, region)?,
-        })
-    }
-
     fn global_context_keys(request: &HttpRequest, region: &str) -> Vec<ContextKey> {
         let mut keys = vec![ContextKey::new("aws:RequestedRegion", region)];
         if let Some(agent) = request.header("user-agent") {

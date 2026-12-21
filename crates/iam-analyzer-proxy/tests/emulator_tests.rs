@@ -664,12 +664,11 @@ async fn dynamodb_table_policy_in_the_emulator_is_enforced_for_the_caller() {
     assert!(emulator.get_item(&table, "after").await.is_null());
 }
 
-/// KMS has no hand-written mapping. The proxy derives `kms:Encrypt` on the
-/// key's ARN from the catalog and reads the key policy from the emulator;
-/// the default key policy lets the account's IAM policies decide.
+/// The proxy reads the key policy from the emulator; the default key policy
+/// lets the account's IAM policies decide.
 #[tokio::test]
 #[ignore = "needs a running AWS Emulator; see the top of this file"]
-async fn kms_is_authorized_through_a_derived_mapping() {
+async fn kms_encrypt_is_allowed_and_decrypt_denied() {
     let emulator = Emulator::from_env();
     let created = emulator
         .json("kms", "TrentService.CreateKey", serde_json::json!({}))
@@ -700,7 +699,7 @@ async fn kms_is_authorized_through_a_derived_mapping() {
 /// Lambda speaks restJson1, so the operation is found by method and path.
 #[tokio::test]
 #[ignore = "needs a running AWS Emulator; see the top of this file"]
-async fn lambda_is_routed_by_path_through_a_derived_mapping() {
+async fn lambda_is_routed_by_path() {
     let emulator = Emulator::from_env();
     let lambda = emulator.proxy().await.lambda();
 

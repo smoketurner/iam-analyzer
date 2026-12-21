@@ -1,17 +1,20 @@
-//! Derived mappings: resolving a request of any service from AWS's
-//! published data instead of a hand-written, cited mapping.
+//! Recognising a request and working out what IAM authorizes for it, from
+//! the [`Catalog`].
 //!
-//! The [`Catalog`] says which IAM action authorizes an operation and which
-//! resource types the action applies to. Both come from the Service
-//! Reference (its `Operations`, `Actions` and `Resources` fields):
-//! <https://docs.aws.amazon.com/service-authorization/latest/reference/service-reference.html>
+//! 1. **The operation** is found as the service's protocol defines: the
+//!    `X-Amz-Target` header, the `Action` parameter, the method and path,
+//!    or an rpcv2Cbor path.
+//! 2. **The action** is the one the catalog gives the operation, changed or
+//!    added to by the operation's rules when the request has the header or
+//!    parameter a rule names.
+//! 3. **The resource** is built from the ARN formats of the action's
+//!    resource types. A request member that holds a whole ARN of a type is
+//!    used as it is; otherwise the format's variables are filled from the
+//!    members the catalog pairs them with.
+//! 4. **Condition keys** are read from the members the catalog names.
 //!
-//! ASSUMPTION: AWS publishes nothing that says which request member fills a
-//! variable of an ARN format. The catalog pairs them by name (`${KeyId}`
-//! with the `KeyId` member), which is this crate's guess. A derived mapping
-//! also sets no service-specific condition keys. Results are therefore
-//! labeled [`Mapping::Derived`](crate::Mapping), and a hand-written mapping
-//! always takes precedence.
+//! The catalog pairs a variable with a member by name (`${TableName}` with
+//! `TableName`) unless `data/overrides.json` says which member it is.
 
 use std::collections::HashMap;
 
@@ -22,39 +25,8 @@ use crate::catalog::{
 };
 use crate::error::ResolveError;
 use crate::request::{HttpRequest, Parameters};
-use crate::resolved::{Caller, Operation, Permission, Resolution, Resource};
+use crate::resolved::{Caller, ContextKey, Operation, Permission, Resolution, Resource};
 use crate::service::{AmzTarget, Protocol};
-
-/// An operation resolved through the catalog.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct DerivedOperation {
-    service: &'static str,
-    signing_name: &'static str,
-    name: &'static str,
-    protocol: Protocol,
-}
-
-impl DerivedOperation {
-    /// The service's model name in `api-models-aws`, such as `kms`.
-    pub fn service(self) -> &'static str {
-        self.service
-    }
-
-    /// The service's SigV4 signing name.
-    pub fn signing_name(self) -> &'static str {
-        self.signing_name
-    }
-
-    /// The operation's name, such as `Encrypt`.
-    pub fn name(self) -> &'static str {
-        self.name
-    }
-
-    /// The protocol the request was sent in.
-    pub fn protocol(self) -> Protocol {
-        self.protocol
-    }
-}
 
 /// One piece of an ARN format.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -135,10 +107,11 @@ impl ArnFormat {
         caller: &Caller,
         region: &str,
         values: impl Fn(&str) -> Filling,
-    ) -> Option<Vec<String>> {
+    ) -> Option<Filled> {
         let mut arns = vec![String::new()];
         let mut from_request = false;
         let mut needs_request = false;
+        let mut padded = false;
         let mut literal_before = None;
         for part in &self.parts {
             let fillings = match part {
@@ -148,25 +121,30 @@ impl ArnFormat {
                 }
                 ArnPart::Variable(name) => {
                     let before = literal_before.take();
-                    match name.as_str() {
-                        "Partition" => vec![caller.partition().as_str().to_string()],
-                        "Account" => vec![caller.account_id().to_string()],
-                        "Region" => vec![region.to_string()],
-                        _ => {
-                            needs_request = true;
-                            match values(name) {
-                                Filling::Values(found) if !found.is_empty() => {
-                                    from_request = true;
-                                    found
-                                        .iter()
-                                        .map(|value| Self::trimmed(before, value).to_string())
-                                        .collect()
-                                }
-                                Filling::Values(_) => return None,
-                                // No request member names this part of
-                                // the resource, so any value may be there.
-                                Filling::Unknown => vec!["*".to_string()],
-                            }
+                    // The partition, account and Region are the caller's
+                    // and the signature's unless the request names them.
+                    let default = match name.as_str() {
+                        "Partition" => Some(caller.partition().as_str()),
+                        "Account" => Some(caller.account_id()),
+                        "Region" => Some(region),
+                        _ => None,
+                    };
+                    needs_request |= default.is_none();
+                    match (values(name), default) {
+                        (Filling::Values(found), _) if !found.is_empty() => {
+                            from_request = true;
+                            found
+                                .iter()
+                                .map(|value| Self::trimmed(before, value).to_string())
+                                .collect()
+                        }
+                        (_, Some(default)) => vec![default.to_string()],
+                        (Filling::Values(_), None) => return None,
+                        // No request member names this part of the
+                        // resource, so any value may be there.
+                        (Filling::Unknown, None) => {
+                            padded = true;
+                            vec!["*".to_string()]
                         }
                     }
                 }
@@ -180,8 +158,20 @@ impl ArnFormat {
                 _ => return None,
             };
         }
-        (from_request || !needs_request).then_some(arns)
+        (from_request || !needs_request).then_some(Filled {
+            arns,
+            exact: !padded,
+        })
     }
+}
+
+/// The ARNs of one resource type that a request names.
+#[derive(Debug, Default)]
+struct Filled {
+    arns: Vec<String>,
+    /// False if a part of the ARN that no request member names was written
+    /// as `*`.
+    exact: bool,
 }
 
 /// What a request says about one variable of an ARN format.
@@ -195,7 +185,7 @@ enum Filling {
 
 /// A request recognised through the catalog.
 #[derive(Debug)]
-pub struct DerivedRequest<'r> {
+pub struct IdentifiedRequest<'r> {
     request: &'r HttpRequest,
     service: &'static CatalogService,
     operation: &'static CatalogOperation,
@@ -204,14 +194,19 @@ pub struct DerivedRequest<'r> {
     query: Parameters,
     form: Option<Parameters>,
     json: Option<serde_json::Value>,
+    /// The decoded segments of the request path.
+    path: Vec<String>,
 }
 
-impl<'r> DerivedRequest<'r> {
+impl<'r> IdentifiedRequest<'r> {
     /// Recognise the operation of a request signed for `signing_name`.
+    /// `path` is the request's path, still encoded; for Amazon S3 it is the
+    /// path-style form of the address.
     pub fn identify(
         catalog: &'static Catalog,
         request: &'r HttpRequest,
         signing_name: &str,
+        path: &str,
     ) -> Result<Self, ResolveError> {
         let services: Vec<&'static CatalogService> = catalog.signed_as(signing_name);
         if services.is_empty() {
@@ -220,12 +215,7 @@ impl<'r> DerivedRequest<'r> {
             )));
         }
         let query = request.query()?;
-        let segments: Vec<&str> = request
-            .path()
-            .strip_prefix('/')
-            .unwrap_or(request.path())
-            .split('/')
-            .collect();
+        let segments: Vec<&str> = path.strip_prefix('/').unwrap_or(path).split('/').collect();
 
         let (service, operation, protocol, labels, form) =
             if let Some(header) = request.header("x-amz-target") {
@@ -251,6 +241,10 @@ impl<'r> DerivedRequest<'r> {
             _ => None,
         };
 
+        let path = segments
+            .iter()
+            .map(|segment| Parameters::decode(segment))
+            .collect::<Result<_, _>>()?;
         Ok(Self {
             request,
             service,
@@ -260,6 +254,7 @@ impl<'r> DerivedRequest<'r> {
             query,
             form,
             json,
+            path,
         })
     }
 
@@ -379,13 +374,7 @@ impl<'r> DerivedRequest<'r> {
         segments: &[&str],
         query: &Parameters,
     ) -> Result<Identified, ResolveError> {
-        // `x-id` is a hint SDKs may add; without it the route still applies.
-        let has_query = |name: &str, value: Option<&str>| match (query.get(name), value) {
-            (Some(actual), Some(expected)) => Some(actual == expected),
-            (Some(_), None) => Some(true),
-            (None, Some(_)) if name == "x-id" => None,
-            (None, _) => Some(false),
-        };
+        let has_header = |name: &str| request.header(name).is_some();
         let mut best: Option<(Identified, (usize, usize))> = None;
         let mut tied = false;
         for service in services {
@@ -394,7 +383,7 @@ impl<'r> DerivedRequest<'r> {
             };
             for operation in service.operations() {
                 let Some(matched) = operation.route().and_then(|route| {
-                    route.matches(request.method().as_str(), segments, has_query)
+                    route.matches(request.method().as_str(), segments, query, has_header)
                 }) else {
                     continue;
                 };
@@ -421,7 +410,17 @@ impl<'r> DerivedRequest<'r> {
         }
         let target = format!("{} {}", request.method(), request.path());
         match best {
-            Some((found, _)) if !tied => Ok(found),
+            Some((found, _)) if !tied => {
+                let unknown = found.1.route().and_then(|route| route.unknown_query(query));
+                match unknown {
+                    Some(name) => Err(ResolveError::unsupported(format!(
+                        "query parameter '{name}' is not part of {} {}",
+                        found.0.id(),
+                        found.1.name()
+                    ))),
+                    None => Ok(found),
+                }
+            }
             Some(_) => Err(ResolveError::unsupported(format!(
                 "'{target}' matches more than one operation"
             ))),
@@ -430,8 +429,8 @@ impl<'r> DerivedRequest<'r> {
     }
 
     /// The operation this request was recognised as.
-    pub fn operation(&self) -> DerivedOperation {
-        DerivedOperation {
+    pub fn operation(&self) -> Operation {
+        Operation {
             service: self.service.id(),
             signing_name: self.service.signing_name(),
             name: self.operation.name(),
@@ -439,63 +438,154 @@ impl<'r> DerivedRequest<'r> {
         }
     }
 
-    /// The values the request gives an input member.
+    /// The values the request gives the members a reference names: the
+    /// part of each that the reference takes.
     fn values(&self, member: &MemberRef) -> Vec<String> {
-        let name = member.name();
+        self.raw_values(member)
+            .iter()
+            .filter_map(|value| member.part(value).map(str::to_string))
+            .collect()
+    }
+
+    /// The values the request gives the members a reference names, whole.
+    fn raw_values(&self, member: &MemberRef) -> Vec<String> {
         match member.location() {
-            MemberLocation::Label => self.labels.get(name).cloned().into_iter().collect(),
-            MemberLocation::Query => self
-                .query
-                .get(name)
-                .map(str::to_string)
+            MemberLocation::Label => self
+                .labels
+                .iter()
+                .filter(|(name, _)| member.names(name))
+                .map(|(_, value)| value.clone())
+                .collect(),
+            MemberLocation::Path => member
+                .name()
+                .parse::<usize>()
+                .ok()
+                .and_then(|index| self.path.get(index))
+                .filter(|segment| !segment.is_empty())
+                .cloned()
                 .into_iter()
                 .collect(),
+            MemberLocation::Query => Self::parameter_values(&self.query, member),
             MemberLocation::Header => self
                 .request
-                .header(name)
-                .map(str::to_string)
-                .into_iter()
+                .headers()
+                .filter(|(name, _)| member.names(name))
+                .filter_map(|(_, value)| value.to_str().ok().map(str::to_string))
                 .collect(),
             MemberLocation::Body => match (&self.json, &self.form) {
-                (Some(json), _) => match json.get(name) {
-                    Some(serde_json::Value::String(value)) => vec![value.clone()],
-                    Some(serde_json::Value::Array(items)) if member.is_list() => items
-                        .iter()
-                        .filter_map(|item| item.as_str().map(str::to_string))
-                        .collect(),
-                    _ => Vec::new(),
-                },
-                (None, Some(form)) => [form, &self.query]
+                (Some(serde_json::Value::Object(json)), _) => json
+                    .iter()
+                    .filter(|(name, _)| member.names(name))
+                    .flat_map(|(_, value)| match value {
+                        serde_json::Value::String(value) => vec![value.clone()],
+                        serde_json::Value::Array(items) if member.is_list() => items
+                            .iter()
+                            .filter_map(|item| item.as_str().map(str::to_string))
+                            .collect(),
+                        _ => Vec::new(),
+                    })
+                    .collect(),
+                (_, Some(form)) => [form, &self.query]
                     .into_iter()
-                    .map(|parameters| Self::query_values(parameters, member))
+                    .map(|parameters| Self::parameter_values(parameters, member))
                     .find(|values| !values.is_empty())
                     .unwrap_or_default(),
-                (None, None) => Vec::new(),
+                _ => Vec::new(),
             },
         }
     }
 
-    /// A member of a query-protocol request: `Name`, or `Name.1`, `Name.2`
-    /// for a list.
-    fn query_values(parameters: &Parameters, member: &MemberRef) -> Vec<String> {
-        if !member.is_list() {
-            return parameters
-                .get(member.name())
-                .map(str::to_string)
-                .into_iter()
-                .collect();
-        }
+    /// The values of a query string or form member: `Name`, or `Name.1`,
+    /// `Name.2` for a list.
+    fn parameter_values(parameters: &Parameters, member: &MemberRef) -> Vec<String> {
+        let is_index = |rest: &str| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit());
         parameters
             .names()
-            .filter(|name| {
-                name.strip_prefix(member.name())
+            .filter(|name| match (member.is_prefix(), member.is_list()) {
+                (true, _) => member.names(name),
+                (false, false) => *name == member.name(),
+                (false, true) => name
+                    .strip_prefix(member.name())
                     .and_then(|rest| rest.strip_prefix('.'))
-                    .is_some_and(|index| {
-                        !index.is_empty() && index.bytes().all(|b| b.is_ascii_digit())
-                    })
+                    .is_some_and(is_index),
             })
             .filter_map(|name| parameters.get(name).map(str::to_string))
             .collect()
+    }
+
+    /// True if the request carries a member a reference names, whatever
+    /// its type. An empty JSON object, array or string does not count.
+    fn has(&self, member: &MemberRef) -> bool {
+        if !self.raw_values(member).is_empty() {
+            return true;
+        }
+        match (member.location(), &self.json) {
+            (MemberLocation::Body, Some(serde_json::Value::Object(json))) => json
+                .iter()
+                .filter(|(name, _)| member.names(name))
+                .any(|(_, value)| match value {
+                    serde_json::Value::Null => false,
+                    serde_json::Value::Object(map) => !map.is_empty(),
+                    serde_json::Value::Array(items) => !items.is_empty(),
+                    serde_json::Value::String(text) => !text.is_empty(),
+                    _ => true,
+                }),
+            _ => false,
+        }
+    }
+
+    /// The actions the request needs: the operation's own, as its rules
+    /// change it for this request.
+    fn actions(&self) -> Result<Vec<&'static str>, ResolveError> {
+        let described = format!("{} {}", self.service.id(), self.operation.name());
+        let mut base = self.operation.action();
+        let mut added: Vec<&'static str> = Vec::new();
+        for rule in self.operation.rules() {
+            let applies = rule.when().iter().any(|condition| {
+                let member = condition.member();
+                condition.holds(self.has(member), &self.values(member))
+            });
+            if !applies {
+                continue;
+            }
+            if let Some(reason) = rule.refuse() {
+                return Err(ResolveError::unsupported(format!("{described}: {reason}")));
+            }
+            base = rule.action().or(base);
+            added.extend(rule.add().iter().map(String::as_str));
+        }
+        let base = base.ok_or_else(|| {
+            ResolveError::unsupported(format!(
+                "AWS's Service Reference names no single IAM action for {described}"
+            ))
+        })?;
+        let mut actions = vec![base];
+        for action in added {
+            if !actions.contains(&action) {
+                actions.push(action);
+            }
+        }
+        Ok(actions)
+    }
+
+    /// The condition keys the request supplies.
+    fn context_keys(&self) -> Result<Vec<ContextKey>, ResolveError> {
+        let mut keys = Vec::new();
+        for (key, member) in self.operation.keys() {
+            match self.values(member).as_slice() {
+                [] => {}
+                [value] => keys.push(ContextKey::new(key.as_str(), value.trim())),
+                // Only one value can be the condition key, and this
+                // resolver and the service could each pick another.
+                _ => {
+                    return Err(ResolveError::malformed(format!(
+                        "'{}' is repeated",
+                        member.name()
+                    )));
+                }
+            }
+        }
+        Ok(keys)
     }
 
     /// The ARNs of one resource type that the request names, and whether
@@ -507,7 +597,7 @@ impl<'r> DerivedRequest<'r> {
         binding: &ResourceBinding,
         caller: &Caller,
         region: &str,
-    ) -> (Vec<String>, bool) {
+    ) -> (Filled, bool) {
         let formats: Vec<ArnFormat> = catalog
             .arn_formats(action, binding.resource_type())
             .iter()
@@ -515,11 +605,15 @@ impl<'r> DerivedRequest<'r> {
             .collect();
 
         // A member that holds a whole ARN of this type is the resource.
-        let members = binding
-            .arn_members()
-            .iter()
-            .chain(binding.variables().values().flatten());
-        let given: Vec<String> = members.flat_map(|member| self.values(member)).collect();
+        let members = || {
+            binding
+                .arn_members()
+                .iter()
+                .chain(binding.variables().values().flatten())
+        };
+        // A member with a value that cannot be read still names a resource.
+        let named = members().any(|member| self.has(member));
+        let given: Vec<String> = members().flat_map(|member| self.values(member)).collect();
         let arns: Vec<String> = given
             .iter()
             .filter(|value| value.starts_with("arn:"))
@@ -527,7 +621,7 @@ impl<'r> DerivedRequest<'r> {
             .cloned()
             .collect();
         if !arns.is_empty() {
-            return (arns, true);
+            return (Filled { arns, exact: true }, true);
         }
 
         let filling = |variable: &str| match binding.variables().get(variable) {
@@ -547,55 +641,76 @@ impl<'r> DerivedRequest<'r> {
             .iter()
             .find_map(|format| format.fill(caller, region, filling))
             .unwrap_or_default();
-        (filled, !given.is_empty())
+        (filled, named)
     }
 
-    /// The action and resources the request needs.
+    /// The resources the request names, for an action.
+    fn resources(
+        &self,
+        catalog: &Catalog,
+        action: &str,
+        caller: &Caller,
+        region: &str,
+    ) -> Result<Vec<Resource>, ResolveError> {
+        let mut found: Vec<Filled> = Vec::new();
+        let mut named = false;
+        for binding in self.operation.resources() {
+            let (filled, given) = self.resource_arns(catalog, action, binding, caller, region);
+            named |= given;
+            found.push(filled);
+        }
+        // A type the request names in full is the resource. One with a
+        // part written as `*` is used only when no type is named in full.
+        let exact = found
+            .iter()
+            .any(|filled| filled.exact && !filled.arns.is_empty());
+        let mut arns: Vec<String> = Vec::new();
+        for arn in found
+            .into_iter()
+            .filter(|filled| filled.exact || !exact)
+            .flat_map(|filled| filled.arns)
+        {
+            if !arns.contains(&arn) {
+                arns.push(arn);
+            }
+        }
+        // The Service Reference does not say which resource types an
+        // action requires. A request that names none of them is checked
+        // against `*`, as IAM does for an action without a resource; one
+        // that names a resource that cannot be turned into an ARN is
+        // refused rather than checked against the wrong one.
+        match (arns.is_empty(), named) {
+            (false, _) => Ok(arns.into_iter().map(Resource::Arn).collect()),
+            (true, false) => Ok(vec![Resource::Any]),
+            (true, true) => Err(ResolveError::unsupported(format!(
+                "the resource of {} {} cannot be worked out from this request",
+                self.service.id(),
+                self.operation.name()
+            ))),
+        }
+    }
+
+    /// The actions, resources and condition keys the request needs.
     pub(crate) fn resolution(
         &self,
         catalog: &Catalog,
         caller: &Caller,
         region: &str,
     ) -> Result<Resolution, ResolveError> {
-        let described = format!("{} {}", self.service.id(), self.operation.name());
-        let action = self.operation.action().ok_or_else(|| {
-            ResolveError::unsupported(format!(
-                "AWS's Service Reference names no single IAM action for {described}"
-            ))
-        })?;
-
-        let mut arns: Vec<String> = Vec::new();
-        let mut named = false;
-        for binding in self.operation.resources() {
-            let (found, given) = self.resource_arns(catalog, action, binding, caller, region);
-            named |= given;
-            for arn in found {
-                if !arns.contains(&arn) {
-                    arns.push(arn);
-                }
-            }
-        }
-        // The Service Reference does not say which resource types an
-        // action requires. A request that names none of them is checked
-        // against `*`, as IAM does for an action without a resource; one
-        // that names a resource this crate cannot turn into an ARN is
-        // refused rather than checked against the wrong one.
-        let permissions = match (arns.is_empty(), named) {
-            (false, _) => arns
-                .into_iter()
-                .map(|arn| Permission::new(action, Resource::Arn(arn)))
-                .collect(),
-            (true, false) => vec![Permission::new(action, Resource::Any)],
-            (true, true) => {
-                return Err(ResolveError::unsupported(format!(
-                    "the resource of {described} cannot be derived from this request"
-                )));
-            }
-        };
+        let actions = self.actions()?;
+        let resources = self.resources(catalog, actions[0], caller, region)?;
+        let permissions = actions
+            .iter()
+            .flat_map(|action| {
+                resources
+                    .iter()
+                    .map(|resource| Permission::new(*action, resource.clone()))
+            })
+            .collect();
         Ok(Resolution {
-            operation: Operation::Derived(self.operation()),
+            operation: self.operation(),
             permissions,
-            context_keys: Vec::new(),
+            context_keys: self.context_keys()?,
         })
     }
 }
