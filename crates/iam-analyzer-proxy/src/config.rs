@@ -109,7 +109,7 @@ impl ProxyConfig {
     /// Parse configuration text. Relative policy paths are resolved against
     /// `base_dir`.
     pub fn parse(text: &str, base_dir: PathBuf) -> Result<Self, String> {
-        let mut config: Self = serde_yml::from_str(text).map_err(|e| e.to_string())?;
+        let mut config: Self = serde_saphyr::from_str(text).map_err(|e| e.to_string())?;
         config.base_dir = base_dir;
         Ok(config)
     }

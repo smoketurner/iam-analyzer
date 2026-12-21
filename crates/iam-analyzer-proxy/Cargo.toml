@@ -23,8 +23,8 @@ iam-analyzer-resolve = { workspace = true }
 jiff = { workspace = true, features = ["std"] }
 reqwest = { workspace = true, features = ["rustls"] }
 serde = { workspace = true, features = ["std", "derive"] }
+serde-saphyr = { workspace = true, features = ["deserialize"] }
 serde_json = { workspace = true, features = ["std"] }
-serde_yml = { workspace = true }
 thiserror = { workspace = true, features = ["std"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "net", "macros", "signal"] }
 
