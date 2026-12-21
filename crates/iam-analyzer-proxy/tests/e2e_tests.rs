@@ -330,7 +330,10 @@ const ROLES: &str = "roles:\n\
     \x20   identity_policies: [roles/reader.json]\n\
     \x20 - arn: arn:aws:iam::123456789012:role/bob-only\n\
     \x20   trust_policy: roles/bob-only-trust.json\n\
-    \x20   identity_policies: [roles/reader.json]\n";
+    \x20   identity_policies: [roles/reader.json]\n\
+    \x20 - arn: arn:aws:iam::123456789012:role/team/data/pathed\n\
+    \x20   trust_policy: roles/reader-trust.json\n\
+    \x20   identity_policies: [roles/pathed.json]\n";
 
 #[tokio::test]
 async fn s3_get_object_allowed_is_forwarded_unchanged() {
@@ -1310,4 +1313,48 @@ async fn other_sts_operations_are_refused() {
         error.message()
     );
     assert!(harness.upstream.received().is_empty());
+}
+
+#[tokio::test]
+async fn a_role_with_a_path_is_assumed_and_keeps_its_path_in_principal_arn() {
+    let harness = Harness::start_with_roles().await;
+    let output = harness
+        .sts()
+        .assume_role()
+        .role_arn("arn:aws:iam::123456789012:role/team/data/pathed")
+        .role_session_name("ci-run")
+        .send()
+        .await
+        .expect("alice may assume the role");
+    // The session ARN has the role's name without its path.
+    assert_eq!(
+        output.assumed_role_user().unwrap().arn(),
+        "arn:aws:sts::123456789012:assumed-role/pathed/ci-run"
+    );
+    let credentials = output.credentials().unwrap();
+    // The role's policy allows only when aws:PrincipalArn is the role's
+    // ARN with its path.
+    SdkClients::new(&harness.endpoint)
+        .s3_with_session(
+            credentials.access_key_id(),
+            credentials.secret_access_key(),
+            credentials.session_token(),
+        )
+        .get_object()
+        .bucket("role-bucket")
+        .key("report.txt")
+        .send()
+        .await
+        .expect("aws:PrincipalArn carries the path");
+
+    // The same role name under another path is another role.
+    let error = harness
+        .sts()
+        .assume_role()
+        .role_arn("arn:aws:iam::123456789012:role/pathed")
+        .role_session_name("ci-run")
+        .send()
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), Some("AccessDeniedException"));
 }

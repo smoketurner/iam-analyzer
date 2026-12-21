@@ -79,6 +79,9 @@ pub struct RequestContext {
     pub via_aws_service: Option<bool>,
     /// The unique identifier of the principal (aws:userid condition)
     pub principal_userid: Option<String>,
+    /// For a role session, the ARN of its role when the caller stated it
+    /// (see [`RequestContextBuilder::session_role_arn`]).
+    pub session_role_arn: Option<String>,
     /// Service chain for delegated requests (aws:CalledVia, aws:CalledViaFirst, aws:CalledViaLast)
     pub called_via_chain: Vec<String>,
     /// Whether the principal is a service-linked role (bypasses SCPs)
@@ -337,6 +340,7 @@ pub struct RequestContextBuilder {
     requested_region: Option<String>,
     via_aws_service: Option<bool>,
     principal_userid: Option<String>,
+    session_role_arn: Option<String>,
     called_via_chain: Vec<String>,
     is_service_linked_role: bool,
     // New AWS global condition key fields
@@ -384,9 +388,42 @@ impl RequestContextBuilder {
         let arn = principal.into();
         self.principal_arn = Some(arn.clone());
         // For a role session, aws:PrincipalArn is the role ARN, not the session ARN.
-        let key_arn = PrincipalArn::new(&arn).session_role_arn().unwrap_or(arn);
+        let key_arn = match &self.session_role_arn {
+            Some(role_arn) => role_arn.clone(),
+            None => PrincipalArn::new(&arn).session_role_arn().unwrap_or(arn),
+        };
         self.principal_ctx
             .set("aws:principalarn", ConditionValue::String(key_arn));
+        self
+    }
+
+    /// State the role a role session belongs to. It can be given before or
+    /// after the principal ARN.
+    ///
+    /// A role ARN carries the role's path and a session ARN does not:
+    ///
+    /// > `arn:aws:iam::account:role/role-name-with-path`
+    /// > `arn:aws:sts::account:assumed-role/role-name/role-session-name`
+    ///
+    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html>
+    ///
+    /// So the role ARN cannot be worked out from the session ARN when the
+    /// role has a path, and `aws:PrincipalArn` needs it:
+    ///
+    /// > For IAM roles, the request context returns the ARN of the role,
+    /// > not the ARN of the user that assumed the role.
+    ///
+    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html>
+    ///
+    /// With it set, a role named in a `Principal` element covers the
+    /// session only if it is this role, path included. Without it, the role
+    /// is taken to have no path for `aws:PrincipalArn`, and any role of the
+    /// session's role name matches in `Principal`.
+    pub fn session_role_arn(mut self, role_arn: impl Into<String>) -> Self {
+        let role_arn = role_arn.into();
+        self.principal_ctx
+            .set("aws:principalarn", ConditionValue::String(role_arn.clone()));
+        self.session_role_arn = Some(role_arn);
         self
     }
 
@@ -1094,6 +1131,7 @@ impl RequestContextBuilder {
             requested_region,
             via_aws_service: self.via_aws_service,
             principal_userid: self.principal_userid,
+            session_role_arn: self.session_role_arn,
             called_via_chain: self.called_via_chain,
             is_service_linked_role,
             // New global condition key fields

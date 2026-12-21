@@ -1022,3 +1022,85 @@ async fn a_role_that_trusts_someone_else_cannot_be_assumed() {
     let identity = clients.sts().get_caller_identity().send().await.unwrap();
     assert_eq!(identity.arn(), Some("arn:aws:iam::000000000000:user/alice"));
 }
+
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn a_role_with_a_path_in_the_emulator_is_assumed_through_the_proxy() {
+    let emulator = Emulator::from_env();
+    emulator.create_alice().await;
+    let bucket = emulator.name("iam-proxy-pathed");
+    emulator.create_bucket(&bucket).await;
+    emulator.put_object(&bucket, "report.txt", "q4").await;
+    let role_name = emulator.name("iam-proxy-pathed");
+    let role_arn = format!("arn:aws:iam::000000000000:role/team/data/{role_name}");
+    let trust = Emulator::alice_policy("Allow", "sts:AssumeRole", "*");
+    let trust = trust.replace(r#","Resource":"*""#, "");
+    emulator
+        .iam(
+            "CreateRole",
+            &[
+                ("RoleName", &role_name),
+                ("Path", "/team/data/"),
+                ("AssumeRolePolicyDocument", &trust),
+            ],
+        )
+        .await;
+    // Allowed only when aws:PrincipalArn is the role's ARN with its path.
+    let policy = serde_json::json!({
+        "Version": "2012-10-17",
+        "Statement": [{
+            "Effect": "Allow",
+            "Action": "s3:GetObject",
+            "Resource": format!("arn:aws:s3:::{bucket}/*"),
+            "Condition": { "ArnEquals": { "aws:PrincipalArn": role_arn } }
+        }]
+    });
+    emulator
+        .iam(
+            "PutRolePolicy",
+            &[
+                ("RoleName", &role_name),
+                ("PolicyName", "inline"),
+                ("PolicyDocument", &policy.to_string()),
+            ],
+        )
+        .await;
+
+    let clients = emulator.proxy().await;
+    let output = clients
+        .sts()
+        .assume_role()
+        .role_arn(&role_arn)
+        .role_session_name("ci-run")
+        .send()
+        .await
+        .expect("the role's trust policy names alice");
+    assert_eq!(
+        output.assumed_role_user().unwrap().arn(),
+        format!("arn:aws:sts::000000000000:assumed-role/{role_name}/ci-run")
+    );
+    let credentials = output.credentials().unwrap();
+    clients
+        .s3_with_session(
+            credentials.access_key_id(),
+            credentials.secret_access_key(),
+            credentials.session_token(),
+        )
+        .get_object()
+        .bucket(&bucket)
+        .key("report.txt")
+        .send()
+        .await
+        .expect("aws:PrincipalArn carries the path");
+
+    // The role's ARN without its path names no role.
+    let error = clients
+        .sts()
+        .assume_role()
+        .role_arn(format!("arn:aws:iam::000000000000:role/{role_name}"))
+        .role_session_name("ci-run")
+        .send()
+        .await
+        .expect_err("no role has this ARN");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+}

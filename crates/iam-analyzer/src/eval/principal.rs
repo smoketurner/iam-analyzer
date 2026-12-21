@@ -200,7 +200,8 @@ impl<'a> PrincipalArn<'a> {
     /// https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html). AWS: for IAM roles,
     /// `aws:PrincipalArn` is "the ARN of the role, not the ARN of the user that
     /// assumed the role" (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html). The session ARN drops the role path, so a role with a
-    /// path cannot be reconstructed; set the ARN explicitly in that case.
+    /// path cannot be reconstructed; state it with
+    /// `RequestContextBuilder::session_role_arn` in that case.
     pub fn session_role_arn(&self) -> Option<String> {
         let (partition, account, role) = self.session_parts()?;
         Some(format!("arn:{partition}:iam::{account}:role/{role}"))

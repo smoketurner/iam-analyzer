@@ -18,4 +18,6 @@ pub struct Principal<'a> {
     pub context: Option<&'a PrincipalContextFile>,
     /// `aws:userid`, when the proxy knows it apart from the context file.
     pub userid: Option<&'a str>,
+    /// For a role session, the role's ARN, which carries the role's path.
+    pub role_arn: Option<&'a str>,
 }

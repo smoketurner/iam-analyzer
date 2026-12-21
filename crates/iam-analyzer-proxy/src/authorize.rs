@@ -155,6 +155,9 @@ impl Authorizer {
                 .principal_account(principal.caller.account_id())
                 .source_ip(facts.source_ip.to_string())
                 .secure_transport(facts.secure_transport);
+            if let Some(role_arn) = principal.role_arn {
+                builder = builder.session_role_arn(role_arn);
+            }
             if let Some(userid) = principal.userid {
                 builder = builder.principal_userid(userid);
             }

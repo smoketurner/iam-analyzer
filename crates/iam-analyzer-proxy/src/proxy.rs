@@ -466,6 +466,7 @@ impl Proxy {
                     policies: &session_policies,
                     context: None,
                     userid: Some(session.user_id()),
+                    role_arn: Some(session.role_arn()),
                 }
             }
         };

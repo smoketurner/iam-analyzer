@@ -140,6 +140,10 @@ A request signed with a session's credentials is evaluated as
 policies, narrowed by any session policy passed to `AssumeRole`, and then
 forwarded like any other request.
 
+A role may have a path (`role/team/deployer`). The session ARN leaves the
+path out, as in AWS, while `aws:PrincipalArn` and a role named in a
+`Principal` element use the role's full ARN.
+
 A role comes from the `roles` section of the config, or else from the
 upstream's IAM:
 
@@ -355,9 +359,8 @@ resolver" is the proxy failing closed where AWS would process the request.
   `GetFederationToken`, ...) are rejected, and so are session tags and
   source identity. Temporary credentials issued by the upstream or by real
   AWS are not accepted: only the proxy's own.
-- **Role sessions** carry no principal tags, and a role with a path
-  (`role/team/deployer`) is not handled correctly. The role ID of a
-  configured role is made up unless `role_id` is set.
+- **Role sessions** carry no principal tags. The role ID of a configured
+  role is made up unless `role_id` is set.
 - **Clock skew.** The request date is not compared with the current time.
 - **Streaming uploads.** For `aws-chunked` bodies the header signature is
   verified but the per-chunk signatures are not.

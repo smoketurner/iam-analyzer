@@ -120,6 +120,7 @@ impl Identity {
             policies: &self.policies,
             context: self.principal_context.as_ref(),
             userid: None,
+            role_arn: None,
         }
     }
 

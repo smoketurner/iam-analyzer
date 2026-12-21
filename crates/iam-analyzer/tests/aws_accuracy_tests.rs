@@ -9,6 +9,7 @@
 //! - reference_policies_variables.html#principaltable (aws:username, aws:PrincipalType values)
 //! - access_tags.html (tag-key case in condition keys)
 //! - reference_policies_elements_principal.html (role and role-session principals)
+//! - reference_identifiers.html (role ARNs carry a path, session ARNs do not)
 //! - reference_policies_evaluation-logic_policy-eval-denyallow.html (trust and key policies)
 //! - access_policies_boundaries.html (direct resource-policy grants)
 //! - id_root-user.html (root user access)
@@ -110,6 +111,58 @@ fn arn_equals_behaves_like_arn_like() {
     assert_eq!(
         decide(request("s3:GetObject", OBJECT, USER), identity(&[&p])),
         Decision::Allow
+    );
+}
+
+#[test]
+fn principal_arn_key_keeps_the_path_of_a_stated_session_role() {
+    let with_path = "arn:aws:iam::111122223333:role/team/R";
+    let key_is = |role_arn: &str| {
+        condition(
+            "Allow",
+            &format!(r#"{{"ArnEquals":{{"aws:PrincipalArn":"{role_arn}"}}}}"#),
+        )
+    };
+    let stated = || request("s3:GetObject", OBJECT, SESSION).session_role_arn(with_path);
+    assert_eq!(
+        decide(stated(), identity(&[&key_is(with_path)])),
+        Decision::Allow
+    );
+    // Not the role of that name without the path.
+    assert_eq!(
+        decide(
+            stated(),
+            identity(&[&key_is("arn:aws:iam::111122223333:role/R")])
+        ),
+        Decision::ImplicitDeny
+    );
+    // The order of the two builder calls does not matter.
+    let role_first = RequestContext::builder()
+        .action("s3:GetObject")
+        .resource(OBJECT)
+        .session_role_arn(with_path)
+        .principal_arn(SESSION);
+    assert_eq!(
+        decide(role_first, identity(&[&key_is(with_path)])),
+        Decision::Allow
+    );
+}
+
+#[test]
+fn a_role_principal_covers_only_sessions_of_the_stated_role() {
+    let with_path = "arn:aws:iam::111122223333:role/team/R";
+    let grant_to = |role_arn: &str| PolicySet {
+        resource_policies: vec![policy(&format!(
+            r#"{{"Version":"2012-10-17","Statement":[{{"Effect":"Allow",
+                "Principal":{{"AWS":"{role_arn}"}},"Action":"s3:GetObject","Resource":"*"}}]}}"#
+        ))],
+        ..Default::default()
+    };
+    let stated = || request("s3:GetObject", OBJECT, SESSION).session_role_arn(with_path);
+    assert_eq!(decide(stated(), grant_to(with_path)), Decision::Allow);
+    assert_eq!(
+        decide(stated(), grant_to("arn:aws:iam::111122223333:role/other/R")),
+        Decision::ImplicitDeny
     );
 }
 

@@ -614,7 +614,13 @@ impl Principal {
                         // policy, the effective permissions for the principal are
                         // limited by any policy types that limit permissions for the
                         // role" (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html).
-                        if PrincipalArn::new(principal_arn).is_session_of_role(value) {
+                        // When the session's role is stated, it is that role
+                        // and no other of the same name under another path.
+                        let covers_session = match &context.session_role_arn {
+                            Some(role_arn) => Glob::new(value).matches(role_arn),
+                            None => PrincipalArn::new(principal_arn).is_session_of_role(value),
+                        };
+                        if covers_session {
                             return Ok(true);
                         }
                     }
