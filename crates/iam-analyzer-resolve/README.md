@@ -25,13 +25,57 @@ A request is allowed only if **every** returned permission is allowed.
 
 `HttpRequest` wraps `http::Request<Vec<u8>>`, so a server built on the `http` crate (hyper, axum) converts with `HttpRequest::from(request)`. The body is only read for DynamoDB and SQS; an S3 request can be passed with an empty body.
 
+## Two kinds of mapping
+
+Every result says which kind produced it (`ResolvedRequest::mapping()`).
+
+| | Verified | Derived |
+|---|---|---|
+| Covers | 39 operations of S3, DynamoDB and SQS | Most operations of every AWS service: about 19,900 of the 20,900 in AWS's models |
+| Written | By hand, each part quoted from AWS documentation | Generated from AWS's Smithy models and Service Reference (`data/catalog.json`) |
+| Action | The exact set a request needs, including ones that depend on a header or parameter | The one action the Service Reference lists for the operation |
+| Resource | Bound from the documented request member | Request members matched to ARN variables **by name**, which is this crate's guess |
+| Service condition keys | Set where documented | Not set |
+
+A verified mapping always wins. Derived mappings are on by default; `Resolver::with_derived_mappings(false)` turns them off, and then anything without a verified mapping is `Unsupported`.
+
+### How a derived mapping works
+
+1. **Find the operation** as the service's protocol defines: `X-Amz-Target` (awsJson), the `Action` parameter (awsQuery, ec2Query), the method and path (restJson1, restXml), or the path of an rpcv2Cbor request.
+2. **Take the action** the Service Reference lists for it. The Smithy `aws.iam#iamAction` trait is used where the model has one (Lambda `Invoke` is `lambda:InvokeFunction`).
+3. **Build the resource.** A request member that holds a whole ARN of one of the action's resource types is used as it is. Otherwise the type's ARN format is filled in: partition and account from the caller, Region from the signature, and the remaining variables from the members matched to them (`${KeyId}` from `KeyId`). A list gives one ARN per entry. A variable no member matches becomes `*`.
+4. **Fall back to `*`** when the action has no resource types, or the request names none of them.
+
+It still refuses a request when:
+
+- AWS's data names no single action for the operation (about 1,000 operations), or the service is not in the catalog.
+- The request names a resource that cannot be turned into an ARN. `kms:Encrypt` with an alias is the common case: IAM checks the key the alias points to, which the request does not say.
+- The operation is a refused variant of a verified one (S3 `DeleteObject` with `versionId`): the verified mapping knows its IAM effect differs, so the derived one must not stand in.
+- Two REST operations match the request equally well.
+
+Where a derived mapping can be wrong:
+
+- **The resource ARN**, if a member was matched to the wrong variable or a value has a form the format does not expect. This usually denies too much, which a test shows. It allows too much only where a `Deny` names a specific ARN.
+- **Extra actions** a request needs because of a header or parameter are not checked.
+- **Conditions on service keys** (`kms:ViaService`, `lambda:FunctionUrlAuthType`) see no value.
+- **rpcv2Cbor bodies are not read**, so only operations whose resource does not depend on the input resolve in that protocol.
+
+### Regenerating the catalog
+
+```bash
+git clone --depth 1 https://github.com/aws/api-models-aws /tmp/api-models-aws
+python3 crates/iam-analyzer-resolve/data/generate.py /tmp/api-models-aws
+```
+
+`catalog.json` records the models commit it was built from. Never edit it by hand.
+
 ## Fails closed
 
-A request that uses an operation, query parameter or `x-amz-*` header whose IAM mapping has not been encoded from an AWS source returns `ResolveError::Unsupported`. It is never resolved as the operation it most resembles. Repeated query parameters are rejected for the same reason.
+In a verified mapping, an operation, query parameter or `x-amz-*` header whose IAM effect has not been encoded from an AWS source returns `ResolveError::Unsupported`. It is never resolved as the operation it most resembles. Repeated query parameters are rejected for the same reason.
 
 Signatures are not verified. Only the SigV4 credential scope is read, to find the service, the Region and the access key ID.
 
-## Supported operations
+## Verified operations
 
 | Service | Protocol | Operations |
 |---|---|---|
@@ -55,7 +99,7 @@ Condition keys returned: `aws:RequestedRegion`, `aws:UserAgent`, `aws:referer`, 
 
 Retrieved 2026-12-20.
 
-**The public Smithy models carry no IAM information for these three services.** None of the S3, DynamoDB or SQS models has an `aws.iam#*` trait, an `aws.api#arn` trait or an `aws.api#arnReference` trait. A test (`smithy_models_carry_no_iam_traits`) will fail if that changes.
+**The public Smithy models carry no IAM information for these three services** (63 other services do carry `aws.iam#iamAction`, which the derived mappings use). None of the S3, DynamoDB or SQS models has an `aws.iam#*` trait, an `aws.api#arn` trait or an `aws.api#arnReference` trait. A test (`smithy_models_carry_no_iam_traits`) will fail if that changes.
 
 **The Service Reference fills most of the gap, but not all of it.** It gives operation to `AuthorizedActions`, action to resource types, and resource type to ARN format. It does not give:
 
@@ -72,11 +116,11 @@ Retrieved 2026-12-20.
 | DynamoDB | One binding rule (`TableName`, as a name or an ARN). | Low for table operations. Batch, transaction and PartiQL operations name tables inside nested members or statement text and each need their own rule. |
 | S3 | Each operation needs its API Reference page read: which query parameters and headers change the required actions. | High. 10 of 115 operations are done. The cost is reading and citing documentation per operation, not code. |
 
-**Recommendation on the go/no-go point in issue #30:** go ahead with the proxy for this operation set. SQS and DynamoDB need little per-operation work. S3 needs per-operation work, so its coverage should grow by demand, and the fail-closed design makes partial coverage safe: an unsupported request is refused, not guessed.
+**Outcome:** the verified set grows by demand, one cited operation at a time. Everything else goes through a derived mapping, labeled as such.
 
 ## Known gaps
 
-Each of these returns `Unsupported` unless noted.
+These are gaps in the verified mappings. Each returns `Unsupported` unless noted, and is not handed to a derived mapping when it is a variant of a verified operation.
 
 - **DynamoDB `Query` and `Scan` with `IndexName`.** No AWS sentence was found that says whether the request is authorized against the table ARN, the index ARN or both.
 - **DynamoDB replication actions.** The Service Reference lists `dynamodb:ReadDataForReplication`, `dynamodb:WriteDataForReplication` and `dynamodb:ReplicateSettings` as authorized actions of some supported operations. AWS does not document which requests need them, so they are **not** modelled: the resolver returns only the same-named action.

@@ -663,3 +663,62 @@ async fn dynamodb_table_policy_in_the_emulator_is_enforced_for_the_caller() {
     assert_eq!(error.code(), Some("AccessDeniedException"));
     assert!(emulator.get_item(&table, "after").await.is_null());
 }
+
+/// KMS has no hand-written mapping. The proxy derives `kms:Encrypt` on the
+/// key's ARN from the catalog and reads the key policy from the emulator;
+/// the default key policy lets the account's IAM policies decide.
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn kms_is_authorized_through_a_derived_mapping() {
+    let emulator = Emulator::from_env();
+    let created = emulator
+        .json("kms", "TrentService.CreateKey", serde_json::json!({}))
+        .await;
+    let key_id = created["KeyMetadata"]["KeyId"].as_str().unwrap();
+    let kms = emulator.proxy().await.kms();
+
+    let encrypted = kms
+        .encrypt()
+        .key_id(key_id)
+        .plaintext(aws_sdk_kms::primitives::Blob::new("secret"))
+        .send()
+        .await
+        .expect("the identity policy allows kms:Encrypt");
+    let ciphertext = encrypted.ciphertext_blob().unwrap().clone();
+
+    let error = kms
+        .decrypt()
+        .key_id(key_id)
+        .ciphertext_blob(ciphertext)
+        .send()
+        .await
+        .expect_err("kms:Decrypt is not allowed");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+    assert!(error.message().unwrap().contains("kms:Decrypt"));
+}
+
+/// Lambda speaks restJson1, so the operation is found by method and path.
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn lambda_is_routed_by_path_through_a_derived_mapping() {
+    let emulator = Emulator::from_env();
+    let lambda = emulator.proxy().await.lambda();
+
+    lambda
+        .list_functions()
+        .send()
+        .await
+        .expect("the identity policy allows lambda:ListFunctions");
+
+    let error = lambda
+        .get_function()
+        .function_name("iam-proxy-reports")
+        .send()
+        .await
+        .expect_err("lambda:GetFunction is not allowed");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+    assert!(error.message().unwrap().contains(
+        "lambda:GetFunction on resource: \
+         arn:aws:lambda:us-east-1:000000000000:function:iam-proxy-reports"
+    ));
+}

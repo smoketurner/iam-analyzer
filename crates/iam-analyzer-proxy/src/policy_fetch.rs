@@ -24,6 +24,8 @@ pub enum PolicyLocation {
     },
     /// The resource-based policy of a DynamoDB table or stream.
     DynamoDb { region: String, arn: String },
+    /// The default key policy of a KMS key.
+    KmsKey { region: String, arn: String },
 }
 
 impl PolicyLocation {
@@ -49,6 +51,14 @@ impl PolicyLocation {
                 name: arn.resource.clone(),
             }),
             "dynamodb" => Self::dynamodb(&arn, concrete),
+            "kms" => arn
+                .resource
+                .strip_prefix("key/")
+                .filter(|id| concrete(id))
+                .map(|_| Self::KmsKey {
+                    region: arn.region.clone(),
+                    arn: resource.to_string(),
+                }),
             _ => None,
         }
     }
@@ -90,6 +100,7 @@ impl PolicyLocation {
             Self::S3Bucket { bucket } => format!("bucket policy of {bucket} (from the upstream)"),
             Self::SqsQueue { name, .. } => format!("queue policy of {name} (from the upstream)"),
             Self::DynamoDb { arn, .. } => format!("resource policy of {arn} (from the upstream)"),
+            Self::KmsKey { arn, .. } => format!("key policy of {arn} (from the upstream)"),
         }
     }
 }
@@ -221,6 +232,7 @@ impl<'a> PolicyFetcher<'a> {
                 name,
             } => self.queue_policy(region, account, name).await?,
             PolicyLocation::DynamoDb { region, arn } => self.dynamodb_policy(region, arn).await?,
+            PolicyLocation::KmsKey { region, arn } => self.kms_key_policy(region, arn).await?,
         };
         json.map(|json| {
             PolicyLoader::new()
@@ -368,9 +380,41 @@ impl<'a> PolicyFetcher<'a> {
         }
     }
 
-    /// Call an AWS JSON 1.0 operation, as both API references show it:
-    /// `POST /` with `X-Amz-Target` and
-    /// `Content-Type: application/x-amz-json-1.0`.
+    /// `GetKeyPolicy`.
+    ///
+    /// > Gets a key policy attached to the specified KMS key.
+    ///
+    /// > KeyId ... Specify the key ID or key ARN of the KMS key.
+    ///
+    /// > PolicyName: Specifies the name of the key policy. If no policy name
+    /// > is specified, the default value is default.
+    ///
+    /// > NotFoundException: The request was rejected because the specified
+    /// > entity or resource could not be found.
+    ///
+    /// <https://docs.aws.amazon.com/kms/latest/APIReference/API_GetKeyPolicy.html>
+    async fn kms_key_policy(&self, region: &str, arn: &str) -> Result<Option<String>, FetchError> {
+        let reply = self
+            .json(
+                "kms:GetKeyPolicy",
+                region,
+                "kms",
+                "TrentService.GetKeyPolicy",
+                serde_json::json!({ "KeyId": arn }),
+            )
+            .await?;
+        if reply.is_success() {
+            return Ok(reply.json()["Policy"].as_str().map(str::to_string));
+        }
+        match reply.json_error_code() {
+            Some(code) if code == "NotFoundException" => Ok(None),
+            code => Err(reply.unexpected(code)),
+        }
+    }
+
+    /// Call an AWS JSON operation, as the API references show it: `POST /`
+    /// with `X-Amz-Target` and a JSON content type (`1.1` for AWS KMS,
+    /// `1.0` for the others).
     async fn json(
         &self,
         operation: &'static str,
@@ -383,7 +427,13 @@ impl<'a> PolicyFetcher<'a> {
             .method(Method::POST)
             .uri("/")
             .header("x-amz-target", target)
-            .header("content-type", "application/x-amz-json-1.0")
+            .header(
+                "content-type",
+                match service {
+                    "kms" => "application/x-amz-json-1.1",
+                    _ => "application/x-amz-json-1.0",
+                },
+            )
             .body(body.to_string().into_bytes())
             .map_err(|e| FetchError::Unreachable(e.to_string()))?;
         self.call(operation, request, region, service).await

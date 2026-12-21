@@ -102,9 +102,11 @@ impl Server {
                 Outcome::Forwarded {
                     principal_arn,
                     operation,
+                    mapping,
                 } => {
                     eprintln!(
-                        "ALLOW {operation} {line} as {principal_arn} -> {}",
+                        "ALLOW {operation} ({}) {line} as {principal_arn} -> {}",
+                        mapping.as_str(),
                         response.status()
                     );
                 }

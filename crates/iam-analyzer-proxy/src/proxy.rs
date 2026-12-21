@@ -3,7 +3,7 @@
 use std::net::IpAddr;
 
 use http::{Request, Response};
-use iam_analyzer_resolve::{CredentialScope, HttpRequest, ResolveError, Resolver, Service};
+use iam_analyzer_resolve::{CredentialScope, HttpRequest, Mapping, ResolveError, Resolver};
 
 use crate::authorize::{Authorizer, ConnectionFacts};
 use crate::config::ProxyConfig;
@@ -24,6 +24,9 @@ pub enum Outcome {
     Forwarded {
         principal_arn: String,
         operation: String,
+        /// Whether the request's actions and resources came from a
+        /// hand-written mapping or a derived one.
+        mapping: Mapping,
     },
     /// Answered by the proxy with an error.
     Rejected { code: &'static str, message: String },
@@ -37,12 +40,17 @@ pub struct Proxy {
     authorizer: Authorizer,
     upstream: Upstream,
     fetch_resource_policies: bool,
+    derived_mappings: bool,
     s3_endpoint_host: Option<String>,
     secure_transport: bool,
     max_body_bytes: usize,
 }
 
 impl Proxy {
+    /// The header on every forwarded response that says how the request
+    /// was mapped to IAM actions and resources: `verified` or `derived`.
+    pub const MAPPING_HEADER: &'static str = "x-iam-analyzer-proxy-mapping";
+
     /// Build a proxy from its configuration, loading every policy file.
     pub fn new(config: &ProxyConfig) -> Result<Self, ProxyError> {
         Ok(Self {
@@ -51,6 +59,7 @@ impl Proxy {
             authorizer: Authorizer::new(),
             upstream: Self::upstream(config)?,
             fetch_resource_policies: config.fetch_resource_policies,
+            derived_mappings: config.derived_mappings,
             s3_endpoint_host: config.s3_endpoint_host.clone(),
             secure_transport: config.secure_transport,
             max_body_bytes: config.max_body_bytes,
@@ -108,7 +117,13 @@ impl Proxy {
         let request = HttpRequest::from(request);
         match self.check(&request, source_ip).await {
             Ok((outcome, scope)) => {
-                let response = self.upstream.forward(request.into_http(), &scope).await;
+                let mut response = self.upstream.forward(request.into_http(), &scope).await;
+                if let Outcome::Forwarded { mapping, .. } = &outcome {
+                    response.headers_mut().insert(
+                        Self::MAPPING_HEADER,
+                        http::HeaderValue::from_static(mapping.as_str()),
+                    );
+                }
                 (response, outcome)
             }
             Err(rejection) => {
@@ -131,8 +146,7 @@ impl Proxy {
             let format = ErrorFormat::for_request(request, None);
             Rejection::new(RejectionKind::InvalidSignature, format, e.to_string())
         })?;
-        let service = Service::from_signing_name(scope.service());
-        let format = ErrorFormat::for_request(request, service);
+        let format = ErrorFormat::for_request(request, Some(scope.service()));
         let reject = |kind, message: String| Rejection::new(kind, format, message);
 
         let identity = self.identities.get(scope.access_key_id()).ok_or_else(|| {
@@ -161,6 +175,7 @@ impl Proxy {
         let s3_host = self.s3_endpoint_host.as_deref().unwrap_or(request.host());
         let resolved = Resolver::new()
             .with_s3_endpoint_host(s3_host)
+            .with_derived_mappings(self.derived_mappings)
             .resolve(request, identity.caller())
             .map_err(|e: ResolveError| {
                 reject(
@@ -211,9 +226,10 @@ impl Proxy {
             principal_arn: identity.principal_arn().to_string(),
             operation: format!(
                 "{}:{}",
-                resolved.service().signing_name(),
+                resolved.operation().signing_name(),
                 resolved.operation().name()
             ),
+            mapping: resolved.mapping(),
         };
         Ok((outcome, scope))
     }

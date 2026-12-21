@@ -1,17 +1,92 @@
 //! The services and wire protocols the resolver understands.
 
+use crate::catalog::Catalog;
+use crate::dynamodb::DynamoDbOperation;
+use crate::request::HttpRequest;
+use crate::s3::S3Operation;
+use crate::sqs::SqsOperation;
+
 /// A wire protocol, as declared on the service shape of the public Smithy
 /// models (<https://github.com/aws/api-models-aws>).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
 pub enum Protocol {
     /// `aws.protocols#restXml`: the operation is identified by HTTP method,
     /// path and query string.
+    #[serde(rename = "restXml")]
     RestXml,
+    /// `aws.protocols#restJson1`: identified like restXml, with JSON bodies.
+    #[serde(rename = "restJson1")]
+    RestJson1,
     /// `aws.protocols#awsJson1_0`: the operation is named in `X-Amz-Target`.
+    #[serde(rename = "awsJson1_0")]
     AwsJson1_0,
+    /// `aws.protocols#awsJson1_1`: as awsJson1_0, with another content type.
+    #[serde(rename = "awsJson1_1")]
+    AwsJson1_1,
     /// `aws.protocols#awsQuery`: the operation is named in the `Action`
     /// parameter.
+    #[serde(rename = "awsQuery")]
     AwsQuery,
+    /// `aws.protocols#ec2Query`: as awsQuery, with EC2's parameter names.
+    #[serde(rename = "ec2Query")]
+    Ec2Query,
+    /// `smithy.protocols#rpcv2Cbor`: the operation is named in the path,
+    /// `/service/{service}/operation/{operation}`, with CBOR bodies.
+    #[serde(rename = "rpcv2Cbor")]
+    RpcV2Cbor,
+}
+
+impl Protocol {
+    /// True for the protocols that name the operation in `X-Amz-Target`.
+    pub fn is_json(self) -> bool {
+        matches!(self, Self::AwsJson1_0 | Self::AwsJson1_1)
+    }
+
+    /// True for the protocols that identify the operation by method and
+    /// path.
+    pub fn is_rest(self) -> bool {
+        matches!(self, Self::RestXml | Self::RestJson1)
+    }
+
+    /// True if the request says it is in the rpcv2Cbor protocol:
+    ///
+    /// > Every request for the rpcv2Cbor protocol MUST contain a
+    /// > Smithy-Protocol header with the value of rpc-v2-cbor.
+    ///
+    /// <https://smithy.io/2.0/additional-specs/protocols/smithy-rpc-v2-cbor.html>
+    pub fn is_rpc_v2_cbor(request: &HttpRequest) -> bool {
+        request.header("smithy-protocol") == Some("rpc-v2-cbor")
+    }
+
+    /// The protocol a request to the service signing as `signing_name` is
+    /// written in, judged from the request and the protocols the service's
+    /// model declares. `None` if the catalog does not know the service.
+    pub fn of_request(
+        catalog: &Catalog,
+        request: &HttpRequest,
+        signing_name: &str,
+    ) -> Option<Self> {
+        let declared: Vec<Protocol> = catalog
+            .signed_as(signing_name)
+            .iter()
+            .flat_map(|service| service.protocols().iter().copied())
+            .collect();
+        let json = declared.iter().copied().find(|p| p.is_json());
+        let query = declared.iter().copied().find(|p| p.is_query());
+        let rest = declared.iter().copied().find(|p| p.is_rest());
+        if request.header("x-amz-target").is_some() {
+            json.or(Some(Self::AwsJson1_0))
+        } else if Self::is_rpc_v2_cbor(request) {
+            Some(Self::RpcV2Cbor)
+        } else {
+            rest.or(query).or(json)
+        }
+    }
+
+    /// True for the protocols that name the operation in `Action`.
+    pub fn is_query(self) -> bool {
+        matches!(self, Self::AwsQuery | Self::Ec2Query)
+    }
 }
 
 /// A supported AWS service.
@@ -34,6 +109,15 @@ impl Service {
 
     /// The SigV4 signing name. For these three services it equals the ARN
     /// namespace (`aws.api#service` `arnNamespace`) and the IAM action prefix.
+    /// True if this crate has a hand-written mapping for the operation.
+    pub fn maps(self, operation: &str) -> bool {
+        match self {
+            Service::S3 => S3Operation::ALL.iter().any(|op| op.name() == operation),
+            Service::DynamoDb => DynamoDbOperation::from_name(operation).is_some(),
+            Service::Sqs => SqsOperation::from_name(operation).is_some(),
+        }
+    }
+
     pub fn signing_name(self) -> &'static str {
         match self {
             Service::S3 => "s3",

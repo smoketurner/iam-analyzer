@@ -16,7 +16,8 @@ security boundary for real AWS credentials.
    looked up in the configuration and the SigV4 signature is checked by
    signing the request again with AWS's own signer (`aws-sigv4`).
 2. **Resolve.** `iam-analyzer-resolve` turns the request into the IAM
-   actions, resource ARNs and condition keys it needs.
+   actions, resource ARNs and condition keys it needs. See
+   [Which requests it understands](#which-requests-it-understands).
 3. **Evaluate.** `iam-analyzer` evaluates each action against the caller's
    policies. Every action must be allowed.
 4. **Forward or reject.** Allowed requests go to the upstream with their
@@ -75,6 +76,22 @@ List a bucket and its objects as two ARNs, as above: a bucket policy covers
 both. An S3 ARN has no account ID, so set `account` in the resource context
 when it matters whether the bucket is in the caller's account.
 
+### Which requests it understands
+
+Requests of any AWS service, in two tiers:
+
+- **Verified:** 39 operations of S3, DynamoDB and SQS, mapped by hand from
+  AWS documentation.
+- **Derived:** most other operations of every service, mapped from AWS's
+  published service data. The action is AWS's; the resource ARN is built by
+  matching request fields to ARN variables by name, and service-specific
+  condition keys are not set, so a derived answer can be wrong where a
+  verified one is not. `iam-analyzer-resolve`'s README lists how.
+
+Every forwarded response carries `x-iam-analyzer-proxy-mapping: verified` or
+`derived`, and the log line for each allowed request says the same. Set
+`derived_mappings: false` to reject everything without a verified mapping.
+
 ### Resource policies stored in the upstream
 
 A policy that test code attaches at run time (`PutBucketPolicy`, the SQS
@@ -87,6 +104,7 @@ and evaluates it for the real caller:
 | S3 bucket and its objects | `GetBucketPolicy` |
 | SQS queue | `GetQueueUrl`, then `GetQueueAttributes` for `Policy` |
 | DynamoDB table, its indexes, or a stream | `GetResourcePolicy` |
+| KMS key | `GetKeyPolicy` (the `default` policy) |
 
 - A resource whose `resources` entry lists `resource_policies` uses those and
   is not read from the upstream.
@@ -111,6 +129,7 @@ Optional top-level settings:
 |---|---|---|
 | `upstream_credentials` | a detected emulator's, else none | Credentials to sign forwarded requests with. See [Upstream signing](#upstream-signing). |
 | `upstream_ca_bundle` | a detected emulator's, else none | PEM file of extra root certificates to trust for an HTTPS upstream. |
+| `derived_mappings` | `true` | Resolve requests without a hand-written mapping from AWS's service data. See [Which requests it understands](#which-requests-it-understands). |
 | `fetch_resource_policies` | `true` | Read resource-based policies from the upstream. See [Resource policies stored in the upstream](#resource-policies-stored-in-the-upstream). |
 | `s3_endpoint_host` | the request's own host | Host that is the S3 endpoint. Set it to use virtual-hosted-style bucket addressing; by default every S3 request is read as path-style. |
 | `secure_transport` | `true` | Value of `aws:SecureTransport`. The proxy listens on plain HTTP, so this states what the real request would use. |
@@ -224,12 +243,18 @@ version.
 Every response the proxy generates itself carries the header
 `x-iam-analyzer-proxy: rejected`.
 
-| Case | S3 | DynamoDB, SQS (JSON) | SQS (query) |
-|---|---|---|---|
-| Policies deny | `AccessDenied` 403 | `AccessDeniedException` 400 | `AccessDeniedException` 400 |
-| Unknown access key | `InvalidAccessKeyId` 403 | `UnrecognizedClientException` 400 | `InvalidClientTokenId` 403 |
-| Bad signature | `SignatureDoesNotMatch` 403 | `UnrecognizedClientException` 400 | `AccessDeniedException` 400 |
-| Request not supported by the resolver | `NotImplemented` 501 | `AccessDeniedException` 400 | `AccessDeniedException` 400 |
+The format follows the protocol of the service the request is signed for:
+
+| Case | S3 | awsJson (DynamoDB, SQS, KMS, ...) | awsQuery, ec2Query, other restXml | restJson1, rpcv2Cbor (Lambda, ...) |
+|---|---|---|---|---|
+| Policies deny | `AccessDenied` 403 | `AccessDeniedException` 400 | `AccessDeniedException` 400 | `AccessDeniedException` 403 |
+| Unknown access key | `InvalidAccessKeyId` 403 | `UnrecognizedClientException` 400 | `InvalidClientTokenId` 403 | `AccessDeniedException` 403 |
+| Bad signature | `SignatureDoesNotMatch` 403 | `UnrecognizedClientException` 400 | `AccessDeniedException` 400 | `AccessDeniedException` 403 |
+| Request not supported by the resolver | `NotImplemented` 501 | `AccessDeniedException` 400 | `AccessDeniedException` 400 | `AccessDeniedException` 403 |
+
+The codes were chosen from the S3, DynamoDB and SQS error lists. For other
+services they are the proxy's choice: each service documents its own codes,
+and the proxy does not carry a list per service.
 
 The access denied message follows the format in the IAM User Guide, for
 example `User: arn:aws:iam::123456789012:user/alice is not authorized to
@@ -242,7 +267,7 @@ Sources:
 - DynamoDB: <https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Programming.Errors.html>
 - SQS: <https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/CommonErrors.html>
 - Message format: <https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html>
-- Wire formats: the Smithy restXml, awsJson1_0 and awsQuery protocol specifications.
+- Wire formats: the Smithy restXml, restJson1, awsJson1_0, awsQuery and rpcv2Cbor protocol specifications.
 
 Two rows are the proxy's choice, not documented AWS behavior: SQS names no
 error code for a signature that does not match, and "not supported by the
@@ -250,12 +275,18 @@ resolver" is the proxy failing closed where AWS would process the request.
 
 ## Known gaps
 
-- **Fetched resource policies** cover S3 buckets, SQS queues and DynamoDB
-  tables and streams only, and are read on every request with no cache.
+- **Fetched resource policies** cover S3 buckets, SQS queues, DynamoDB
+  tables and streams and KMS keys only, and are read on every request with
+  no cache. Other resource-based policies (Lambda permissions, SNS topic
+  policies, role trust policies) come from the `resources` config or not at
+  all.
+- **KMS grants** are not read, and a key named by alias is rejected because
+  the request does not say which key it is.
 - **The upstream's own checks still apply.** AWS Emulator evaluates a bucket
   policy itself, for the user its keys belong to, and can deny a request the
   proxy allowed.
-- **Operations.** Only those `iam-analyzer-resolve` supports; see its README.
+- **Operations.** About 1,000 operations have no single IAM action in AWS's
+  data and are rejected; see `iam-analyzer-resolve`'s README.
 - **Presigned URLs** (signature in the query string) and **SigV4A** are
   rejected.
 - **Temporary credentials.** Session tokens are not modeled.

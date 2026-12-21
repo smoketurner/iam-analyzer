@@ -86,7 +86,9 @@ impl Harness {
 
     fn new() -> Self {
         Self {
-            resolver: Resolver::new(),
+            // These tests pin the hand-written mappings; derived mappings
+            // are covered in `derived_tests.rs`.
+            resolver: Resolver::new().with_derived_mappings(false),
             caller: Caller::new(Partition::Aws, "123456789012"),
         }
     }
@@ -165,6 +167,7 @@ fn services_match_their_smithy_service_shapes() {
                 Protocol::RestXml => &["aws.protocols#restXml"],
                 Protocol::AwsJson1_0 => &["aws.protocols#awsJson1_0"],
                 Protocol::AwsQuery => &["aws.protocols#awsQueryCompatible"],
+                other => panic!("{service:?} is not hand-mapped in {other:?}"),
             };
             assert!(
                 traits.iter().all(|t| protocols.contains(t)),
@@ -232,6 +235,7 @@ fn every_other_s3_operation_is_rejected() {
     let operations = data.smithy(Service::S3)["operations"].as_object().unwrap();
     assert!(operations.len() > 100);
 
+    let mut misrouted_checked = 0;
     for (name, model) in operations {
         // ListDirectoryBuckets is `GET /`, like ListBuckets, but on another
         // endpoint: "The HTTP Host header syntax is
@@ -272,7 +276,30 @@ fn every_other_s3_operation_is_rejected() {
             "{name} ({} {target}) resolved as {result:?}",
             method.as_str()
         );
+
+        // With derived mappings the request may resolve, but only as the
+        // operation it is: never as a neighbour on the same path.
+        let mut request = HttpRequest::new(method.clone(), Harness::S3_HOST, &target);
+        for (header, value) in &headers {
+            request = request.with_header(header, *value);
+        }
+        let derived =
+            Resolver::new().resolve(&Harness::sign(request, Service::S3), &harness.caller);
+        match derived {
+            Ok(resolved) => {
+                assert_eq!(resolved.operation().name(), name.as_str(), "{target}");
+                misrouted_checked += 1;
+            }
+            Err(error) => assert!(
+                matches!(error, ResolveError::Unsupported(_)),
+                "{name}: {error}"
+            ),
+        }
     }
+    assert!(
+        misrouted_checked > 50,
+        "only {misrouted_checked} S3 operations derived"
+    );
 }
 
 #[test]

@@ -18,7 +18,12 @@ If no decisive AWS sentence exists, do not change the behavior. The one exceptio
 
 ## Resolver Rules (`crates/iam-analyzer-resolve`)
 
-The source-of-truth rule above applies to every operation-to-action mapping, ARN binding and condition key the resolver encodes. In addition:
+The resolver has two tiers, and every result is labeled with the one that produced it (`Mapping::Verified` or `Mapping::Derived`):
+
+- **Verified** mappings are hand-written (`s3.rs`, `dynamodb.rs`, `sqs.rs`). The source-of-truth rule above applies to every operation-to-action mapping, ARN binding and condition key they encode.
+- **Derived** mappings (`derived.rs`) are generated from AWS's Smithy models and Service Reference into `data/catalog.json` by `data/generate.py`, and cover every other service. They match request members to ARN variables by name, which is a labeled assumption. They are on by default. Improve them in the generator, never by editing `catalog.json`.
+
+A verified mapping always wins, and a derived mapping never stands in for a variant a verified mapping refuses. For verified mappings:
 
 - **Fail closed.** An operation, query parameter or `x-amz-*` header whose IAM effect has no quoted AWS sentence returns `ResolveError::Unsupported`. Never resolve it as the nearest supported operation.
 - `AuthorizedActions` in the Service Reference is the set of actions an operation *can* be checked against, not the set a request needs. Use it alone only when it has exactly one entry; otherwise quote the API Reference.
@@ -33,7 +38,7 @@ Model the domain with structs, enums and named types, and put behavior in `impl`
 The repository is a Cargo workspace. Member crates live under `crates/`:
 
 - **`crates/iam-analyzer/`** - the library and CLI. Paths such as `src/eval/` and `tests/fixtures/` elsewhere in this file are relative to this directory.
-- **`crates/iam-analyzer-resolve/`** - library that turns an AWS wire request (S3, DynamoDB, SQS) into IAM actions, resource ARNs and condition keys. See its `README.md` for the supported operations, the sources of each mapping and the known gaps.
+- **`crates/iam-analyzer-resolve/`** - library that turns an AWS wire request of any service into IAM actions, resource ARNs and condition keys: hand-written mappings for S3, DynamoDB and SQS, generated ones for the rest. See its `README.md` for the supported operations, the sources of each mapping and the known gaps.
 - **`crates/iam-analyzer-proxy/`** - HTTP proxy that verifies SigV4, resolves and evaluates each request, and forwards it to an AWS-compatible endpoint only when allowed. See its `README.md` for the config format, error responses and known gaps.
 
 `examples/` (demo scripts and context files) and the shared `target/` directory stay at the repository root.

@@ -53,6 +53,28 @@ impl SdkClients {
         aws_sdk_dynamodb::Client::from_conf(config)
     }
 
+    /// A KMS client signing with the test identity's keys.
+    pub fn kms(&self) -> aws_sdk_kms::Client {
+        let config = aws_sdk_kms::Config::builder()
+            .behavior_version(BehaviorVersion::latest())
+            .region(Region::new("us-east-1"))
+            .credentials_provider(Self::credentials(ACCESS_KEY, SECRET_KEY))
+            .endpoint_url(&self.endpoint)
+            .build();
+        aws_sdk_kms::Client::from_conf(config)
+    }
+
+    /// A Lambda client signing with the test identity's keys.
+    pub fn lambda(&self) -> aws_sdk_lambda::Client {
+        let config = aws_sdk_lambda::Config::builder()
+            .behavior_version(BehaviorVersion::latest())
+            .region(Region::new("us-east-1"))
+            .credentials_provider(Self::credentials(ACCESS_KEY, SECRET_KEY))
+            .endpoint_url(&self.endpoint)
+            .build();
+        aws_sdk_lambda::Client::from_conf(config)
+    }
+
     /// An SQS client signing with the test identity's keys.
     pub fn sqs(&self) -> aws_sdk_sqs::Client {
         let config = aws_sdk_sqs::Config::builder()

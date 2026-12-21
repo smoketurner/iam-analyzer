@@ -18,7 +18,9 @@ use http_body_util::{BodyExt, Full};
 use hyper::body::{Bytes, Incoming};
 use hyper::service::service_fn;
 use hyper_util::rt::TokioIo;
-use iam_analyzer_proxy::{Proxy, ProxyConfig, Server, SignedRequest};
+use iam_analyzer_proxy::{
+    Proxy, ProxyConfig, Server, SignedRequest, Upstream, UpstreamCredentials,
+};
 use iam_analyzer_resolve::{CredentialScope, HttpRequest};
 use support::{ACCESS_KEY, SECRET_KEY, SdkClients};
 use tokio::net::TcpListener;
@@ -144,6 +146,12 @@ impl FakeUpstream {
                         serde_json::json!({ "Attributes": { "Policy": policy } }).to_string(),
                     ),
                     None => reply(200, "{}".to_string()),
+                })
+            }
+            Some("TrentService.GetKeyPolicy") => {
+                Some(match policies.get(body["KeyId"].as_str().unwrap()) {
+                    Some(policy) => reply(200, serde_json::json!({ "Policy": policy }).to_string()),
+                    None => json_error("NotFoundException"),
                 })
             }
             Some("DynamoDB_20120810.GetResourcePolicy") => {
@@ -276,6 +284,14 @@ impl Harness {
     fn sqs(&self) -> aws_sdk_sqs::Client {
         SdkClients::new(&self.endpoint).sqs()
     }
+
+    fn kms(&self) -> aws_sdk_kms::Client {
+        SdkClients::new(&self.endpoint).kms()
+    }
+
+    fn lambda(&self) -> aws_sdk_lambda::Client {
+        SdkClients::new(&self.endpoint).lambda()
+    }
 }
 
 #[tokio::test]
@@ -402,20 +418,149 @@ async fn s3_unknown_access_key_is_invalid_access_key_id() {
 }
 
 #[tokio::test]
-async fn s3_unsupported_operation_fails_closed() {
+async fn s3_unsupported_variant_fails_closed() {
     let harness = Harness::start().await;
-    // GetObjectAcl is not resolved, so it must not be forwarded even though
-    // the policy allows s3:GetObject on this key.
+    // GetObject with a versionId needs another action than GetObject, and
+    // the resolver has no mapping for it, so it must not be forwarded even
+    // though the policy allows s3:GetObject on this key.
     let error = harness
         .s3()
-        .get_object_acl()
+        .head_object()
         .bucket("allowed-bucket")
         .key("file.txt")
+        .version_id("3")
         .send()
         .await
         .expect_err("rejected");
-    assert_eq!(error.code(), Some("NotImplemented"));
+    assert_eq!(error.raw_response().unwrap().status().as_u16(), 501);
     assert!(harness.upstream.forwarded().is_empty());
+}
+
+const KEY_ID: &str = "11111111-2222-3333-4444-555555555555";
+const KEY_ARN: &str = "arn:aws:kms:us-east-1:123456789012:key/11111111-2222-3333-4444-555555555555";
+
+/// The default key policy, which lets IAM policies in the account grant
+/// access to the key.
+const KEY_POLICY: &str = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow",
+    "Principal":{"AWS":"arn:aws:iam::123456789012:root"},"Action":"kms:*","Resource":"*"}]}"#;
+
+/// KMS has no hand-written mapping: the action and the key's ARN come from
+/// the catalog.
+#[tokio::test]
+async fn kms_is_authorized_through_a_derived_mapping() {
+    let harness = Harness::start().await;
+    harness.upstream.attach(KEY_ARN, KEY_POLICY);
+    harness
+        .kms()
+        .encrypt()
+        .key_id(KEY_ID)
+        .plaintext(aws_sdk_kms::primitives::Blob::new("secret"))
+        .send()
+        .await
+        .expect("allowed request succeeds");
+    assert_eq!(harness.upstream.forwarded().len(), 1);
+
+    let error = harness
+        .kms()
+        .encrypt()
+        .key_id("99999999-2222-3333-4444-555555555555")
+        .plaintext(aws_sdk_kms::primitives::Blob::new("secret"))
+        .send()
+        .await
+        .expect_err("denied");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+    assert_eq!(
+        error.message(),
+        Some(
+            "User: arn:aws:iam::123456789012:user/alice is not authorized to perform: \
+             kms:Encrypt on resource: \
+             arn:aws:kms:us-east-1:123456789012:key/99999999-2222-3333-4444-555555555555 \
+             because no resource-based policy allows the kms:Encrypt action"
+        )
+    );
+    assert_eq!(harness.upstream.forwarded().len(), 1);
+}
+
+/// Lambda speaks restJson1: the operation is found by method and path, and
+/// a denial is named in the `X-Amzn-Errortype` header.
+#[tokio::test]
+async fn lambda_is_routed_by_path_and_denied_in_rest_json() {
+    let harness = Harness::start().await;
+    harness
+        .lambda()
+        .invoke()
+        .function_name("reports")
+        .send()
+        .await
+        .expect("allowed request succeeds");
+    assert_eq!(harness.upstream.forwarded().len(), 1);
+
+    let error = harness
+        .lambda()
+        .invoke()
+        .function_name("billing")
+        .send()
+        .await
+        .expect_err("denied");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+    let response = error.raw_response().unwrap();
+    assert_eq!(response.status().as_u16(), 403);
+    assert_eq!(
+        response.headers().get("x-amzn-errortype"),
+        Some("AccessDeniedException")
+    );
+    assert!(error.message().unwrap().contains(
+        "lambda:InvokeFunction on resource: arn:aws:lambda:us-east-1:123456789012:function:billing"
+    ));
+    assert_eq!(harness.upstream.forwarded().len(), 1);
+}
+
+#[tokio::test]
+async fn derived_mappings_can_be_turned_off() {
+    let harness = Harness::start_full("derived_mappings: false\n", "").await;
+    let error = harness
+        .kms()
+        .encrypt()
+        .key_id(KEY_ID)
+        .plaintext(aws_sdk_kms::primitives::Blob::new("secret"))
+        .send()
+        .await
+        .expect_err("rejected");
+    assert!(error.message().unwrap().contains("cannot authorize"));
+    assert!(harness.upstream.forwarded().is_empty());
+}
+
+/// Every forwarded response says how the request was mapped.
+#[tokio::test]
+async fn forwarded_responses_name_the_mapping() {
+    let harness = Harness::start().await;
+    harness.upstream.attach(KEY_ARN, KEY_POLICY);
+    let client = Upstream::new(&harness.endpoint).unwrap();
+    let alice = UpstreamCredentials::from_keys(ACCESS_KEY, SECRET_KEY.to_string().into());
+
+    let encrypt = Request::post("/")
+        .header("x-amz-target", "TrentService.Encrypt")
+        .header("content-type", "application/x-amz-json-1.1")
+        .body(format!(r#"{{"KeyId":"{KEY_ID}","Plaintext":"c2VjcmV0"}}"#).into_bytes())
+        .unwrap();
+    let response = client
+        .call(encrypt, "us-east-1", "kms", &alice)
+        .await
+        .unwrap();
+    assert_eq!(response.status().as_u16(), 200);
+    assert_eq!(response.headers()[Proxy::MAPPING_HEADER], "derived");
+
+    let get_item = Request::post("/")
+        .header("x-amz-target", "DynamoDB_20120810.GetItem")
+        .header("content-type", "application/x-amz-json-1.0")
+        .body(br#"{"TableName":"orders","Key":{"id":{"S":"1"}}}"#.to_vec())
+        .unwrap();
+    let response = client
+        .call(get_item, "us-east-1", "dynamodb", &alice)
+        .await
+        .unwrap();
+    assert_eq!(response.status().as_u16(), 200);
+    assert_eq!(response.headers()[Proxy::MAPPING_HEADER], "verified");
 }
 
 #[tokio::test]

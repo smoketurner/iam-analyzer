@@ -18,6 +18,18 @@
       "Effect": "Allow",
       "Action": ["sqs:SendMessage", "sqs:ReceiveMessage"],
       "Resource": "arn:aws:sqs:us-east-1:000000000000:iam-proxy-allowed-*"
+    },
+    {
+      "Sid": "EncryptOnly",
+      "Effect": "Allow",
+      "Action": "kms:Encrypt",
+      "Resource": "arn:aws:kms:us-east-1:000000000000:key/*"
+    },
+    {
+      "Sid": "ListFunctions",
+      "Effect": "Allow",
+      "Action": "lambda:ListFunctions",
+      "Resource": "*"
     }
   ]
 }
