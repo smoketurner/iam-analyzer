@@ -248,18 +248,94 @@ impl Emulator {
             .to_string()
     }
 
-    /// Start a proxy in front of the emulator, told where the emulator's
-    /// files are, and return clients for it.
-    async fn proxy(&self) -> SdkClients {
+    /// Upstream settings that tell the proxy where the emulator's files are.
+    fn upstream_settings(&self) -> String {
         let credentials = match &self.credentials_file {
             Some(file) => format!("upstream_credentials:\n  file: {}\n", file.display()),
             None => String::new(),
         };
-        self.proxy_with(&format!(
+        format!(
             "upstream_ca_bundle: {}\n{credentials}",
             self.ca_bundle.display()
-        ))
-        .await
+        )
+    }
+
+    /// Start a proxy in front of the emulator, told where the emulator's
+    /// files are, and return clients for it.
+    async fn proxy(&self) -> SdkClients {
+        self.proxy_with(&self.upstream_settings()).await
+    }
+
+    /// Like [`Self::proxy`], with resource policies read from the emulator.
+    async fn fetching_proxy(&self) -> SdkClients {
+        let settings = self.upstream_settings();
+        self.proxy_with(&format!("{settings}fetch_resource_policies: true\n"))
+            .await
+    }
+
+    /// Make sure the IAM user the test identity stands for exists in the
+    /// emulator, which only stores a policy whose principals it knows.
+    async fn create_alice(&self) {
+        let headers = [("content-type", "application/x-www-form-urlencoded")];
+        let body = "Action=CreateUser&UserName=alice&Version=2010-05-08".to_string();
+        let response = self.send("iam", Method::POST, "/", &headers, body).await;
+        let text = String::from_utf8_lossy(response.body());
+        assert!(
+            response.status().is_success() || text.contains("EntityAlreadyExists"),
+            "CreateUser: {} {text}",
+            response.status()
+        );
+    }
+
+    /// A policy with one statement about alice.
+    fn alice_policy(effect: &str, action: &str, resource: &str) -> String {
+        serde_json::json!({
+            "Version": "2012-10-17",
+            "Statement": [{
+                "Effect": effect,
+                "Principal": { "AWS": "arn:aws:iam::000000000000:user/alice" },
+                "Action": action,
+                "Resource": resource
+            }]
+        })
+        .to_string()
+    }
+
+    async fn put_bucket_policy(&self, bucket: &str, policy: String) {
+        let path = format!("/{bucket}?policy");
+        let response = self.send("s3", Method::PUT, &path, &[], policy).await;
+        assert!(
+            response.status().is_success(),
+            "PutBucketPolicy: {} {}",
+            response.status(),
+            String::from_utf8_lossy(response.body())
+        );
+    }
+
+    /// Attach a policy to a table and wait until it can be read back:
+    /// `GetResourcePolicy` is eventually consistent.
+    async fn put_table_policy(&self, table_arn: &str, policy: String) {
+        self.json(
+            "dynamodb",
+            "DynamoDB_20120810.PutResourcePolicy",
+            serde_json::json!({ "ResourceArn": table_arn, "Policy": policy }),
+        )
+        .await;
+        let headers = [
+            ("content-type", "application/x-amz-json-1.0"),
+            ("x-amz-target", "DynamoDB_20120810.GetResourcePolicy"),
+        ];
+        for _ in 0..100 {
+            let body = serde_json::json!({ "ResourceArn": table_arn }).to_string();
+            let response = self
+                .send("dynamodb", Method::POST, "/", &headers, body)
+                .await;
+            if response.status().is_success() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        panic!("the policy of {table_arn} did not become readable");
     }
 
     /// Start a proxy in front of the emulator with these upstream settings
@@ -483,4 +559,114 @@ async fn the_emulator_is_detected_from_the_upstream_url() {
             .as_deref(),
         Some("signed with the located keys"),
     );
+}
+
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn s3_bucket_policy_in_the_emulator_is_enforced_for_the_caller() {
+    let emulator = Emulator::from_env();
+    emulator.create_alice().await;
+    let bucket = emulator.name("iam-proxy-allowed-policy");
+    emulator.create_bucket(&bucket).await;
+    emulator
+        .put_bucket_policy(
+            &bucket,
+            Emulator::alice_policy(
+                "Deny",
+                "s3:PutObject",
+                &format!("arn:aws:s3:::{bucket}/secret/*"),
+            ),
+        )
+        .await;
+    let s3 = emulator.fetching_proxy().await.s3();
+    let put = |key: &'static str| {
+        s3.put_object()
+            .bucket(&bucket)
+            .key(key)
+            .body(ByteStream::from_static(b"data"))
+            .send()
+    };
+
+    put("reports/q4.txt")
+        .await
+        .expect("the bucket policy does not cover this key");
+    let error = put("secret/plan.txt")
+        .await
+        .expect_err("the bucket policy denies alice");
+    assert_eq!(error.code(), Some("AccessDenied"));
+    assert!(
+        error
+            .message()
+            .unwrap()
+            .ends_with("with an explicit deny in a resource-based policy"),
+        "{:?}",
+        error.message()
+    );
+    assert_eq!(emulator.get_object(&bucket, "secret/plan.txt").await, None);
+}
+
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn sqs_queue_policy_in_the_emulator_grants_access() {
+    let emulator = Emulator::from_env();
+    emulator.create_alice().await;
+    // Not a queue the identity policy allows.
+    let name = emulator.name("iam-proxy-shared");
+    let queue_url = emulator.create_queue(&name).await;
+    let sqs = emulator.fetching_proxy().await.sqs();
+    let send = || {
+        sqs.send_message()
+            .queue_url(&queue_url)
+            .message_body("work")
+            .send()
+    };
+
+    let error = send().await.expect_err("no policy allows it yet");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+
+    let policy = Emulator::alice_policy(
+        "Allow",
+        "sqs:SendMessage",
+        &format!("arn:aws:sqs:us-east-1:000000000000:{name}"),
+    );
+    emulator
+        .json(
+            "sqs",
+            "AmazonSQS.SetQueueAttributes",
+            serde_json::json!({ "QueueUrl": queue_url, "Attributes": { "Policy": policy } }),
+        )
+        .await;
+    send().await.expect("the queue policy allows alice");
+    assert_eq!(emulator.message_count(&queue_url).await, "1");
+}
+
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn dynamodb_table_policy_in_the_emulator_is_enforced_for_the_caller() {
+    let emulator = Emulator::from_env();
+    emulator.create_alice().await;
+    let table = emulator.name("iam-proxy-policy");
+    emulator.create_table(&table).await;
+    let table_arn = format!("arn:aws:dynamodb:us-east-1:000000000000:table/{table}");
+    let dynamodb = emulator.fetching_proxy().await.dynamodb();
+    let put = |id: &'static str| {
+        dynamodb
+            .put_item()
+            .table_name(&table)
+            .item("id", AttributeValue::S(id.into()))
+            .send()
+    };
+
+    put("before").await.expect("the identity policy allows it");
+    emulator
+        .put_table_policy(
+            &table_arn,
+            Emulator::alice_policy("Deny", "dynamodb:PutItem", &table_arn),
+        )
+        .await;
+    let error = put("after")
+        .await
+        .expect_err("the table policy denies alice");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+    assert!(emulator.get_item(&table, "after").await.is_null());
 }

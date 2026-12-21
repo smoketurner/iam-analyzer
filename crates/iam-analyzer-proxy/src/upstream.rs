@@ -17,6 +17,22 @@ use iam_analyzer_resolve::{CredentialScope, HttpRequest};
 use crate::credentials::UpstreamCredentials;
 use crate::error::ProxyError;
 
+/// The region and service a request is signed for.
+#[derive(Debug, Clone, Copy)]
+struct SigningScope<'a> {
+    region: &'a str,
+    service: &'a str,
+}
+
+impl<'a> From<&'a CredentialScope> for SigningScope<'a> {
+    fn from(scope: &'a CredentialScope) -> Self {
+        Self {
+            region: scope.region(),
+            service: scope.service(),
+        }
+    }
+}
+
 /// The AWS-compatible endpoint that allowed requests are sent to.
 #[derive(Debug, Clone)]
 pub struct Upstream {
@@ -149,14 +165,14 @@ impl Upstream {
     /// The headers that sign a request for the upstream.
     fn sign(
         credentials: &UpstreamCredentials,
-        scope: &CredentialScope,
+        scope: SigningScope<'_>,
         method: &Method,
         url: &str,
         headers: &HeaderMap,
         declared_payload: Option<&str>,
         body: &[u8],
     ) -> Result<Vec<(String, String)>, String> {
-        let is_s3 = scope.service() == "s3";
+        let is_s3 = scope.service == "s3";
         let mut signable_headers = Vec::new();
         for (name, value) in headers {
             signable_headers.push((name.as_str(), value.to_str().map_err(|e| e.to_string())?));
@@ -186,8 +202,8 @@ impl Upstream {
         let identity = credentials.signing_identity().into();
         let params = v4::SigningParams::builder()
             .identity(&identity)
-            .region(scope.region())
-            .name(scope.service())
+            .region(scope.region)
+            .name(scope.service)
             .time(SystemTime::now())
             .settings(settings)
             .build()
@@ -230,7 +246,7 @@ impl Upstream {
             }
             signature = Self::sign(
                 credentials,
-                scope,
+                scope.into(),
                 &parts.method,
                 &url,
                 &headers,
@@ -239,13 +255,61 @@ impl Upstream {
             )?;
         }
 
-        let mut outgoing = self.client.request(parts.method, url);
-        for (name, value) in &headers {
+        self.dispatch(parts.method, url, &headers, &signature, body)
+            .await
+    }
+
+    /// Send a request of the proxy's own, such as one that reads a
+    /// resource's policy, and return the upstream's response.
+    ///
+    /// It is signed for `service` in `region` with the upstream credentials
+    /// when there are any. Without them it is signed with `caller`, the
+    /// credentials of the client the proxy is acting for.
+    ///
+    /// ASSUMPTION, not AWS behavior: an upstream without credentials of its
+    /// own does not check signatures, but may still read the service from
+    /// the credential scope, so the request carries a well-formed signature.
+    pub async fn call(
+        &self,
+        request: Request<Vec<u8>>,
+        region: &str,
+        service: &str,
+        caller: &UpstreamCredentials,
+    ) -> Result<Response<Vec<u8>>, String> {
+        let (parts, body) = request.into_parts();
+        let target = parts.uri.path_and_query().map_or("/", |pq| pq.as_str());
+        let url = format!("{}{target}", self.base_url);
+        let credentials = self.credentials.as_ref().unwrap_or(caller);
+        let signature = Self::sign(
+            credentials,
+            SigningScope { region, service },
+            &parts.method,
+            &url,
+            &parts.headers,
+            None,
+            &body,
+        )?;
+        self.dispatch(parts.method, url, &parts.headers, &signature, body)
+            .await
+    }
+
+    /// Send a request with its headers and signature headers, and read the
+    /// whole response.
+    async fn dispatch(
+        &self,
+        method: Method,
+        url: String,
+        headers: &HeaderMap,
+        signature: &[(String, String)],
+        body: Vec<u8>,
+    ) -> Result<Response<Vec<u8>>, String> {
+        let mut outgoing = self.client.request(method, url);
+        for (name, value) in headers {
             if !Self::is_hop_by_hop(name) {
                 outgoing = outgoing.header(name, value);
             }
         }
-        for (name, value) in &signature {
+        for (name, value) in signature {
             outgoing = outgoing.header(name, value);
         }
         let reply = outgoing

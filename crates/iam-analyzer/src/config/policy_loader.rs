@@ -93,11 +93,18 @@ impl<'a> PolicyLoader<'a> {
             source: e,
         })?;
 
-        let policy: Policy = serde_json::from_str(&content)?;
         let name = path
             .file_name()
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_else(|| path.display().to_string());
+        self.parse(name, &content)
+    }
+
+    /// Parse and validate policy JSON that did not come from a file, such
+    /// as a policy read from a service. `name` identifies it in results.
+    pub fn parse(&self, name: impl Into<String>, json: &str) -> Result<NamedPolicy> {
+        let name = name.into();
+        let policy: Policy = serde_json::from_str(json)?;
         self.emit(LoadEvent::Parsed {
             name: &name,
             statements: policy.statement.len(),

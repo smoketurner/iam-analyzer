@@ -8,6 +8,7 @@ use iam_analyzer::{Decision, EvaluationEngine, EvaluationResult, RequestContext}
 use iam_analyzer_resolve::{Permission, ResolvedRequest};
 
 use crate::identity::Identity;
+use crate::policy_fetch::FetchedPolicies;
 use crate::resources::ResourceStore;
 
 /// Facts about a request that the proxy, not the request, supplies.
@@ -108,11 +109,13 @@ impl Authorizer {
     }
 
     /// Allow the request only if every permission it needs is allowed.
-    /// Returns the first permission that is not.
+    /// Returns the first permission that is not. `fetched` holds the
+    /// resource-based policies read from the upstream for this request.
     pub fn authorize(
         &self,
         identity: &Identity,
         resources: &ResourceStore,
+        fetched: &FetchedPolicies,
         resolved: &ResolvedRequest,
         facts: ConnectionFacts,
     ) -> Result<(), Box<Denial>> {
@@ -129,6 +132,9 @@ impl Authorizer {
                     .resource_policies
                     .extend_from_slice(entry.policies());
             }
+            policies
+                .resource_policies
+                .extend(fetched.for_resource(resource).cloned());
 
             // The principal context file goes first, so the configured
             // principal ARN and account below take precedence over it.

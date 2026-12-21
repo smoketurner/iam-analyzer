@@ -4,6 +4,7 @@
 
 mod support;
 
+use std::collections::HashMap;
 use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -32,11 +33,26 @@ struct Received {
     body: Vec<u8>,
 }
 
+impl Received {
+    /// The request as the upstream saw it, to check its signature.
+    fn as_request(&self) -> HttpRequest {
+        let method = Method::from_bytes(self.method.as_bytes()).unwrap();
+        let mut request =
+            HttpRequest::new(method, &self.host, &self.target).with_body(self.body.clone());
+        for (name, value) in self.headers.iter().filter(|(name, _)| name != "host") {
+            request = request.with_header(name, value);
+        }
+        request
+    }
+}
+
 /// An upstream that records requests and answers like an emulator would.
 #[derive(Debug, Clone)]
 struct FakeUpstream {
     address: SocketAddr,
     received: Arc<Mutex<Vec<Received>>>,
+    /// Resource-based policies by bucket name, queue name or table ARN.
+    policies: Arc<Mutex<HashMap<String, String>>>,
 }
 
 impl FakeUpstream {
@@ -45,16 +61,17 @@ impl FakeUpstream {
         let upstream = Self {
             address: listener.local_addr().unwrap(),
             received: Arc::default(),
+            policies: Arc::default(),
         };
-        let received = Arc::clone(&upstream.received);
+        let shared = upstream.clone();
         tokio::spawn(async move {
             loop {
                 let (stream, _) = listener.accept().await.unwrap();
-                let received = Arc::clone(&received);
+                let shared = shared.clone();
                 tokio::spawn(async move {
                     let service = service_fn(move |request| {
-                        let received = Arc::clone(&received);
-                        async move { Ok::<_, Infallible>(Self::answer(&received, request).await) }
+                        let shared = shared.clone();
+                        async move { Ok::<_, Infallible>(shared.answer(request).await) }
                     });
                     let _ = hyper::server::conn::http1::Builder::new()
                         .serve_connection(TokioIo::new(stream), service)
@@ -65,10 +82,81 @@ impl FakeUpstream {
         upstream
     }
 
-    async fn answer(
-        received: &Mutex<Vec<Received>>,
-        request: Request<Incoming>,
-    ) -> Response<Full<Bytes>> {
+    /// Attach a resource-based policy to a bucket (by name), a queue (by
+    /// name) or a table (by ARN).
+    fn attach(&self, resource: &str, policy: &str) {
+        self.policies
+            .lock()
+            .unwrap()
+            .insert(resource.to_string(), policy.to_string());
+    }
+
+    /// The answer to a request that reads a resource's policy, in the
+    /// service's documented shape, or `None` for any other request.
+    fn policy_read(&self, received: &Received) -> Option<Response<Full<Bytes>>> {
+        let policies = self.policies.lock().unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&received.body).unwrap_or_default();
+        let target = received
+            .headers
+            .iter()
+            .find(|(name, _)| name == "x-amz-target")
+            .map(|(_, value)| value.as_str());
+        let reply = |status: u16, body: String| {
+            Response::builder()
+                .status(status)
+                .body(Full::new(Bytes::from(body)))
+                .unwrap()
+        };
+        let json_error = |name: &str| reply(400, format!(r#"{{"__type":"com.amazonaws#{name}"}}"#));
+        match target {
+            None if received.method == "GET" && received.target.ends_with("?policy") => {
+                let bucket = received
+                    .target
+                    .trim_start_matches('/')
+                    .trim_end_matches("?policy");
+                Some(match policies.get(bucket) {
+                    Some(policy) if policy == "BROKEN" => reply(500, "<Error/>".to_string()),
+                    Some(policy) => reply(200, policy.clone()),
+                    None => reply(
+                        404,
+                        "<Error><Code>NoSuchBucketPolicy</Code></Error>".to_string(),
+                    ),
+                })
+            }
+            Some("AmazonSQS.GetQueueUrl") => {
+                let name = body["QueueName"].as_str().unwrap();
+                let account = body["QueueOwnerAWSAccountId"].as_str().unwrap();
+                Some(match name {
+                    "missing" => json_error("QueueDoesNotExist"),
+                    _ => reply(
+                        200,
+                        serde_json::json!({ "QueueUrl": format!("http://fake/{account}/{name}") })
+                            .to_string(),
+                    ),
+                })
+            }
+            Some("AmazonSQS.GetQueueAttributes") if body["AttributeNames"][0] == "Policy" => {
+                let url = body["QueueUrl"].as_str().unwrap();
+                let name = url.rsplit('/').next().unwrap();
+                Some(match policies.get(name) {
+                    Some(policy) => reply(
+                        200,
+                        serde_json::json!({ "Attributes": { "Policy": policy } }).to_string(),
+                    ),
+                    None => reply(200, "{}".to_string()),
+                })
+            }
+            Some("DynamoDB_20120810.GetResourcePolicy") => {
+                Some(match policies.get(body["ResourceArn"].as_str().unwrap()) {
+                    Some(policy) => reply(200, serde_json::json!({ "Policy": policy }).to_string()),
+                    None => json_error("PolicyNotFoundException"),
+                })
+            }
+            _ => None,
+        }
+    }
+
+    async fn answer(&self, request: Request<Incoming>) -> Response<Full<Bytes>> {
         let (parts, body) = request.into_parts();
         let body = body.collect().await.unwrap().to_bytes().to_vec();
         let header = |name: &str| {
@@ -80,7 +168,7 @@ impl FakeUpstream {
                 .to_string()
         };
         let is_json = parts.headers.contains_key("x-amz-target");
-        received.lock().unwrap().push(Received {
+        let received = Received {
             method: parts.method.to_string(),
             target: parts.uri.to_string(),
             host: header("host"),
@@ -95,7 +183,12 @@ impl FakeUpstream {
                 })
                 .collect(),
             body,
-        });
+        };
+        let policy_read = self.policy_read(&received);
+        self.received.lock().unwrap().push(received);
+        if let Some(response) = policy_read {
+            return response;
+        }
         let (content_type, body) = if is_json {
             ("application/x-amz-json-1.0", r#"{"MessageId":"m-1"}"#)
         } else {
@@ -105,6 +198,21 @@ impl FakeUpstream {
             .header("content-type", content_type)
             .body(Full::new(Bytes::from(body)))
             .unwrap()
+    }
+
+    /// The requests that read a resource's policy.
+    fn policy_reads(&self) -> Vec<Received> {
+        let is_read = |received: &Received| self.policy_read(received).is_some();
+        self.received().into_iter().filter(is_read).collect()
+    }
+
+    /// The client requests the proxy forwarded.
+    fn forwarded(&self) -> Vec<Received> {
+        let is_read = |received: &Received| self.policy_read(received).is_some();
+        self.received()
+            .into_iter()
+            .filter(|received| !is_read(received))
+            .collect()
     }
 
     fn received(&self) -> Vec<Received> {
@@ -504,12 +612,7 @@ async fn upstream_credentials_sign_the_forwarded_request() {
     for forwarded in &received {
         let upstream_host = harness.upstream.address.to_string();
         assert_eq!(forwarded.host, upstream_host, "Host is the upstream's");
-        let method = Method::from_bytes(forwarded.method.as_bytes()).unwrap();
-        let mut request = HttpRequest::new(method, &upstream_host, &forwarded.target)
-            .with_body(forwarded.body.clone());
-        for (name, value) in forwarded.headers.iter().filter(|(name, _)| name != "host") {
-            request = request.with_header(name, value);
-        }
+        let request = forwarded.as_request();
         let scope = CredentialScope::from_request(&request).unwrap();
         assert_eq!(scope.access_key_id(), UPSTREAM_KEY);
         let signed = SignedRequest::parse(&request, scope).unwrap();
@@ -640,4 +743,173 @@ async fn vpc_endpoint_policy_limits_every_request() {
         "{:?}",
         error.message()
     );
+}
+
+const FETCH: &str = "fetch_resource_policies: true\n";
+
+/// Like `resources/bucket-policy.json`, as a test would attach it at run
+/// time.
+const ARCHIVE_DENY: &str = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Deny",
+    "Principal":{"AWS":"arn:aws:iam::123456789012:user/alice"},"Action":"s3:GetObject",
+    "Resource":"arn:aws:s3:::allowed-bucket/archive/*"}]}"#;
+
+#[tokio::test]
+async fn fetched_bucket_policy_is_evaluated_for_the_caller() {
+    let harness = Harness::start_full(FETCH, "").await;
+    let get = |key: &'static str| {
+        harness
+            .s3()
+            .get_object()
+            .bucket("allowed-bucket")
+            .key(key)
+            .send()
+    };
+
+    // No bucket policy yet: the upstream answers NoSuchBucketPolicy.
+    get("archive/2019.txt")
+        .await
+        .expect("only the identity policy applies");
+
+    harness.upstream.attach("allowed-bucket", ARCHIVE_DENY);
+    get("reports/q4.txt")
+        .await
+        .expect("the bucket policy does not cover this key");
+    let error = get("archive/2019.txt")
+        .await
+        .expect_err("denied by the bucket policy read from the upstream");
+    assert_eq!(error.code(), Some("AccessDenied"));
+    assert!(
+        error
+            .message()
+            .unwrap()
+            .ends_with("with an explicit deny in a resource-based policy"),
+        "{:?}",
+        error.message()
+    );
+    assert_eq!(harness.upstream.forwarded().len(), 2);
+
+    // The policy is read once per request, path-style, with a signature
+    // made with the caller's keys because the upstream has none of its own.
+    let reads = harness.upstream.policy_reads();
+    assert_eq!(reads.len(), 3);
+    for read in &reads {
+        assert_eq!(read.target, "/allowed-bucket?policy");
+        let request = read.as_request();
+        let scope = CredentialScope::from_request(&request).unwrap();
+        assert_eq!(scope.access_key_id(), ACCESS_KEY);
+        assert_eq!(scope.service(), "s3");
+        SignedRequest::parse(&request, scope)
+            .unwrap()
+            .verify(&request, SECRET_KEY)
+            .expect("the policy read is signed");
+    }
+}
+
+#[tokio::test]
+async fn fetched_queue_policy_grants_same_account_access() {
+    let harness = Harness::start_full(FETCH, "").await;
+    let send = || {
+        harness
+            .sqs()
+            .send_message()
+            .queue_url(format!("{}/123456789012/shared", harness.endpoint))
+            .message_body("work")
+            .send()
+    };
+    let error = send().await.expect_err("no policy allows it yet");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+
+    harness.upstream.attach(
+        "shared",
+        include_str!("fixtures/resources/queue-policy.json"),
+    );
+    send().await.expect("the queue policy allows alice");
+    assert_eq!(harness.upstream.forwarded().len(), 1);
+}
+
+#[tokio::test]
+async fn fetched_table_policy_denies() {
+    let harness = Harness::start_full(FETCH, "").await;
+    let get = || {
+        harness
+            .dynamodb()
+            .get_item()
+            .table_name("orders")
+            .key("id", AttributeValue::S("1".into()))
+            .send()
+    };
+    get().await.expect("the identity policy allows GetItem");
+
+    harness.upstream.attach(
+        "arn:aws:dynamodb:us-east-1:123456789012:table/orders",
+        r#"{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Principal":"*",
+            "Action":"dynamodb:GetItem","Resource":"*"}]}"#,
+    );
+    let error = get().await.expect_err("denied by the table policy");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+    assert_eq!(harness.upstream.forwarded().len(), 1);
+}
+
+#[tokio::test]
+async fn a_policy_that_cannot_be_read_fails_closed() {
+    let harness = Harness::start_full(FETCH, "").await;
+    harness.upstream.attach("allowed-bucket", "BROKEN");
+    let error = harness
+        .s3()
+        .get_object()
+        .bucket("allowed-bucket")
+        .key("reports/q4.txt")
+        .send()
+        .await
+        .expect_err("the bucket policy could not be read");
+    assert!(
+        error
+            .message()
+            .unwrap()
+            .contains("reading a resource policy failed"),
+        "{:?}",
+        error.message()
+    );
+    assert!(harness.upstream.forwarded().is_empty());
+
+    // So does a policy the analyzer does not accept.
+    harness.upstream.attach("allowed-bucket", "not a policy");
+    harness
+        .s3()
+        .get_object()
+        .bucket("allowed-bucket")
+        .key("reports/q4.txt")
+        .send()
+        .await
+        .expect_err("the bucket policy is not valid");
+    assert!(harness.upstream.forwarded().is_empty());
+}
+
+#[tokio::test]
+async fn configured_resource_policies_are_not_fetched() {
+    let harness = Harness::start_full(&format!("{FETCH}{RESOURCES}"), "").await;
+    harness
+        .s3()
+        .get_object()
+        .bucket("allowed-bucket")
+        .key("reports/q4.txt")
+        .send()
+        .await
+        .expect("allowed");
+    assert!(
+        harness.upstream.policy_reads().is_empty(),
+        "the config attaches a policy to this bucket"
+    );
+
+    // Without the setting nothing is read either.
+    let harness = Harness::start().await;
+    harness
+        .s3()
+        .get_object()
+        .bucket("allowed-bucket")
+        .key("reports/q4.txt")
+        .send()
+        .await
+        .expect("allowed");
+    assert!(harness.upstream.policy_reads().is_empty());
 }

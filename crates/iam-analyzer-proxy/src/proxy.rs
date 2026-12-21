@@ -11,6 +11,7 @@ use crate::credentials::UpstreamCredentials;
 use crate::emulator::EmulatorFiles;
 use crate::error::ProxyError;
 use crate::identity::IdentityStore;
+use crate::policy_fetch::{FetchedPolicies, PolicyFetcher};
 use crate::rejection::{ErrorFormat, Rejection, RejectionKind};
 use crate::resources::ResourceStore;
 use crate::signature::{SignatureError, SignedRequest};
@@ -35,6 +36,7 @@ pub struct Proxy {
     resources: ResourceStore,
     authorizer: Authorizer,
     upstream: Upstream,
+    fetch_resource_policies: bool,
     s3_endpoint_host: Option<String>,
     secure_transport: bool,
     max_body_bytes: usize,
@@ -48,6 +50,7 @@ impl Proxy {
             resources: ResourceStore::load(config)?,
             authorizer: Authorizer::new(),
             upstream: Self::upstream(config)?,
+            fetch_resource_policies: config.fetch_resource_policies,
             s3_endpoint_host: config.s3_endpoint_host.clone(),
             secure_transport: config.secure_transport,
             max_body_bytes: config.max_body_bytes,
@@ -103,7 +106,7 @@ impl Proxy {
         source_ip: IpAddr,
     ) -> (Response<Vec<u8>>, Outcome) {
         let request = HttpRequest::from(request);
-        match self.check(&request, source_ip) {
+        match self.check(&request, source_ip).await {
             Ok((outcome, scope)) => {
                 let response = self.upstream.forward(request.into_http(), &scope).await;
                 (response, outcome)
@@ -119,7 +122,7 @@ impl Proxy {
     }
 
     /// Decide whether a request may be forwarded.
-    fn check(
+    async fn check(
         &self,
         request: &HttpRequest,
         source_ip: IpAddr,
@@ -170,8 +173,38 @@ impl Proxy {
             source_ip,
             secure_transport: self.secure_transport,
         };
+        // A resource the config attaches a policy to keeps that policy;
+        // for the others, the upstream is asked.
+        let fetched = match self.fetch_resource_policies {
+            true => {
+                let mut to_read = Vec::new();
+                for permission in resolved.permissions() {
+                    let resource = permission.resource().as_str();
+                    if !self.resources.has_policies(resource) {
+                        to_read.push(resource);
+                    }
+                }
+                PolicyFetcher::new(
+                    &self.upstream,
+                    identity.signing_credentials(),
+                    scope.region(),
+                )
+                .fetch_all(&to_read)
+                .await
+                .map_err(|e| {
+                    reject(
+                        RejectionKind::CannotAuthorize,
+                        format!(
+                            "iam-analyzer-proxy cannot authorize this request: \
+                             reading a resource policy failed: {e}"
+                        ),
+                    )
+                })?
+            }
+            false => FetchedPolicies::default(),
+        };
         self.authorizer
-            .authorize(identity, &self.resources, &resolved, facts)
+            .authorize(identity, &self.resources, &fetched, &resolved, facts)
             .map_err(|denial| reject(RejectionKind::AccessDenied, denial.message()))?;
 
         let outcome = Outcome::Forwarded {

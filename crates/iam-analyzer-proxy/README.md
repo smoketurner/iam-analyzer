@@ -75,9 +75,38 @@ List a bucket and its objects as two ARNs, as above: a bucket policy covers
 both. An S3 ARN has no account ID, so set `account` in the resource context
 when it matters whether the bucket is in the caller's account.
 
-These are read from the config, not from the upstream: a policy that test
-code attaches at runtime (`PutBucketPolicy`, for example) is not seen by the
-proxy.
+### Resource policies stored in the upstream
+
+A policy that test code attaches at run time (`PutBucketPolicy`, the SQS
+`Policy` attribute, DynamoDB `PutResourcePolicy`) is stored in the upstream,
+not in the config. With
+
+```yaml
+fetch_resource_policies: true
+```
+
+the proxy reads it back before evaluating each request and evaluates it for
+the real caller:
+
+| Resource | Read with |
+|---|---|
+| S3 bucket and its objects | `GetBucketPolicy` |
+| SQS queue | `GetQueueUrl`, then `GetQueueAttributes` for `Policy` |
+| DynamoDB table, its indexes, or a stream | `GetResourcePolicy` |
+
+- A resource whose `resources` entry lists `resource_policies` uses those and
+  is not read from the upstream.
+- The read is signed with the upstream credentials, or with the caller's own
+  keys when there are none.
+- Nothing is cached: each request reads the policy again, so a change takes
+  effect on the next request. That is one extra upstream call per request
+  (two for SQS).
+- If the read fails, or the policy is not valid, the request is rejected. A
+  missing policy, bucket, queue or table is not a failure.
+- DynamoDB's `GetResourcePolicy` is eventually consistent, so a table policy
+  may not be seen for a moment after it is attached.
+- AWS Emulator only stores a policy whose principals exist, so create the
+  IAM user or role in the emulator first.
 
 Optional top-level settings:
 
@@ -85,6 +114,7 @@ Optional top-level settings:
 |---|---|---|
 | `upstream_credentials` | a detected emulator's, else none | Credentials to sign forwarded requests with. See [Upstream signing](#upstream-signing). |
 | `upstream_ca_bundle` | a detected emulator's, else none | PEM file of extra root certificates to trust for an HTTPS upstream. |
+| `fetch_resource_policies` | `false` | Read resource-based policies from the upstream. See [Resource policies stored in the upstream](#resource-policies-stored-in-the-upstream). |
 | `s3_endpoint_host` | the request's own host | Host that is the S3 endpoint. Set it to use virtual-hosted-style bucket addressing; by default every S3 request is read as path-style. |
 | `secure_transport` | `true` | Value of `aws:SecureTransport`. The proxy listens on plain HTTP, so this states what the real request would use. |
 | `max_body_bytes` | 67108864 | Largest request body the proxy buffers. |
@@ -223,8 +253,11 @@ resolver" is the proxy failing closed where AWS would process the request.
 
 ## Known gaps
 
-- **Resource policies are static.** They come from the config; the proxy
-  does not read the policies stored in the upstream.
+- **Fetched resource policies** cover S3 buckets, SQS queues and DynamoDB
+  tables and streams only, and are read on every request with no cache.
+- **The upstream's own checks still apply.** AWS Emulator evaluates a bucket
+  policy itself, for the user its keys belong to, and can deny a request the
+  proxy allowed.
 - **Operations.** Only those `iam-analyzer-resolve` supports; see its README.
 - **Presigned URLs** (signature in the query string) and **SigV4A** are
   rejected.

@@ -75,6 +75,15 @@ impl UpstreamCredentials {
         }
     }
 
+    /// Credentials made of an access key ID and its secret key.
+    pub fn from_keys(access_key_id: &str, secret_access_key: SecretString) -> Self {
+        Self {
+            access_key_id: access_key_id.to_string(),
+            secret_access_key,
+            session_token: None,
+        }
+    }
+
     /// Read `profile` (`default` when `None`) from the shared credentials
     /// file at `path`.
     pub fn from_file(path: &Path, profile: Option<&str>) -> Result<Self, ProxyError> {

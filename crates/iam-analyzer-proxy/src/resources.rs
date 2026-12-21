@@ -102,6 +102,12 @@ impl ResourceStore {
             .filter(move |entry| entry.matches(resource))
     }
 
+    /// True if the config attaches a resource-based policy to `resource`.
+    pub fn has_policies(&self, resource: &str) -> bool {
+        self.matching(resource)
+            .any(|entry| !entry.policies().is_empty())
+    }
+
     /// The policies of the VPC endpoint the proxy stands for.
     pub fn vpc_endpoint_policies(&self) -> &[NamedPolicy] {
         &self.vpc_endpoint_policies

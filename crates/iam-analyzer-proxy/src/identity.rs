@@ -13,6 +13,7 @@ use iam_analyzer_resolve::Caller;
 use secrecy::{ExposeSecret, SecretString};
 
 use crate::config::{IdentityConfig, ProxyConfig};
+use crate::credentials::UpstreamCredentials;
 use crate::error::ProxyError;
 
 /// One access key with the principal and policies it stands for.
@@ -116,6 +117,12 @@ impl Identity {
     /// The secret access key, for signature verification only.
     pub(crate) fn secret_access_key(&self) -> &str {
         self.secret_access_key.expose_secret()
+    }
+
+    /// The identity's own keys as signing credentials, for calls the proxy
+    /// makes on its behalf (see [`Upstream::call`](crate::Upstream::call)).
+    pub fn signing_credentials(&self) -> UpstreamCredentials {
+        UpstreamCredentials::from_keys(&self.access_key_id, self.secret_access_key.clone())
     }
 
     /// The principal's ARN.

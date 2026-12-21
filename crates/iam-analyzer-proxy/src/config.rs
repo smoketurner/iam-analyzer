@@ -68,6 +68,16 @@ pub struct ProxyConfig {
     #[serde(default)]
     pub resources: Vec<ResourceConfig>,
 
+    /// Read each resource's policy from the upstream before evaluating a
+    /// request for it: the bucket policy of an S3 bucket, the `Policy`
+    /// attribute of an SQS queue and the resource-based policy of a
+    /// DynamoDB table or stream (see
+    /// [`PolicyFetcher`](crate::PolicyFetcher)). A resource whose `resources`
+    /// entry lists `resource_policies` uses those instead. Defaults to
+    /// `false`.
+    #[serde(default)]
+    pub fetch_resource_policies: bool,
+
     /// Policies of the VPC endpoint the proxy stands for. When set, every
     /// request is evaluated as arriving through that endpoint.
     #[serde(default)]
