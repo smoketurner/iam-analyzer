@@ -18,7 +18,7 @@ pub enum ProxyError {
     Config { path: PathBuf, message: String },
 
     /// A policy file is not a valid policy.
-    #[error("invalid policy {path}: {message}")]
+    #[error("cannot load policy or context files for {path}: {message}")]
     Policy { path: PathBuf, message: String },
 
     /// The listener or the upstream client could not be set up.

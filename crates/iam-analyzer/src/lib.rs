@@ -45,6 +45,7 @@
 //! ```
 
 pub mod arn;
+pub mod config;
 pub mod error;
 pub mod eval;
 pub mod policy;

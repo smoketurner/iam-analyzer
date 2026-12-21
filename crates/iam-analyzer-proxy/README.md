@@ -44,6 +44,12 @@ identities:
     identity_policies: [policies/alice.json]
     permission_boundaries: []     # optional
     session_policies: []          # optional
+    # Optional: SCP and RCP hierarchies of the principal's account, in the
+    # format of the CLI's --organization-config.
+    organization_config: org/organization.yaml
+    # Optional: organization, tags and other principal condition keys, in the
+    # format of the CLI's --principal-context.
+    principal_context: alice-context.json
 ```
 
 Optional top-level settings:
@@ -88,11 +94,12 @@ resolver" is the proxy failing closed where AWS would process the request.
 
 ## Known gaps
 
-- **Policy types.** Only identity-based policies, permissions boundaries and
-  session policies. SCPs, RCPs, resource-based policies, VPC endpoint
-  policies and the principal/resource context files are not loaded yet;
-  their loaders live in the `iam-analyzer` CLI and need to move into the
-  library first.
+- **Policy types.** Identity-based policies, permissions boundaries,
+  session policies and the SCP and RCP hierarchies. Resource-based policies,
+  VPC endpoint policies and the resource context file are not loaded yet:
+  they belong to a resource or an endpoint, not to a caller, and the config
+  has no place for them. Without a resource context, RCPs see only what the
+  resource ARN shows.
 - **Operations.** Only those `iam-analyzer-resolve` supports; see its README.
 - **Presigned URLs** (signature in the query string) and **SigV4A** are
   rejected.

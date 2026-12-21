@@ -3,8 +3,12 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use iam_analyzer::policy::ValidationIssue;
-use iam_analyzer::{Arn, NamedPolicy, Policy, PolicySet};
+use std::cell::RefCell;
+
+use iam_analyzer::config::{
+    ContextFile, LoadEvent, OrganizationConfig, PolicyLoader, PrincipalContextFile,
+};
+use iam_analyzer::{Arn, PolicySet};
 use iam_analyzer_resolve::Caller;
 
 use crate::config::{IdentityConfig, ProxyConfig};
@@ -17,6 +21,7 @@ pub struct Identity {
     principal_arn: String,
     caller: Caller,
     policies: PolicySet,
+    principal_context: Option<PrincipalContextFile>,
 }
 
 impl std::fmt::Debug for Identity {
@@ -57,44 +62,58 @@ impl Identity {
             )));
         }
 
-        let load_all = |paths: &[std::path::PathBuf]| -> Result<Vec<NamedPolicy>, ProxyError> {
-            paths
-                .iter()
-                .map(|p| Self::load_policy(&base_dir.join(p)))
-                .collect()
+        // Policy and context files are loaded by the same code as the
+        // iam-analyzer CLI. Validation issues are kept so a failed load can
+        // say what was wrong.
+        let issues = RefCell::new(Vec::new());
+        let loader = PolicyLoader::new().with_observer(|event| {
+            if let LoadEvent::Issue { policy, issue } = event {
+                issues.borrow_mut().push(format!("{policy}: {issue}"));
+            }
+        });
+        let failed = |error: iam_analyzer::Error| {
+            let details = issues.borrow().join("; ");
+            ProxyError::Policy {
+                path: base_dir.to_path_buf(),
+                message: if details.is_empty() {
+                    error.to_string()
+                } else {
+                    format!("{error} ({details})")
+                },
+            }
         };
+
+        let mut policies = PolicySet {
+            identity_policies: loader
+                .load_all(&config.identity_policies, base_dir)
+                .map_err(failed)?,
+            permission_boundaries: loader
+                .load_all(&config.permission_boundaries, base_dir)
+                .map_err(failed)?,
+            session_policies: loader
+                .load_all(&config.session_policies, base_dir)
+                .map_err(failed)?,
+            ..Default::default()
+        };
+        if let Some(path) = &config.organization_config {
+            OrganizationConfig::load_into(base_dir.join(path), &loader, &mut policies)
+                .map_err(failed)?;
+        }
+        let principal_context = config
+            .principal_context
+            .as_ref()
+            .map(|path| PrincipalContextFile::load(base_dir.join(path)))
+            .transpose()
+            .map_err(failed)?;
+
         Ok(Self {
             access_key_id: config.access_key_id.clone(),
             secret_access_key: config.secret_access_key.clone(),
             principal_arn: config.principal_arn.clone(),
             caller: Caller::new(partition, account),
-            policies: PolicySet {
-                identity_policies: load_all(&config.identity_policies)?,
-                permission_boundaries: load_all(&config.permission_boundaries)?,
-                session_policies: load_all(&config.session_policies)?,
-                ..Default::default()
-            },
+            policies,
+            principal_context,
         })
-    }
-
-    /// Read one policy file and reject it if validation finds errors, as the
-    /// `iam-analyzer` CLI does.
-    fn load_policy(path: &Path) -> Result<NamedPolicy, ProxyError> {
-        let text = std::fs::read_to_string(path).map_err(|source| ProxyError::Read {
-            path: path.to_path_buf(),
-            source,
-        })?;
-        let invalid = |message: String| ProxyError::Policy {
-            path: path.to_path_buf(),
-            message,
-        };
-        let policy: Policy = serde_json::from_str(&text).map_err(|e| invalid(e.to_string()))?;
-        let issues = policy.validate();
-        if ValidationIssue::has_errors(&issues) {
-            let messages: Vec<String> = issues.iter().map(ToString::to_string).collect();
-            return Err(invalid(messages.join("; ")));
-        }
-        Ok(NamedPolicy::new(path.display().to_string(), policy))
     }
 
     /// The access key ID.
@@ -120,6 +139,11 @@ impl Identity {
     /// The policies that apply to the principal.
     pub fn policies(&self) -> &PolicySet {
         &self.policies
+    }
+
+    /// The principal context file, if one is configured.
+    pub fn principal_context(&self) -> Option<&PrincipalContextFile> {
+        self.principal_context.as_ref()
     }
 }
 

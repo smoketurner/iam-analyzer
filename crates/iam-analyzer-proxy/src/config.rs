@@ -72,6 +72,15 @@ pub struct IdentityConfig {
     /// Session policy files.
     #[serde(default)]
     pub session_policies: Vec<PathBuf>,
+    /// Organization config (SCP and RCP hierarchies) for the principal's
+    /// account, in the format of the CLI's `--organization-config`.
+    #[serde(default)]
+    pub organization_config: Option<PathBuf>,
+    /// Principal context file (organization, tags and other principal
+    /// condition keys), in the format of the CLI's `--principal-context`.
+    /// `principal_arn` above takes precedence over the file's `arn`.
+    #[serde(default)]
+    pub principal_context: Option<PathBuf>,
 }
 
 impl std::fmt::Debug for IdentityConfig {

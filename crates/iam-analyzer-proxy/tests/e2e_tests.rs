@@ -405,3 +405,67 @@ async fn sqs_allowed_and_denied() {
     assert_eq!(error.code(), Some("AccessDeniedException"));
     assert_eq!(harness.upstream.received().len(), 1);
 }
+
+#[tokio::test]
+async fn scp_hierarchy_and_principal_context_are_enforced() {
+    let harness = Harness::start_with(
+        "\x20   organization_config: org/organization.yaml\n\
+         \x20   principal_context: alice-context.json\n",
+    )
+    .await;
+
+    // The SCPs do not restrict S3.
+    harness
+        .s3()
+        .get_object()
+        .bucket("allowed-bucket")
+        .key("file.txt")
+        .send()
+        .await
+        .expect("allowed by the SCPs and the identity policy");
+
+    // The account SCP denies DynamoDB even though the identity policy allows it.
+    let error = harness
+        .dynamodb()
+        .get_item()
+        .table_name("orders")
+        .key("id", AttributeValue::S("1".into()))
+        .send()
+        .await
+        .expect_err("denied by the SCP");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+    assert!(
+        error
+            .message()
+            .unwrap()
+            .ends_with("with an explicit deny in a service control policy"),
+        "{:?}",
+        error.message()
+    );
+
+    // The SCP denies SQS unless aws:PrincipalTag/team is "data", which the
+    // principal context file supplies.
+    harness
+        .sqs()
+        .send_message()
+        .queue_url(format!("{}/123456789012/jobs", harness.endpoint))
+        .message_body("work")
+        .send()
+        .await
+        .expect("the principal tag from the context file satisfies the SCP");
+}
+
+#[tokio::test]
+async fn scp_condition_denies_without_the_principal_context() {
+    let harness = Harness::start_with("\x20   organization_config: org/organization.yaml\n").await;
+    let error = harness
+        .sqs()
+        .send_message()
+        .queue_url(format!("{}/123456789012/jobs", harness.endpoint))
+        .message_body("work")
+        .send()
+        .await
+        .expect_err("no team tag, so the SCP denies");
+    assert_eq!(error.code(), Some("AccessDeniedException"));
+    assert!(harness.upstream.received().is_empty());
+}

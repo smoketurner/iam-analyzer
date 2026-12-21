@@ -1,0 +1,20 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "NoDynamoDb",
+      "Effect": "Deny",
+      "Action": "dynamodb:*",
+      "Resource": "*"
+    },
+    {
+      "Sid": "QueuesOnlyForDataTeam",
+      "Effect": "Deny",
+      "Action": "sqs:*",
+      "Resource": "*",
+      "Condition": {
+        "StringNotEquals": { "aws:PrincipalTag/team": "data" }
+      }
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 
 use std::net::IpAddr;
 
+use iam_analyzer::config::ContextFile;
 use iam_analyzer::eval::PolicyType;
 use iam_analyzer::{Decision, EvaluationEngine, EvaluationResult, RequestContext};
 use iam_analyzer_resolve::{Permission, ResolvedRequest};
@@ -114,7 +115,13 @@ impl Authorizer {
         facts: ConnectionFacts,
     ) -> Result<(), Box<Denial>> {
         for permission in resolved.permissions() {
-            let mut builder = RequestContext::builder()
+            // The principal context file goes first, so the configured
+            // principal ARN and account below take precedence over it.
+            let mut builder = RequestContext::builder();
+            if let Some(context) = identity.principal_context() {
+                builder = context.apply(builder);
+            }
+            builder = builder
                 .action(permission.action())
                 .resource(permission.resource().as_str())
                 .principal_arn(identity.principal_arn())
