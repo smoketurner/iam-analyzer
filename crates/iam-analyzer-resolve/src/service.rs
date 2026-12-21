@@ -5,7 +5,7 @@ use crate::request::HttpRequest;
 
 /// A wire protocol, as declared on the service shape of the public Smithy
 /// models (<https://github.com/aws/api-models-aws>).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Protocol {
     /// `aws.protocols#restXml`: the operation is identified by HTTP method,
     /// path and query string.

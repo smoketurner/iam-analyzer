@@ -59,4 +59,4 @@ pub use eval::{
     RequestContext,
 };
 pub use policy::{Effect, Policy, Statement};
-pub use service::{ServiceDefinition, ServiceLoader};
+pub use service::{ServiceDefinition, ServiceFetcher, ServiceLoader};

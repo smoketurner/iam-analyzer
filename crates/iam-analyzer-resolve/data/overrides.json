@@ -1,5 +1,5 @@
 {
-  "_about": "Facts about AWS operations that AWS documents in prose and publishes in neither the Smithy models nor the Service Reference. generate.py merges them into catalog.json. Every entry quotes its AWS source. Member references: b: body member, q: query parameter, h: header, l: path label, p:N the Nth segment of the request path; a trailing * matches any name with that prefix; |url-path:N takes the Nth path segment of a URL value.",
+  "_about": "Facts about AWS operations that AWS documents in prose and publishes in neither the Smithy models nor the Service Reference. The iam-analyzer-catalog crate merges them into catalog.json. Every entry quotes its AWS source. Member references: b: body member, q: query parameter, h: header, l: path label, p:N the Nth segment of the request path; a trailing * matches any name with that prefix; |url-path:N takes the Nth path segment of a URL value.",
 
   "s3": {
     "operations": {

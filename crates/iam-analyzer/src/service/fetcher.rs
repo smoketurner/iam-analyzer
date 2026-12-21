@@ -14,7 +14,10 @@ pub struct ServiceFetcher {
 impl ServiceFetcher {
     /// Create a new fetcher instance.
     pub fn new() -> Result<Self> {
+        // The Service Reference answers 403 to a request without a
+        // User-Agent header, and reqwest sends none by default.
         let client = reqwest::blocking::Client::builder()
+            .user_agent(concat!("iam-analyzer/", env!("CARGO_PKG_VERSION")))
             .timeout(std::time::Duration::from_secs(30))
             .build()
             .map_err(|e| Error::Other(format!("Failed to create HTTP client: {}", e)))?;

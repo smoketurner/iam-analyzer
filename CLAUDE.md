@@ -18,7 +18,7 @@ If no decisive AWS sentence exists, do not change the behavior. The one exceptio
 
 ## Resolver Rules (`crates/iam-analyzer-resolve`)
 
-The resolver has one path for every service. `data/generate.py` builds `data/catalog.json` from AWS's Smithy models, AWS's Service Reference and `data/overrides.json`; `src/identified.rs` resolves every request from that catalog. There are no per-service resolvers and no tiers.
+The resolver has one path for every service. The `iam-analyzer-catalog` crate builds `data/catalog.json` from AWS's Smithy models, AWS's Service Reference and `data/overrides.json`; `src/identified.rs` resolves every request from that catalog. There are no per-service resolvers and no tiers.
 
 - Facts AWS states only in prose (an action that depends on a header or parameter, the parameter behind a condition key, a request field named differently from its ARN variable) go in `data/overrides.json`, each with the AWS sentence and URL it comes from.
 - Never edit `catalog.json` by hand, and never add service-specific Rust: change the generator or `overrides.json` and regenerate.
@@ -35,6 +35,7 @@ The repository is a Cargo workspace. Member crates live under `crates/`:
 
 - **`crates/iam-analyzer/`** - the library and CLI. Paths such as `src/eval/` and `tests/fixtures/` elsewhere in this file are relative to this directory.
 - **`crates/iam-analyzer-resolve/`** - library that turns an AWS wire request of any service into IAM actions, resource ARNs and condition keys: every service is resolved from one catalog generated from AWS's API models and Service Reference. See its `README.md` for how a request is resolved, where the catalog comes from and the known gaps.
+- **`crates/iam-analyzer-catalog/`** - the generator for that catalog, run by hand with `cargo run -p iam-analyzer-catalog -- <clone of aws/api-models-aws>`. Not published.
 - **`crates/iam-analyzer-proxy/`** - HTTP proxy that verifies SigV4, resolves and evaluates each request, and forwards it to an AWS-compatible endpoint only when allowed. See its `README.md` for the config format, error responses and known gaps.
 
 `examples/` (demo scripts and context files) and the shared `target/` directory stay at the repository root.

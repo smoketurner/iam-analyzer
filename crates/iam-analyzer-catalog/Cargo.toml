@@ -1,0 +1,18 @@
+[package]
+name = "iam-analyzer-catalog"
+description = "Generates the catalog of AWS operations that iam-analyzer-resolve resolves requests from"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+clap = { workspace = true, features = ["std", "derive", "help", "usage", "error-context"] }
+iam-analyzer = { workspace = true }
+iam-analyzer-resolve = { workspace = true }
+indexmap = { workspace = true, features = ["std", "serde"] }
+serde = { workspace = true, features = ["std", "derive"] }
+serde_json = { workspace = true, features = ["std"] }
+thiserror = { workspace = true, features = ["std"] }

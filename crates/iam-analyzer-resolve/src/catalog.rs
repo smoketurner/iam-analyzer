@@ -1,6 +1,6 @@
 //! The generated catalog of AWS operations every request is resolved from.
 //!
-//! `data/catalog.json` is written by `data/generate.py` from two AWS
+//! `data/catalog.json` is written by the `iam-analyzer-catalog` crate from two AWS
 //! sources: the Smithy API models (<https://github.com/aws/api-models-aws>)
 //! and the Service Reference
 //! (<https://docs.aws.amazon.com/service-authorization/latest/reference/service-reference.html>).
@@ -522,9 +522,14 @@ impl Catalog {
     pub fn builtin() -> &'static Catalog {
         static CATALOG: OnceLock<Catalog> = OnceLock::new();
         CATALOG.get_or_init(|| {
-            serde_json::from_str(include_str!("../data/catalog.json"))
+            Self::from_json(include_str!("../data/catalog.json"))
                 .expect("data/catalog.json is generated and valid")
         })
+    }
+
+    /// Parse a catalog, as the generator writes it.
+    pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
+        serde_json::from_str(json)
     }
 
     /// Every service.

@@ -156,6 +156,7 @@ mod tests {
             actions: vec![],
             resources: vec![],
             condition_keys: vec![],
+            operations: vec![],
         };
 
         cache.save(&service).unwrap();

@@ -47,7 +47,7 @@ Signatures are not verified. Only the SigV4 credential scope is read, to find th
 
 ## Where the catalog comes from
 
-`data/generate.py` builds `catalog.json` from three inputs:
+The `iam-analyzer-catalog` crate builds `catalog.json` from three inputs:
 
 | Input | What it supplies |
 |---|---|
@@ -61,10 +61,10 @@ To regenerate:
 
 ```bash
 git clone --depth 1 https://github.com/aws/api-models-aws /tmp/api-models-aws
-python3 -I crates/iam-analyzer-resolve/data/generate.py /tmp/api-models-aws
+cargo run -p iam-analyzer-catalog -- /tmp/api-models-aws
 ```
 
-`catalog.json` records the models commit it was built from. Change the generator or `overrides.json`, never `catalog.json`. The generator fails if an override names an operation the models do not have, or an action the Service Reference does not list for the operation.
+The Service Reference is fetched from AWS; `--reference <dir>` reads saved files instead. `catalog.json` records the models commit it was built from, and the generator checks that the resolver can load what it wrote. Change the generator or `overrides.json`, never `catalog.json`. The generator fails if an override names an operation the models do not have, or an action the Service Reference does not list for the operation.
 
 `overrides.json` has entries today for S3 (`ListObjects`, `ListObjectsV2`, `GetObject`, `HeadObject`, `PutObject`, `DeleteObject`, `CreateBucket`), DynamoDB (`Query`, `Scan`) and SQS (the queue binding, `CreateQueue`).
 
