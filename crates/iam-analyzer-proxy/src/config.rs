@@ -29,14 +29,19 @@ pub struct ProxyConfig {
     /// forwarded to.
     pub upstream: String,
 
-    /// Whether the upstream is an AWS Emulator on this machine. When `true`,
-    /// the CA bundle and the credentials default to the files the emulator
+    /// Whether the upstream is an AWS Emulator on this machine. For an
+    /// emulator, the CA bundle and the credentials default to the files it
     /// writes under `~/.aws/emulator/<port>/` (see
     /// [`EmulatorFiles`](crate::EmulatorFiles)), `<port>` being the port in
     /// `upstream`. `upstream_ca_bundle` and `upstream_credentials` still
     /// take precedence when set.
+    ///
+    /// When unset, the proxy detects it: an `https` upstream on a loopback
+    /// address whose port has such a directory. `true` requires the
+    /// directory, so the proxy does not start before the emulator; `false`
+    /// turns detection off.
     #[serde(default)]
-    pub upstream_emulator: bool,
+    pub upstream_emulator: Option<bool>,
 
     /// PEM file of extra root certificates to trust when the upstream is
     /// HTTPS, such as the `ca.pem` AWS Emulator writes at startup.

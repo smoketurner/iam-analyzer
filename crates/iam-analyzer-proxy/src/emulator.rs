@@ -43,6 +43,34 @@ impl EmulatorFiles {
         Self::locate_in(upstream, &home)
     }
 
+    /// The files of an emulator that `upstream` appears to be, under the
+    /// current user's home directory, or `None` when it does not look like
+    /// one.
+    pub fn detect(upstream: &str) -> Option<Self> {
+        Self::detect_in(upstream, &std::env::home_dir()?)
+    }
+
+    /// The files of an emulator that `upstream` appears to be, under `home`.
+    ///
+    /// ASSUMPTION, not something AWS documents as a test: an `https`
+    /// upstream on a loopback address whose port has a directory under
+    /// `~/.aws/emulator/` is taken to be the emulator that wrote the
+    /// directory. The emulator serves HTTPS and removes the directory when
+    /// it stops (quoted on [`EmulatorFiles`]), so the directory is there
+    /// while an emulator is on that port.
+    pub fn detect_in(upstream: &str, home: &Path) -> Option<Self> {
+        let url = reqwest::Url::parse(upstream).ok()?;
+        let loopback = match url.host()? {
+            url::Host::Domain(name) => name.eq_ignore_ascii_case("localhost"),
+            url::Host::Ipv4(address) => address.is_loopback(),
+            url::Host::Ipv6(address) => address.is_loopback(),
+        };
+        if url.scheme() != "https" || !loopback {
+            return None;
+        }
+        Self::locate_in(upstream, home).ok()
+    }
+
     /// The files of the emulator serving `upstream`, under `home`.
     ///
     /// The emulator's directory is named after its port, so `upstream` has
@@ -114,6 +142,38 @@ mod tests {
 
         std::fs::write(dir.join("emulator_credentials"), "[default]\n").unwrap();
         assert_eq!(files.credentials(), Some(dir.join("emulator_credentials")));
+    }
+
+    #[test]
+    fn a_loopback_https_upstream_with_a_directory_is_detected() {
+        let home = Home::with_emulator("detected", 9297);
+        for upstream in [
+            "https://127.0.0.1:9297",
+            "https://localhost:9297",
+            "https://[::1]:9297",
+        ] {
+            assert!(
+                EmulatorFiles::detect_in(upstream, &home.0).is_some(),
+                "{upstream}"
+            );
+        }
+    }
+
+    #[test]
+    fn other_upstreams_are_not_taken_for_the_emulator() {
+        let home = Home::with_emulator("not-detected", 9297);
+        for upstream in [
+            "http://127.0.0.1:9297",    // the emulator serves HTTPS
+            "https://example.com:9297", // not this machine
+            "https://127.0.0.1:9298",   // no directory for the port
+            "https://127.0.0.1",        // no port
+        ] {
+            assert_eq!(
+                EmulatorFiles::detect_in(upstream, &home.0),
+                None,
+                "{upstream}"
+            );
+        }
     }
 
     #[test]

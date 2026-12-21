@@ -75,6 +75,12 @@ impl Upstream {
         self
     }
 
+    /// Whether forwarded requests are signed again with the upstream's
+    /// credentials.
+    pub fn signs_requests(&self) -> bool {
+        self.credentials.is_some()
+    }
+
     /// Headers that describe one connection and must not be copied to the
     /// next one. The body is re-framed with its own length.
     fn is_hop_by_hop(name: &HeaderName) -> bool {

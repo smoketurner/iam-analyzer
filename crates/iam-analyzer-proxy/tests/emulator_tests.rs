@@ -457,16 +457,17 @@ async fn sqs_sends_only_to_allowed_queues() {
     assert_eq!(emulator.message_count(&denied).await, "0");
 }
 
-/// `upstream_emulator` alone finds the CA bundle and the credentials the
-/// emulator wrote under `~/.aws/emulator/<port>/`, so this needs the
-/// emulator to run as the same user as the tests.
+/// With no upstream settings at all, the proxy detects the emulator and
+/// finds the CA bundle and the credentials it wrote under
+/// `~/.aws/emulator/<port>/`, so this needs the emulator to run as the same
+/// user as the tests.
 #[tokio::test]
 #[ignore = "needs a running AWS Emulator; see the top of this file"]
-async fn upstream_emulator_finds_the_ca_bundle_and_credentials() {
+async fn the_emulator_is_detected_from_the_upstream_url() {
     let emulator = Emulator::from_env();
     let bucket = emulator.name("iam-proxy-allowed-located");
     emulator.create_bucket(&bucket).await;
-    let s3 = emulator.proxy_with("upstream_emulator: true\n").await.s3();
+    let s3 = emulator.proxy_with("").await.s3();
 
     s3.put_object()
         .bucket(&bucket)

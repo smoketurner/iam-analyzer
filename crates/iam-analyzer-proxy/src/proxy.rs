@@ -56,11 +56,12 @@ impl Proxy {
 
     /// The upstream a configuration describes.
     fn upstream(config: &ProxyConfig) -> Result<Upstream, ProxyError> {
-        // With `upstream_emulator`, whatever the config leaves out comes
-        // from the files the emulator wrote at startup.
+        // For an emulator, whatever the config leaves out comes from the
+        // files the emulator wrote at startup.
         let emulator = match config.upstream_emulator {
-            true => Some(EmulatorFiles::locate(&config.upstream)?),
-            false => None,
+            Some(true) => Some(EmulatorFiles::locate(&config.upstream)?),
+            Some(false) => None,
+            None => EmulatorFiles::detect(&config.upstream),
         };
         let ca_bundle = config
             .upstream_ca_bundle
@@ -82,6 +83,11 @@ impl Proxy {
             Some(credentials) => upstream.with_credentials(credentials),
             None => upstream,
         })
+    }
+
+    /// Whether forwarded requests are signed again for the upstream.
+    pub fn signs_upstream_requests(&self) -> bool {
+        self.upstream.signs_requests()
     }
 
     /// Largest request body the proxy will buffer.

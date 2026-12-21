@@ -30,11 +30,15 @@ impl Args {
         let config = ProxyConfig::load(&self.config)?;
         let proxy = Proxy::new(&config)?;
         let identities = proxy.identity_count();
+        let signing = match proxy.signs_upstream_requests() {
+            true => ", signing upstream requests",
+            false => "",
+        };
         let server = Server::bind(self.listen, proxy)
             .await?
             .with_logging(!self.quiet);
         eprintln!(
-            "iam-analyzer-proxy listening on http://{} -> {} ({identities} identities)",
+            "iam-analyzer-proxy listening on http://{} -> {} ({identities} identities{signing})",
             server.local_addr()?,
             config.upstream
         );
