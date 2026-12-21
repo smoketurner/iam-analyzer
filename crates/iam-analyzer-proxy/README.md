@@ -56,6 +56,7 @@ Optional top-level settings:
 
 | Setting | Default | Meaning |
 |---|---|---|
+| `upstream_credentials` | none | Credentials to sign forwarded requests with. See [Upstream signing](#upstream-signing). |
 | `upstream_ca_bundle` | none | PEM file of extra root certificates to trust for an HTTPS upstream, such as AWS Emulator's `ca.pem`. |
 | `s3_endpoint_host` | the request's own host | Host that is the S3 endpoint. Set it to use virtual-hosted-style bucket addressing; by default every S3 request is read as path-style. |
 | `secure_transport` | `true` | Value of `aws:SecureTransport`. The proxy listens on plain HTTP, so this states what the real request would use. |
@@ -67,18 +68,20 @@ Clients must use path-style S3 addressing unless `s3_endpoint_host` is set
 ## Using it with AWS Emulator
 
 [AWS Emulator](https://docs.aws.amazon.com/emulator/latest/userguide/what-is-service.html)
-serves HTTPS with its own certificate authority and, by default, only
-accepts requests signed with keys it generates at startup. The proxy forwards
-the client's signature unchanged, so start the emulator with authentication
-off and let the proxy be the authentication layer:
+serves HTTPS with its own certificate authority and only accepts requests
+signed with keys it generates at startup. Give the proxy both files the
+emulator writes, and it signs each forwarded request with the emulator's
+keys:
 
 ```bash
-aws-emulator --telemetry off --auth off
+aws-emulator --telemetry off
 ```
 
 ```yaml
 upstream: https://127.0.0.1:9297
 upstream_ca_bundle: /home/me/.aws/emulator/9297/ca.pem
+upstream_credentials:
+  file: /home/me/.aws/emulator/9297/emulator_credentials
 identities:
   - access_key_id: AKIAIOSFODNN7EXAMPLE
     secret_access_key: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
@@ -87,8 +90,45 @@ identities:
     identity_policies: [policies/alice.json]
 ```
 
-With `--auth off` the emulator serves any request that reaches it, so keep
-it bound to `127.0.0.1` and send clients to the proxy's port only.
+The emulator makes new keys each time it starts and the proxy reads the file
+once, so start the emulator first and restart the proxy with it.
+
+## Upstream signing
+
+Without `upstream_credentials` the proxy forwards the client's `Host` and
+`Authorization` headers unchanged. That suits an upstream that ignores
+signatures.
+
+With `upstream_credentials` the proxy removes the client's signature and
+signs the request again with `aws-sigv4`, in the region and service of the
+client's credential scope. The credentials are either a shared credentials
+file or keys in the config:
+
+```yaml
+upstream_credentials:
+  file: emulator_credentials   # AWS shared credentials file
+  profile: default             # optional
+```
+
+```yaml
+upstream_credentials:
+  access_key_id: EXAMPLEKEY
+  secret_access_key: example-secret
+  session_token: example-token # optional
+```
+
+Limits of upstream signing:
+
+- The `Host` header becomes the upstream's, so S3 requests must be
+  path-style.
+- An upload whose chunks are each signed by the client
+  (`x-amz-content-sha256: STREAMING-AWS4-HMAC-SHA256-PAYLOAD`) is rejected,
+  because the chunk signatures are chained from the client's signature.
+  Uploads with an unsigned or single-piece payload work.
+
+Secret keys in the config and the credentials file are held in memory as
+`secrecy::SecretString`: they are redacted from debug output and zeroized
+when dropped.
 
 ## Tests
 
@@ -147,9 +187,6 @@ resolver" is the proxy failing closed where AWS would process the request.
 - **Operations.** Only those `iam-analyzer-resolve` supports; see its README.
 - **Presigned URLs** (signature in the query string) and **SigV4A** are
   rejected.
-- **Upstream signing.** The proxy does not sign requests for the upstream,
-  so an upstream that checks signatures against its own keys (AWS Emulator
-  with authentication on) rejects them.
 - **Temporary credentials.** Session tokens are not modeled.
 - **Clock skew.** The request date is not compared with the current time.
 - **Streaming uploads.** For `aws-chunked` bodies the header signature is

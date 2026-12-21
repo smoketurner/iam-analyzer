@@ -12,12 +12,13 @@ use std::sync::{Arc, Mutex};
 use aws_sdk_dynamodb::types::AttributeValue;
 use aws_sdk_s3::error::ProvideErrorMetadata;
 use aws_sdk_s3::primitives::ByteStream;
-use http::{Request, Response};
+use http::{Method, Request, Response};
 use http_body_util::{BodyExt, Full};
 use hyper::body::{Bytes, Incoming};
 use hyper::service::service_fn;
 use hyper_util::rt::TokioIo;
-use iam_analyzer_proxy::{Proxy, ProxyConfig, Server};
+use iam_analyzer_proxy::{Proxy, ProxyConfig, Server, SignedRequest};
+use iam_analyzer_resolve::{CredentialScope, HttpRequest};
 use support::{ACCESS_KEY, SECRET_KEY, SdkClients};
 use tokio::net::TcpListener;
 
@@ -27,6 +28,7 @@ struct Received {
     method: String,
     target: String,
     host: String,
+    headers: Vec<(String, String)>,
     body: Vec<u8>,
 }
 
@@ -82,6 +84,16 @@ impl FakeUpstream {
             method: parts.method.to_string(),
             target: parts.uri.to_string(),
             host: header("host"),
+            headers: parts
+                .headers
+                .iter()
+                .map(|(name, value)| {
+                    (
+                        name.to_string(),
+                        value.to_str().unwrap_or_default().to_string(),
+                    )
+                })
+                .collect(),
             body,
         });
         let (content_type, body) = if is_json {
@@ -113,9 +125,16 @@ impl Harness {
 
     /// `identity_extra` is appended to the identity's YAML.
     async fn start_with(identity_extra: &str) -> Self {
+        Self::start_full("", identity_extra).await
+    }
+
+    /// `settings` are top-level YAML lines; `identity_extra` is appended to
+    /// the identity's YAML.
+    async fn start_full(settings: &str, identity_extra: &str) -> Self {
         let upstream = FakeUpstream::start().await;
         let yaml = format!(
             "upstream: http://{}\n\
+             {settings}\
              identities:\n\
              \x20 - access_key_id: {ACCESS_KEY}\n\
              \x20   secret_access_key: {SECRET_KEY}\n\
@@ -444,4 +463,57 @@ async fn scp_condition_denies_without_the_principal_context() {
         .expect_err("no team tag, so the SCP denies");
     assert_eq!(error.code(), Some("AccessDeniedException"));
     assert!(harness.upstream.received().is_empty());
+}
+
+#[tokio::test]
+async fn upstream_credentials_sign_the_forwarded_request() {
+    const UPSTREAM_KEY: &str = "EMULATORUPSTREAMKEY0";
+    const UPSTREAM_SECRET: &str = "upstream-secret";
+    let harness = Harness::start_full(
+        &format!(
+            "upstream_credentials:\n\
+             \x20 access_key_id: {UPSTREAM_KEY}\n\
+             \x20 secret_access_key: {UPSTREAM_SECRET}\n"
+        ),
+        "",
+    )
+    .await;
+
+    harness
+        .s3()
+        .put_object()
+        .bucket("allowed-bucket")
+        .key("signed/upload.txt")
+        .body(ByteStream::from_static(b"payload bytes"))
+        .send()
+        .await
+        .expect("allowed request succeeds");
+    harness
+        .dynamodb()
+        .get_item()
+        .table_name("orders")
+        .key("id", AttributeValue::S("1".into()))
+        .send()
+        .await
+        .expect("allowed request succeeds");
+
+    // Check each forwarded request the way a signature-checking upstream
+    // would: with the upstream's secret, against what actually arrived.
+    let received = harness.upstream.received();
+    assert_eq!(received.len(), 2);
+    for forwarded in &received {
+        let upstream_host = harness.upstream.address.to_string();
+        assert_eq!(forwarded.host, upstream_host, "Host is the upstream's");
+        let method = Method::from_bytes(forwarded.method.as_bytes()).unwrap();
+        let mut request = HttpRequest::new(method, &upstream_host, &forwarded.target)
+            .with_body(forwarded.body.clone());
+        for (name, value) in forwarded.headers.iter().filter(|(name, _)| name != "host") {
+            request = request.with_header(name, value);
+        }
+        let scope = CredentialScope::from_request(&request).unwrap();
+        assert_eq!(scope.access_key_id(), UPSTREAM_KEY);
+        let signed = SignedRequest::parse(&request, scope).unwrap();
+        assert_eq!(signed.verify(&request, UPSTREAM_SECRET), Ok(()));
+        assert!(signed.verify(&request, SECRET_KEY).is_err());
+    }
 }

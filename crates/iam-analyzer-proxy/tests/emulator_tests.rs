@@ -2,42 +2,49 @@
 //! to a running emulator, so an allowed request does real work and a denied
 //! one provably changes nothing.
 //!
-//! They are ignored by default. To run them, start the emulator with
-//! authentication off (the proxy is the authentication layer and forwards
-//! the client's own signature):
+//! They are ignored by default. `tests/run-emulator-tests.sh` starts the
+//! emulator and runs them. To run them against an emulator you started:
 //!
 //! ```bash
-//! aws-emulator --telemetry off --auth off
 //! AWS_EMULATOR_ENDPOINT=https://127.0.0.1:9297 \
 //! AWS_EMULATOR_CA_BUNDLE=~/.aws/emulator/9297/ca.pem \
+//! AWS_EMULATOR_CREDENTIALS_FILE=~/.aws/emulator/9297/emulator_credentials \
 //!   cargo test -p iam-analyzer-proxy --test emulator_tests -- --ignored
 //! ```
+//!
+//! With the credentials file set, the proxy signs each forwarded request
+//! with the emulator's own keys. Leave it unset only for an emulator started
+//! with `--auth off`.
 //!
 //! The emulator's account ID is always `000000000000`, so the test identity
 //! is a user in that account.
 
 mod support;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use aws_sdk_dynamodb::types::AttributeValue;
-use aws_sdk_s3::config::Credentials;
 use aws_sdk_s3::error::ProvideErrorMetadata;
 use aws_sdk_s3::primitives::ByteStream;
-use aws_sigv4::http_request::{
-    PayloadChecksumKind, SignableBody, SignableRequest, SigningSettings, sign,
+use http::{Method, Request, Response, StatusCode};
+use iam_analyzer_proxy::credentials::CredentialsFileConfig;
+use iam_analyzer_proxy::{
+    Proxy, ProxyConfig, Server, Upstream, UpstreamCredentials, UpstreamCredentialsConfig,
 };
-use aws_sigv4::sign::v4;
-use iam_analyzer_proxy::{Proxy, ProxyConfig, Server};
+use iam_analyzer_resolve::{CredentialScope, HttpRequest};
 use support::{ACCESS_KEY, SECRET_KEY, SdkClients};
 
-/// A running AWS Emulator, reached directly (not through the proxy) to set
-/// up resources and to check what a test left behind.
+/// A running AWS Emulator, reached directly (not through the proxy under
+/// test) to set up resources and to check what a test left behind.
 struct Emulator {
     endpoint: String,
     ca_bundle: PathBuf,
-    client: reqwest::Client,
+    /// The emulator's credentials file. `None` when the emulator runs with
+    /// `--auth off`.
+    credentials_file: Option<PathBuf>,
+    /// Signs and sends the direct requests.
+    direct: Upstream,
     /// Makes resource names unique, since the emulator's state is shared by
     /// every test and every run.
     run_id: String,
@@ -56,10 +63,16 @@ impl Emulator {
             .trim_end_matches('/')
             .to_string();
         let ca_bundle = PathBuf::from(variable("AWS_EMULATOR_CA_BUNDLE"));
-        let pem = std::fs::read(&ca_bundle).expect("AWS_EMULATOR_CA_BUNDLE is readable");
-        let mut builder = reqwest::Client::builder().no_proxy();
-        for certificate in reqwest::Certificate::from_pem_bundle(&pem).expect("a PEM bundle") {
-            builder = builder.add_root_certificate(certificate);
+        let credentials_file = std::env::var_os("AWS_EMULATOR_CREDENTIALS_FILE").map(PathBuf::from);
+
+        let mut direct = Upstream::with_ca_bundle(&endpoint, Some(&ca_bundle)).unwrap();
+        if let Some(file) = &credentials_file {
+            let config = UpstreamCredentialsConfig::File(CredentialsFileConfig {
+                file: file.clone(),
+                profile: None,
+            });
+            direct =
+                direct.with_credentials(UpstreamCredentials::load(&config, Path::new("")).unwrap());
         }
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -68,7 +81,8 @@ impl Emulator {
         Self {
             endpoint,
             ca_bundle,
-            client: builder.build().unwrap(),
+            credentials_file,
+            direct,
             run_id: format!("{}-{nanos}", std::process::id()),
         }
     }
@@ -78,48 +92,38 @@ impl Emulator {
         format!("{prefix}-{}", self.run_id)
     }
 
-    /// Send a request straight to the emulator. It is signed because the
-    /// emulator picks the service from the signature's credential scope;
-    /// with `--auth off` it accepts any key.
+    /// Send a request straight to the emulator, signed with its own keys
+    /// when it has authentication on. The emulator picks the service from
+    /// the signature's credential scope, so a request always carries one.
     async fn send(
         &self,
         service: &str,
-        method: reqwest::Method,
+        method: Method,
         path: &str,
         headers: &[(&str, &str)],
         body: String,
-    ) -> reqwest::Response {
-        let url = format!("{}{path}", self.endpoint);
-        let identity = Credentials::new(ACCESS_KEY, SECRET_KEY, None, None, "test").into();
-        let mut settings = SigningSettings::default();
-        settings.payload_checksum_kind = PayloadChecksumKind::XAmzSha256;
-        let params = v4::SigningParams::builder()
-            .identity(&identity)
-            .region("us-east-1")
-            .name(service)
-            .time(SystemTime::now())
-            .settings(settings)
-            .build()
-            .unwrap()
-            .into();
-        let signable = SignableRequest::new(
-            method.as_str(),
-            &url,
-            headers.iter().copied(),
-            SignableBody::Bytes(body.as_bytes()),
-        )
-        .unwrap();
-        let (instructions, _) = sign(signable, &params).unwrap().into_parts();
-
-        let mut request = self.client.request(method, &url);
-        for (name, value) in headers.iter().copied().chain(instructions.headers()) {
-            request = request.header(name, value);
+    ) -> Response<Vec<u8>> {
+        let placeholder = format!(
+            "AWS4-HMAC-SHA256 Credential={ACCESS_KEY}/20260101/us-east-1/{service}/aws4_request, \
+             SignedHeaders=host, Signature=0"
+        );
+        let mut request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("authorization", placeholder);
+        for (name, value) in headers {
+            request = request.header(*name, *value);
         }
-        request
-            .body(body)
-            .send()
-            .await
-            .expect("the emulator is reachable")
+        let request = request.body(body.into_bytes()).unwrap();
+        let scope = CredentialScope::from_request(&HttpRequest::from(request.clone())).unwrap();
+        let response = self.direct.forward(request, &scope).await;
+        assert_ne!(
+            response.status(),
+            StatusCode::BAD_GATEWAY,
+            "the emulator is not reachable: {}",
+            String::from_utf8_lossy(response.body())
+        );
+        response
     }
 
     /// Call an awsJson operation directly. Panics unless it succeeds.
@@ -134,29 +138,17 @@ impl Emulator {
             ("x-amz-target", target),
         ];
         let response = self
-            .send(
-                service,
-                reqwest::Method::POST,
-                "/",
-                &headers,
-                body.to_string(),
-            )
+            .send(service, Method::POST, "/", &headers, body.to_string())
             .await;
         let status = response.status();
-        let text = response.text().await.unwrap();
+        let text = String::from_utf8_lossy(response.body());
         assert!(status.is_success(), "{target} failed with {status}: {text}");
         serde_json::from_str(&text).unwrap_or(serde_json::Value::Null)
     }
 
     async fn create_bucket(&self, bucket: &str) {
         let response = self
-            .send(
-                "s3",
-                reqwest::Method::PUT,
-                &format!("/{bucket}"),
-                &[],
-                String::new(),
-            )
+            .send("s3", Method::PUT, &format!("/{bucket}"), &[], String::new())
             .await;
         assert!(
             response.status().is_success(),
@@ -168,7 +160,7 @@ impl Emulator {
     async fn put_object(&self, bucket: &str, key: &str, body: &str) {
         let path = format!("/{bucket}/{key}");
         let response = self
-            .send("s3", reqwest::Method::PUT, &path, &[], body.to_string())
+            .send("s3", Method::PUT, &path, &[], body.to_string())
             .await;
         assert!(
             response.status().is_success(),
@@ -181,10 +173,10 @@ impl Emulator {
     async fn get_object(&self, bucket: &str, key: &str) -> Option<String> {
         let path = format!("/{bucket}/{key}");
         let response = self
-            .send("s3", reqwest::Method::GET, &path, &[], String::new())
+            .send("s3", Method::GET, &path, &[], String::new())
             .await;
         match response.status().as_u16() {
-            200 => Some(response.text().await.unwrap()),
+            200 => Some(String::from_utf8_lossy(response.body()).into_owned()),
             404 => None,
             status => panic!("GetObject returned {status}"),
         }
@@ -258,9 +250,14 @@ impl Emulator {
 
     /// Start a proxy in front of the emulator and return clients for it.
     async fn proxy(&self) -> SdkClients {
+        let credentials = match &self.credentials_file {
+            Some(file) => format!("upstream_credentials:\n  file: {}\n", file.display()),
+            None => String::new(),
+        };
         let yaml = format!(
             "upstream: {}\n\
              upstream_ca_bundle: {}\n\
+             {credentials}\
              identities:\n\
              \x20 - access_key_id: {ACCESS_KEY}\n\
              \x20   secret_access_key: {SECRET_KEY}\n\

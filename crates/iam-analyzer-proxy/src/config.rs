@@ -2,8 +2,11 @@
 
 use std::path::{Path, PathBuf};
 
+use secrecy::SecretString;
 use serde::Deserialize;
+use zeroize::Zeroizing;
 
+use crate::credentials::UpstreamCredentialsConfig;
 use crate::error::ProxyError;
 
 /// The YAML configuration file.
@@ -34,6 +37,12 @@ pub struct ProxyConfig {
     #[serde(default)]
     pub upstream_ca_bundle: Option<PathBuf>,
 
+    /// Credentials to sign forwarded requests with, for an upstream that
+    /// checks signatures against its own keys. Without them the client's
+    /// signature is forwarded unchanged.
+    #[serde(default)]
+    pub upstream_credentials: Option<UpstreamCredentialsConfig>,
+
     #[serde(default)]
     pub s3_endpoint_host: Option<String>,
 
@@ -59,13 +68,14 @@ pub struct ProxyConfig {
 }
 
 /// One access key and the principal and policies it stands for.
-#[derive(Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct IdentityConfig {
     /// The access key ID clients sign with.
     pub access_key_id: String,
     /// The matching secret access key. Use test values, never real ones.
-    pub secret_access_key: String,
+    /// Held as a secret: redacted in debug output and zeroized when dropped.
+    pub secret_access_key: SecretString,
     /// The IAM principal the key belongs to.
     pub principal_arn: String,
     /// Identity-based policy files.
@@ -88,16 +98,6 @@ pub struct IdentityConfig {
     pub principal_context: Option<PathBuf>,
 }
 
-impl std::fmt::Debug for IdentityConfig {
-    /// The secret access key is never printed.
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("IdentityConfig")
-            .field("access_key_id", &self.access_key_id)
-            .field("principal_arn", &self.principal_arn)
-            .finish_non_exhaustive()
-    }
-}
-
 impl ProxyConfig {
     fn default_secure_transport() -> bool {
         true
@@ -109,10 +109,15 @@ impl ProxyConfig {
 
     /// Read and parse a configuration file.
     pub fn load(path: &Path) -> Result<Self, ProxyError> {
-        let text = std::fs::read_to_string(path).map_err(|source| ProxyError::Read {
-            path: path.to_path_buf(),
-            source,
-        })?;
+        // The file holds secret keys, so the copy read here is zeroized
+        // once it has been parsed.
+        let text =
+            Zeroizing::new(
+                std::fs::read_to_string(path).map_err(|source| ProxyError::Read {
+                    path: path.to_path_buf(),
+                    source,
+                })?,
+            );
         let base_dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
         Self::parse(&text, base_dir).map_err(|message| ProxyError::Config {
             path: path.to_path_buf(),
@@ -126,5 +131,30 @@ impl ProxyConfig {
         let mut config: Self = serde_saphyr::from_str(text).map_err(|e| e.to_string())?;
         config.base_dir = base_dir;
         Ok(config)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn debug_output_redacts_secret_keys() {
+        let config = ProxyConfig::parse(
+            "upstream: http://localhost:4566\n\
+             upstream_credentials:\n\
+             \x20 access_key_id: EMULATORKEY\n\
+             \x20 secret_access_key: upstream-secret-value\n\
+             identities:\n\
+             \x20 - access_key_id: AKIAIOSFODNN7EXAMPLE\n\
+             \x20   secret_access_key: identity-secret-value\n\
+             \x20   principal_arn: arn:aws:iam::123456789012:user/alice\n",
+            PathBuf::new(),
+        )
+        .unwrap();
+        let debug = format!("{config:?}");
+        assert!(debug.contains("AKIAIOSFODNN7EXAMPLE"));
+        assert!(!debug.contains("identity-secret-value"), "{debug}");
+        assert!(!debug.contains("upstream-secret-value"), "{debug}");
     }
 }

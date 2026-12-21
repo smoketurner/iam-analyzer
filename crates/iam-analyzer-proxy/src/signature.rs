@@ -82,6 +82,11 @@ impl SignedRequest {
         &self.scope
     }
 
+    /// Give back the credential scope.
+    pub fn into_scope(self) -> CredentialScope {
+        self.scope
+    }
+
     /// Check the signature against the secret access key.
     pub fn verify(
         &self,
