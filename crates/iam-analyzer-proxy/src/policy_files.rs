@@ -68,7 +68,11 @@ impl<'a> PolicyFiles<'a> {
                 identity_policies: loader.load_all(files.identity_policies, self.base_dir)?,
                 permission_boundaries: loader
                     .load_all(files.permission_boundaries, self.base_dir)?,
-                session_policies: loader.load_all(files.session_policies, self.base_dir)?,
+                session_policies: files
+                    .session_policies
+                    .iter()
+                    .map(|path| loader.load_session_policy(self.base_dir.join(path)))
+                    .collect::<Result<_, _>>()?,
                 ..Default::default()
             };
             if let Some(path) = files.organization_config {

@@ -1228,16 +1228,23 @@ async fn a_session_policy_narrows_the_session() {
 #[tokio::test]
 async fn a_malformed_session_policy_is_rejected() {
     let harness = Harness::start_with_roles().await;
-    let error = harness
-        .sts()
-        .assume_role()
-        .role_arn("arn:aws:iam::123456789012:role/reader")
-        .role_session_name("ci-run")
-        .policy("{not a policy")
-        .send()
-        .await
-        .unwrap_err();
-    assert_eq!(error.code(), Some("MalformedPolicyDocument"));
+    // AWS: "Using an incomplete ARN in a session policy will result in a
+    // MalformedPolicyDocumentException error."
+    // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html
+    let incomplete_arn = r#"{"Version":"2012-10-17","Statement":[
+        {"Effect":"Allow","Action":"s3:GetObject","Resource":"arn:aws:s3"}]}"#;
+    for policy in ["{not a policy", incomplete_arn] {
+        let error = harness
+            .sts()
+            .assume_role()
+            .role_arn("arn:aws:iam::123456789012:role/reader")
+            .role_session_name("ci-run")
+            .policy(policy)
+            .send()
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), Some("MalformedPolicyDocument"), "{policy}");
+    }
 }
 
 #[tokio::test]

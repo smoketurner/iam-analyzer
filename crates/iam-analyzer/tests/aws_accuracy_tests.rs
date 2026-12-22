@@ -16,6 +16,7 @@
 //! - reference_policies_elements_statement.html (Statement object or array)
 //! - reference_policies_elements_resource.html (a `*` that ends an ARN segment)
 //! - reference_policies_evaluation-logic_policy-eval-denyallow.html (one applicable Deny is enough)
+//! - reference-arns.html (incomplete ARNs in identity-based and session policies)
 //! - reference-arns.html, the fault-isolation whitepaper's partitions.html, and the
 //!   docs.aws.eu / docs.amazonaws.cn editions (partitions, service principal domains)
 //! - Not AWS documentation: botocore partitions.json and aws-cdk principals.ts /
@@ -23,6 +24,7 @@
 //! - Organizations: orgs_manage_policies_scps.html, orgs_manage_policies_rcps.html,
 //!   orgs_manage_policies_rcps_evaluation.html (SCP/RCP exemptions, RCPFullAWSAccess)
 
+use iam_analyzer::config::PolicyLoader;
 use iam_analyzer::eval::RequestContextBuilder;
 use iam_analyzer::{
     Arn, Decision, EvaluationEngine, NamedPolicy, OrganizationHierarchy, Partition, Policy,
@@ -474,6 +476,70 @@ fn star_ending_a_middle_arn_segment_expands_past_colon() {
             expected,
             "{pattern}"
         );
+    }
+}
+
+/// "When you specify an incomplete ARN (one with fewer than the standard six
+/// fields) in an identity-based policy, AWS automatically completes the ARN by
+/// adding wildcard characters (*) to all missing fields."
+#[test]
+fn incomplete_arn_is_completed_in_identity_policies_only() {
+    let queue = "arn:aws:sqs:us-east-1:111122223333:q";
+    let document = |element: &str, arn: &str| {
+        format!(
+            r#"{{"Version":"2012-10-17","Statement":[{{"Effect":"Allow","Action":"*","{element}":"{arn}"}}]}}"#
+        )
+    };
+    for (arn, matches) in [
+        ("arn:aws", true),
+        ("arn:aws:sqs", true),
+        ("arn:aws:sqs:us-east-1", true),
+        ("arn:aws:sqs:*:111122223333", true),
+        ("arn:aws:sns", false),
+        ("arn:aws:sqs:eu-west-1", false),
+        // Completed to `arn:aws:sqs:*q:*:*`: no Region ends in `q`.
+        ("arn:aws:sqs:*q", false),
+    ] {
+        for (element, allowed) in [("Resource", matches), ("NotResource", !matches)] {
+            let decision = decide(
+                request("sqs:SendMessage", queue, USER),
+                identity(&[&document(element, arn)]),
+            );
+            assert_eq!(decision == Decision::Allow, allowed, "{element} {arn}");
+        }
+    }
+
+    // AWS says nothing about other policy types, so there it stays plain text.
+    let mut policies = identity(&[ALLOW_ALL]);
+    policies.permission_boundaries = vec![policy(&document("Resource", "arn:aws:sqs"))];
+    assert_eq!(
+        decide(request("sqs:SendMessage", queue, USER), policies),
+        Decision::ImplicitDeny
+    );
+}
+
+/// "Using an incomplete ARN in a session policy will result in a
+/// MalformedPolicyDocumentException error."
+#[test]
+fn incomplete_arn_is_an_error_in_a_session_policy() {
+    let loader = PolicyLoader::new();
+    for (resource, valid) in [
+        ("arn:aws:sqs", false),
+        ("arn:aws:sqs:*", false),
+        ("arn:aws:sqs:*:*:*", true),
+        ("*", true),
+    ] {
+        for element in ["Resource", "NotResource"] {
+            let json = format!(
+                r#"{{"Version":"2012-10-17","Statement":[{{"Effect":"Allow","Action":"*","{element}":"{resource}"}}]}}"#
+            );
+            assert_eq!(
+                loader.parse_session_policy("s", &json).is_ok(),
+                valid,
+                "{element} {resource}"
+            );
+            assert!(loader.parse("i", &json).is_ok());
+        }
     }
 }
 

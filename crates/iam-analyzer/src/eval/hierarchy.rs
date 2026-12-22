@@ -237,7 +237,10 @@ impl NamedPolicy {
         policy_type: PolicyType,
     ) -> (ReasoningStep, Option<Error>) {
         let (matched, details, breakdown, error) =
-            match self.policy.statement_matches(statement, context) {
+            match self
+                .policy
+                .statement_matches(statement, context, policy_type)
+            {
                 Ok(result) => (result.matches, result.details, Some(result.breakdown), None),
                 Err(e) => (false, format!("Evaluation error: {e}"), None, Some(e)),
             };

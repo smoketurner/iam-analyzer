@@ -986,6 +986,46 @@ async fn a_managed_session_policy_narrows_the_session() {
     assert_eq!(error.code(), Some("AccessDenied"));
 }
 
+/// AWS: "Using an incomplete ARN in a session policy will result in a
+/// MalformedPolicyDocumentException error."
+/// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html>
+#[tokio::test]
+#[ignore = "needs a running AWS Emulator; see the top of this file"]
+async fn a_managed_session_policy_with_an_incomplete_arn_is_rejected() {
+    let emulator = Emulator::from_env();
+    emulator.create_alice().await;
+    let role_arn = emulator
+        .create_role(
+            &emulator.name("iam-proxy-incomplete"),
+            "arn:aws:iam::000000000000:user/alice",
+            allow(&["s3:GetObject"], "*"),
+        )
+        .await;
+    let incomplete = emulator
+        .create_managed_policy(
+            &emulator.name("iam-proxy-incomplete"),
+            allow(&["s3:GetObject"], "arn:aws:s3"),
+        )
+        .await;
+
+    let error = emulator
+        .proxy()
+        .await
+        .sts()
+        .assume_role()
+        .role_arn(&role_arn)
+        .role_session_name("ci-run")
+        .policy_arns(
+            aws_sdk_sts::types::PolicyDescriptorType::builder()
+                .arn(&incomplete)
+                .build(),
+        )
+        .send()
+        .await
+        .expect_err("an incomplete ARN is not allowed in a session policy");
+    assert_eq!(error.code(), Some("MalformedPolicyDocument"));
+}
+
 #[tokio::test]
 #[ignore = "needs a running AWS Emulator; see the top of this file"]
 async fn a_role_that_trusts_someone_else_cannot_be_assumed() {

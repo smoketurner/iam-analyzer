@@ -279,6 +279,35 @@ impl Glob {
         }))
     }
 
+    /// Complete an incomplete ARN from a `Resource` or `NotResource` element of
+    /// an identity-based policy. Anything else is left as it is.
+    ///
+    /// AWS: "When you specify an incomplete ARN (one with fewer than the standard
+    /// six fields) in an identity-based policy, AWS automatically completes the
+    /// ARN by adding wildcard characters (*) to all missing fields. For example,
+    /// specifying arn:aws:sqs is equivalent to arn:aws:sqs:*:*:*".
+    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html>
+    ///
+    /// AWS documents this for identity-based policies only.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use iam_analyzer::arn::pattern::Glob;
+    ///
+    /// let mut glob = Glob::new("arn:aws:sqs");
+    /// glob.complete_arn();
+    /// assert_eq!(glob, Glob::new("arn:aws:sqs:*:*:*"));
+    /// ```
+    pub fn complete_arn(&mut self) {
+        if !self.tokens.starts_with(Glob::new("arn:").tokens()) {
+            return;
+        }
+        for _ in self.splitn_colon(6).len()..6 {
+            self.push_pattern(":*");
+        }
+    }
+
     /// Match this pattern, taken from a `Resource` or `NotResource` element,
     /// against an ARN.
     ///

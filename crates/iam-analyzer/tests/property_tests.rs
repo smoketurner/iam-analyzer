@@ -20,7 +20,7 @@
 //! `aws_accuracy_tests.rs` or next to the code it concerns.
 
 use iam_analyzer::arn::pattern::Glob;
-use iam_analyzer::eval::{ConditionEvaluator, OuPolicySet, RequestContextBuilder};
+use iam_analyzer::eval::{ConditionEvaluator, OuPolicySet, PolicyType, RequestContextBuilder};
 use iam_analyzer::policy::BaseOperator;
 use iam_analyzer::{
     ArnPattern, Decision, Effect, EvaluationEngine, NamedPolicy, OrganizationHierarchy, Policy,
@@ -162,6 +162,7 @@ impl Gen {
                 "arn:aws:sqs:*:111122223333:*",
                 "arn:aws:logs:*:log-group:app",
                 "arn:aws:kms:*",
+                "arn:aws:sqs",
             ]),
             1 => Self::resource(),
         ]
@@ -648,28 +649,31 @@ proptest! {
     ) {
         let has_principal = context.principal_arn.is_some();
         let service_linked = context.is_service_linked_role;
-        let mut applicable: Vec<&NamedPolicy> = Vec::new();
-        applicable.extend(&set.vpc_endpoint_policies);
-        applicable.extend(&set.resource_policies);
+        let mut applicable: Vec<(PolicyType, &NamedPolicy)> = Vec::new();
+        let mut add = |policy_type, policies: Vec<_>| {
+            applicable.extend(policies.into_iter().map(|p| (policy_type, p)));
+        };
+        add(PolicyType::VpcEndpoint, set.vpc_endpoint_policies.iter().collect());
+        add(PolicyType::ResourceBased, set.resource_policies.iter().collect());
         if has_principal {
-            applicable.extend(&set.identity_policies);
-            applicable.extend(&set.permission_boundaries);
-            applicable.extend(&set.session_policies);
+            add(PolicyType::IdentityBased, set.identity_policies.iter().collect());
+            add(PolicyType::PermissionBoundary, set.permission_boundaries.iter().collect());
+            add(PolicyType::SessionPolicy, set.session_policies.iter().collect());
         }
         if let Some(scps) = &set.scp_hierarchy
             && has_principal && !service_linked && !context.is_management_account
         {
-            applicable.extend(scps.policies());
+            add(PolicyType::Scp, scps.policies().collect());
         }
         if let Some(rcps) = &set.rcp_hierarchy && !service_linked {
-            applicable.extend(rcps.policies());
+            add(PolicyType::Rcp, rcps.policies().collect());
         }
-        let denied = applicable.iter().any(|named| {
+        let denied = applicable.iter().any(|(policy_type, named)| {
             named.policy.statement.iter().any(|statement| {
                 statement.effect == Effect::Deny
                     && named
                         .policy
-                        .statement_matches(statement, &context)
+                        .statement_matches(statement, &context, *policy_type)
                         .is_ok_and(|result| result.matches)
             })
         });

@@ -7,6 +7,7 @@ use std::time::{Duration, SystemTime};
 use http::{Request, Response};
 use iam_analyzer::PolicySet;
 use iam_analyzer::config::PolicyLoader;
+use iam_analyzer::policy::ValidationIssue;
 use iam_analyzer_resolve::{Caller, CredentialScope, HttpRequest, ResolveError, Resolver};
 
 use crate::authorize::{Authorizer, ConnectionFacts};
@@ -312,7 +313,10 @@ impl Proxy {
         let inline_policy = assume
             .policy
             .as_deref()
-            .map(|json| PolicyLoader::new().parse("session policy passed to AssumeRole", json))
+            .map(|json| {
+                PolicyLoader::new()
+                    .parse_session_policy("session policy passed to AssumeRole", json)
+            })
             .transpose()
             .map_err(|e| (RejectionKind::MalformedPolicyDocument, e.to_string()))?;
         // A managed session policy has to be readable now, and is read
@@ -332,10 +336,17 @@ impl Proxy {
                     format!("reading the session policy {policy_arn} failed: {e}"),
                 )
             })?;
-            if found.is_none() {
+            let Some(found) = found else {
                 return Err((
                     RejectionKind::InvalidParameter,
                     format!("the session policy {policy_arn} does not exist"),
+                ));
+            };
+            // A policy that is valid for an identity may not be for a session.
+            if ValidationIssue::has_errors(&found.policy.validate_session_policy()) {
+                return Err((
+                    RejectionKind::MalformedPolicyDocument,
+                    format!("the policy {policy_arn} is not valid as a session policy"),
                 ));
             }
         }

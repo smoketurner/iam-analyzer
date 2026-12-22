@@ -312,7 +312,8 @@ Three more cases come with role sessions:
 
 - **Expired session credentials:** `ExpiredToken` 400 for S3; elsewhere the
   code for an unknown access key, because the other lists name none.
-- **A session policy that does not parse:** `MalformedPolicyDocument` 400,
+- **A session policy that does not parse, or has an ARN with fewer than six
+  fields:** `MalformedPolicyDocument` 400,
   as `AssumeRole` documents.
 - **An invalid `AssumeRole` parameter:** `ValidationError` 400, the proxy's
   own choice.
