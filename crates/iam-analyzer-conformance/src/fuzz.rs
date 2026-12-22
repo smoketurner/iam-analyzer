@@ -26,6 +26,8 @@ pub struct Findings {
     pub compared: BTreeMap<String, usize>,
     /// Questions AWS refused, by its error message.
     pub rejected: BTreeMap<String, usize>,
+    /// Questions AWS failed to answer. A few make the simulator fail each time.
+    pub failed: usize,
     /// Questions that would not have been a fair comparison, so were not asked.
     pub skipped: usize,
     /// Where they differ.
@@ -42,6 +44,8 @@ pub struct Fuzzer {
 impl Fuzzer {
     /// How many smaller questions to ask about one disagreement.
     const MAX_REDUCTIONS: usize = 1_000;
+    /// After this many failed calls in a row the cause is not the question.
+    const MAX_FAILURES: usize = 5;
 
     /// A fuzzer whose questions depend only on `seed`.
     pub fn new(simulator: Simulator, seed: u64) -> Self {
@@ -60,6 +64,7 @@ impl Fuzzer {
     pub async fn run(&mut self, count: usize, limit: usize) -> Result<Findings, Error> {
         let mut findings = Findings::default();
         let mut asked = 0;
+        let mut failures = 0;
         while asked < count && findings.disagreements.len() < limit {
             let simulation = Simulation::random()
                 .new_tree(&mut self.runner)
@@ -70,7 +75,16 @@ impl Fuzzer {
                 continue;
             }
             asked += 1;
-            let (aws, engine) = match self.answers(&simulation).await? {
+            let answers = match self.answers(&simulation).await {
+                Err(Error::Aws(_)) if failures < Self::MAX_FAILURES => {
+                    failures += 1;
+                    findings.failed += 1;
+                    continue;
+                }
+                answers => answers?,
+            };
+            failures = 0;
+            let (aws, engine) = match answers {
                 Ok(answers) => answers,
                 Err(message) => {
                     *findings.rejected.entry(message).or_default() += 1;
@@ -116,8 +130,12 @@ impl Fuzzer {
                     break 'smaller;
                 }
                 asked += 1;
+                // A call that fails says nothing, so that piece stays.
                 if !simulation.scps_stop_first(found.aws)
-                    && self.answers(&simulation).await? == Ok((found.aws, found.engine))
+                    && matches!(
+                        self.answers(&simulation).await,
+                        Ok(Ok(answers)) if answers == (found.aws, found.engine)
+                    )
                 {
                     found.simulation = simulation;
                     continue 'smaller;

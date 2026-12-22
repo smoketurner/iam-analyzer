@@ -234,10 +234,11 @@ impl Fuzz {
             println!("AWS {}, engine {}:\n{case:#}", found.aws, found.engine);
         }
         println!(
-            "{} different; compared: {:?}; rejected by AWS: {:?}; {} not comparable",
+            "{} different; compared: {:?}; rejected by AWS: {:?}; {} failed; {} not comparable",
             findings.disagreements.len(),
             findings.compared,
             findings.rejected,
+            findings.failed,
             findings.skipped
         );
         Ok(if findings.disagreements.is_empty() {

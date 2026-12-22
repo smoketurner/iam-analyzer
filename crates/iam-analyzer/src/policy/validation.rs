@@ -367,8 +367,8 @@ impl StatementContent<'_> {
         if !is_pattern(account) && !is_account {
             self.warn(format!(
                 "Resource '{resource}' has '{account}' where an ARN has a 12-digit account ID. \
-                 A wildcard before it covers more than one field only in the Resource of an \
-                 Allow, so a Deny does not match."
+                 If a wildcard is meant to cover several fields, note that such a Deny does \
+                 not limit an Allow for '*'."
             ));
         }
     }
