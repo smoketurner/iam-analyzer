@@ -2548,6 +2548,2770 @@
       ]
     }
   },
+  "scp-colon-five-fields-allow-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "NotResource": "arn:aws:sqs:*:q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-five-fields-allow-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "arn:aws:sqs:*:q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-five-fields-deny-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "NotResource": "arn:aws:sqs:*:q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-five-fields-deny-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:sqs:*:q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-incomplete-allow-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "NotResource": "arn:aws:sqs"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-incomplete-allow-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "arn:aws:sqs"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-incomplete-deny-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "NotResource": "arn:aws:sqs"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-incomplete-deny-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:sqs"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-inner-star-allow-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "NotResource": "arn:aws:sqs:*q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-inner-star-allow-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "arn:aws:sqs:*q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-inner-star-deny-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "NotResource": "arn:aws:sqs:*q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-inner-star-deny-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:sqs:*q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-no-match-allow-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "NotResource": "arn:aws:logs:*:log-group:other"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-no-match-allow-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "arn:aws:logs:*:log-group:other"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-no-match-deny-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "NotResource": "arn:aws:logs:*:log-group:other"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-no-match-deny-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:logs:*:log-group:other"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-not-last-character-allow-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "NotResource": "arn:aws:logs:*3:log-group:app"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-not-last-character-allow-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "arn:aws:logs:*3:log-group:app"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-not-last-character-deny-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "NotResource": "arn:aws:logs:*3:log-group:app"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-not-last-character-deny-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:logs:*3:log-group:app"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-partition-allow-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "NotResource": "arn:*:app"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-partition-allow-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "arn:*:app"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-partition-deny-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "NotResource": "arn:*:app"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-partition-deny-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:*:app"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-question-mark-allow-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "NotResource": "arn:aws:sqs:us-east-1?111122223333:q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-question-mark-allow-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "arn:aws:sqs:us-east-1?111122223333:q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-question-mark-deny-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "NotResource": "arn:aws:sqs:us-east-1?111122223333:q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-question-mark-deny-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:sqs:us-east-1?111122223333:q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-s3-inner-star-allow-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "NotResource": "arn:aws:s3*k"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-s3-inner-star-allow-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "arn:aws:s3*k"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-s3-inner-star-deny-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "NotResource": "arn:aws:s3*k"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-s3-inner-star-deny-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:s3*k"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-s3-inner-star-no-match-allow-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "NotResource": "arn:aws:s3*z"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-s3-inner-star-no-match-allow-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "arn:aws:s3*z"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-s3-inner-star-no-match-deny-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "NotResource": "arn:aws:s3*z"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-s3-inner-star-no-match-deny-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:s3*z"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-segment-allow-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "NotResource": "arn:aws:logs:*:log-group:app"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-segment-allow-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-segment-deny-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "NotResource": "arn:aws:logs:*:log-group:app"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-segment-deny-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-trailing-star-allow-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "NotResource": "arn:aws:sqs:us-*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-trailing-star-allow-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "arn:aws:sqs:us-*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-trailing-star-deny-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "NotResource": "arn:aws:sqs:us-*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-trailing-star-deny-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:sqs:us-*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-within-segments-allow-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "NotResource": "arn:aws:sqs:*:*:q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-within-segments-allow-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "arn:aws:sqs:*:*:q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-within-segments-deny-notresource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "NotResource": "arn:aws:sqs:*:*:q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-colon-within-segments-deny-resource/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "sqs:SendMessage",
+      "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:sqs:*:*:q"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-inner-star-deny-action-pattern-identity-all/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "s*:*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:s3*k"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-inner-star-deny-action-pattern-identity-same-pattern/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3*k"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "s*:*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:s3*k"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-inner-star-deny-other-action-identity-all/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "sqs:*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:s3*k"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-inner-star-deny-other-action-identity-same-pattern/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3*k"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "sqs:*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:s3*k"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-inner-star-deny-separate-level-identity-all/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:s3*k"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-inner-star-deny-separate-level-identity-same-pattern/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3*k"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              },
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:s3*k"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-inner-star-deny-separate-policy-2008-identity-all/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          },
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:s3*k"
+              }
+            ],
+            "Version": "2008-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-inner-star-deny-separate-policy-2008-identity-same-pattern/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3*k"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          },
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:s3*k"
+              }
+            ],
+            "Version": "2008-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-inner-star-deny-separate-policy-identity-all/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          },
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:s3*k"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-inner-star-deny-separate-policy-identity-same-pattern/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3*k"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "*"
+              }
+            ],
+            "Version": "2012-10-17"
+          },
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Deny",
+                "Resource": "arn:aws:s3*k"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
   "star-in-object-key/colons": {
     "recorded_on": "2026-12-22",
     "answer": {

@@ -1,0 +1,130 @@
+//! Random comparison of the engine with the simulator.
+
+use std::collections::BTreeMap;
+
+use iam_analyzer::Decision;
+use proptest::strategy::{Strategy, ValueTree};
+use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+
+use crate::{Answer, Error, Simulation, Simulator};
+
+/// A question the engine and AWS answer differently.
+#[derive(Debug, Clone)]
+pub struct Disagreement {
+    /// The question, made as small as it could be.
+    pub simulation: Simulation,
+    /// AWS's decision.
+    pub aws: Decision,
+    /// The engine's.
+    pub engine: Decision,
+}
+
+/// What a run found.
+#[derive(Debug, Default)]
+pub struct Findings {
+    /// Questions both sides answered, by AWS's decision.
+    pub compared: BTreeMap<String, usize>,
+    /// Questions AWS refused, by its error message.
+    pub rejected: BTreeMap<String, usize>,
+    /// Questions that would not have been a fair comparison, so were not asked.
+    pub skipped: usize,
+    /// Where they differ.
+    pub disagreements: Vec<Disagreement>,
+}
+
+/// Asks AWS random questions and compares the answers with the engine's.
+#[derive(Debug)]
+pub struct Fuzzer {
+    simulator: Simulator,
+    runner: TestRunner,
+}
+
+impl Fuzzer {
+    /// How many smaller questions to ask about one disagreement.
+    const MAX_REDUCTIONS: usize = 1_000;
+
+    /// A fuzzer whose questions depend only on `seed`.
+    pub fn new(simulator: Simulator, seed: u64) -> Self {
+        let mut bytes = [0; 32];
+        bytes[..8].copy_from_slice(&seed.to_le_bytes());
+        Self {
+            simulator,
+            runner: TestRunner::new_with_rng(
+                Config::default(),
+                TestRng::from_seed(RngAlgorithm::ChaCha, &bytes),
+            ),
+        }
+    }
+
+    /// Ask `count` questions, or fewer once `limit` disagreements are found.
+    pub async fn run(&mut self, count: usize, limit: usize) -> Result<Findings, Error> {
+        let mut findings = Findings::default();
+        let mut asked = 0;
+        while asked < count && findings.disagreements.len() < limit {
+            let simulation = Simulation::random()
+                .new_tree(&mut self.runner)
+                .map_err(|reason| Error::Aws(reason.to_string()))?
+                .current();
+            if simulation.check().is_err() {
+                findings.skipped += 1;
+                continue;
+            }
+            asked += 1;
+            let (aws, engine) = match self.answers(&simulation).await? {
+                Ok(answers) => answers,
+                Err(message) => {
+                    *findings.rejected.entry(message).or_default() += 1;
+                    continue;
+                }
+            };
+            *findings.compared.entry(aws.to_string()).or_default() += 1;
+            if aws != engine && !simulation.scps_stop_first(aws) {
+                let found = Disagreement {
+                    simulation,
+                    aws,
+                    engine,
+                };
+                findings.disagreements.push(self.reduce(found).await?);
+            }
+        }
+        Ok(findings)
+    }
+
+    /// AWS's decision and the engine's, or why AWS refused the question.
+    async fn answers(
+        &self,
+        simulation: &Simulation,
+    ) -> Result<Result<(Decision, Decision), String>, Error> {
+        let aws = match self.simulator.ask(simulation).await? {
+            Answer::Decided { decision, .. } => decision.into(),
+            Answer::Rejected { message, .. } => return Ok(Err(message)),
+        };
+        let engine = simulation.evaluate().map_err(|message| Error::Case {
+            case: "random".to_string(),
+            message,
+        })?;
+        Ok(Ok((aws, engine)))
+    }
+
+    /// Remove pieces of the question for as long as both sides give the same two
+    /// answers, so that the cause stays the same.
+    async fn reduce(&self, mut found: Disagreement) -> Result<Disagreement, Error> {
+        let mut asked = 0;
+        'smaller: loop {
+            for simulation in found.simulation.smaller() {
+                if asked == Self::MAX_REDUCTIONS {
+                    break 'smaller;
+                }
+                asked += 1;
+                if !simulation.scps_stop_first(found.aws)
+                    && self.answers(&simulation).await? == Ok((found.aws, found.engine))
+                {
+                    found.simulation = simulation;
+                    continue 'smaller;
+                }
+            }
+            break;
+        }
+        Ok(found)
+    }
+}

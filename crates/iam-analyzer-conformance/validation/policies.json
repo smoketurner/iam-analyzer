@@ -1,0 +1,1477 @@
+{
+  "valid": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ]
+    }
+  },
+  "two-statements": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k"
+        },
+        {
+          "Effect": "Deny",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ]
+    }
+  },
+  "no-version": {
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ]
+    }
+  },
+  "version-2008": {
+    "type": "identity",
+    "policy": {
+      "Version": "2008-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ]
+    }
+  },
+  "version-unknown": {
+    "type": "identity",
+    "policy": {
+      "Version": "2020-01-01",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ]
+    }
+  },
+  "no-statement": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17"
+    }
+  },
+  "empty-statement-list": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": []
+    }
+  },
+  "unknown-policy-element": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Extra": "x"
+    }
+  },
+  "unknown-statement-element": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Extra": "x"
+        }
+      ]
+    }
+  },
+  "misspelled-statement-element": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Actions": "s3:GetObject",
+          "Resource": "*"
+        }
+      ]
+    }
+  },
+  "effect-lower-case": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ]
+    }
+  },
+  "effect-missing": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Resource": "*"
+        }
+      ]
+    }
+  },
+  "action-missing": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Resource": "*"
+        }
+      ]
+    }
+  },
+  "resource-missing": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject"
+        }
+      ]
+    }
+  },
+  "action-and-not-action": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "NotAction": "s3:PutObject"
+        }
+      ]
+    }
+  },
+  "resource-and-not-resource": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "NotResource": "*"
+        }
+      ]
+    }
+  },
+  "action-empty-list": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": [],
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ]
+    }
+  },
+  "resource-empty-list": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": []
+        }
+      ]
+    }
+  },
+  "action-empty-string": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ]
+    }
+  },
+  "action-without-service": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "GetObject",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ]
+    }
+  },
+  "action-two-colons": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:Get:Object",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ]
+    }
+  },
+  "action-unknown": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObjekt",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ]
+    },
+    "known_difference": "The engine has no offline list of services and actions. Its service-aware validation finds this with the Service Authorization Reference."
+  },
+  "action-unknown-service": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "nosuchservice:Get",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ]
+    },
+    "known_difference": "The engine has no offline list of services and actions. Its service-aware validation finds this with the Service Authorization Reference."
+  },
+  "action-wildcard-service": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s*:GetObject",
+          "Resource": "*"
+        }
+      ]
+    }
+  },
+  "action-star-colon-star": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "*:*",
+          "Resource": "*"
+        }
+      ]
+    }
+  },
+  "action-pattern-matches-nothing": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:Zzz*",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ]
+    },
+    "known_difference": "The engine has no offline list of services and actions. Its service-aware validation finds this with the Service Authorization Reference."
+  },
+  "not-action": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "NotAction": "iam:*",
+          "Resource": "*"
+        }
+      ]
+    }
+  },
+  "principal-in-identity-policy": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Principal": "*"
+        }
+      ]
+    },
+    "known_difference": "The engine's validation is not told what a policy is attached as."
+  },
+  "sid-with-space": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Sid": "a b"
+        }
+      ]
+    }
+  },
+  "sid-duplicate": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Sid": "a"
+        },
+        {
+          "Effect": "Deny",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Sid": "a"
+        }
+      ]
+    }
+  },
+  "sid-valid": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Sid": "Read1"
+        }
+      ]
+    }
+  },
+  "resource-not-an-arn": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "bucket"
+        }
+      ]
+    }
+  },
+  "resource-empty-string": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": ""
+        }
+      ]
+    }
+  },
+  "resource-two-fields": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws"
+        }
+      ]
+    }
+  },
+  "resource-three-fields": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3"
+        }
+      ]
+    }
+  },
+  "resource-five-fields-star": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::*"
+        }
+      ]
+    }
+  },
+  "resource-trailing-star": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:*"
+        }
+      ]
+    }
+  },
+  "resource-star-over-colon": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "logs:DeleteLogGroup",
+          "Resource": "arn:aws:logs:*:log-group:app"
+        }
+      ]
+    }
+  },
+  "resource-bad-partition": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:awz:s3:::b/k"
+        }
+      ]
+    }
+  },
+  "resource-bad-account": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "sqs:SendMessage",
+          "Resource": "arn:aws:sqs:us-east-1:1234:q"
+        }
+      ]
+    }
+  },
+  "resource-bad-region": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "sqs:SendMessage",
+          "Resource": "arn:aws:sqs:us-nowhere-9:111122223333:q"
+        }
+      ]
+    },
+    "known_difference": "The engine has no list of Regions."
+  },
+  "resource-wildcard-service": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:*:::b/k"
+        }
+      ]
+    }
+  },
+  "resource-other-service": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ]
+    }
+  },
+  "resource-with-variable": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/${aws:username}/*"
+        }
+      ]
+    }
+  },
+  "resource-unknown-variable": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/${aws:nosuchkey}/*"
+        }
+      ]
+    }
+  },
+  "resource-unclosed-variable": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/${aws:username/*"
+        }
+      ]
+    }
+  },
+  "resource-empty-variable": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/${}/*"
+        }
+      ]
+    }
+  },
+  "variable-in-2008-is-text": {
+    "type": "identity",
+    "policy": {
+      "Version": "2008-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/${aws:username}"
+        }
+      ]
+    }
+  },
+  "condition-valid": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "StringEquals": {
+              "aws:PrincipalTag/team": "a"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-unknown-operator": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "StringMatches": {
+              "aws:PrincipalTag/team": "a"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-operator-lower-case": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "stringequals": {
+              "aws:PrincipalTag/team": "a"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-unknown-set-operator": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "ForSomeValues:StringEquals": {
+              "aws:TagKeys": "a"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-empty": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {}
+        }
+      ]
+    }
+  },
+  "condition-operator-without-keys": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "StringEquals": {}
+          }
+        }
+      ]
+    }
+  },
+  "condition-key-without-service": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "StringEquals": {
+              "team": "a"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-unknown-global-key": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "StringEquals": {
+              "aws:nosuchkey": "a"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-numeric-not-a-number": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "NumericLessThan": {
+              "aws:MultiFactorAuthAge": "ten"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-numeric-as-number": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "NumericLessThan": {
+              "aws:MultiFactorAuthAge": 300
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-date-not-a-date": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "DateLessThan": {
+              "aws:CurrentTime": "tomorrow"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-date-valid": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "DateLessThan": {
+              "aws:CurrentTime": "2026-01-01T00:00:00Z"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-bool-not-a-bool": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "Bool": {
+              "aws:SecureTransport": "maybe"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-bool-as-bool": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "Bool": {
+              "aws:SecureTransport": true
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-null-not-a-bool": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "Null": {
+              "aws:TokenIssueTime": "maybe"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-null-if-exists": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "NullIfExists": {
+              "aws:TokenIssueTime": "true"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-ip-not-an-address": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "IpAddress": {
+              "aws:SourceIp": "home"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-ip-bad-prefix": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "IpAddress": {
+              "aws:SourceIp": "10.0.0.0/99"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-ip-valid": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "IpAddress": {
+              "aws:SourceIp": [
+                "203.0.113.0/24",
+                "2001:db8::/32"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-arn-not-an-arn": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "ArnLike": {
+              "aws:PrincipalArn": "alice"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-arn-incomplete": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "ArnLike": {
+              "aws:PrincipalArn": "arn:aws:iam::*"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-arn-valid": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "ArnLike": {
+              "aws:PrincipalArn": "arn:aws:iam::111122223333:user/*"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-empty-value-list": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "StringEquals": {
+              "aws:PrincipalTag/team": []
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-list-key-without-set-operator": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "ec2:CreateTags",
+          "Resource": "*",
+          "Condition": {
+            "StringEquals": {
+              "aws:TagKeys": "a"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-set-operator-on-single-key": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "ForAllValues:StringEquals": {
+              "aws:PrincipalTag/team": "a"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-wildcard-in-string-equals": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "StringEquals": {
+              "aws:PrincipalTag/team": "a*"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "condition-operator-does-not-fit-key": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "NumericEquals": {
+              "aws:PrincipalArn": "1"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "resource-policy-valid": {
+    "type": "resource",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "AWS": "arn:aws:iam::111122223333:root"
+          },
+          "Action": "sqs:SendMessage",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ]
+    }
+  },
+  "resource-policy-no-principal": {
+    "type": "resource",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "sqs:SendMessage",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ]
+    },
+    "known_difference": "The engine's validation is not told what a policy is attached as."
+  },
+  "resource-policy-principal-star": {
+    "type": "resource",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": "*",
+          "Action": "sqs:SendMessage",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ]
+    }
+  },
+  "resource-policy-principal-text": {
+    "type": "resource",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": "alice",
+          "Action": "sqs:SendMessage",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ]
+    }
+  },
+  "resource-policy-principal-unknown-type": {
+    "type": "resource",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "Robot": "x"
+          },
+          "Action": "sqs:SendMessage",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ]
+    }
+  },
+  "resource-policy-principal-empty": {
+    "type": "resource",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {},
+          "Action": "sqs:SendMessage",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ]
+    }
+  },
+  "resource-policy-principal-bad-account": {
+    "type": "resource",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "AWS": "1234"
+          },
+          "Action": "sqs:SendMessage",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ]
+    }
+  },
+  "resource-policy-principal-wildcard-in-arn": {
+    "type": "resource",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "AWS": "arn:aws:iam::111122223333:user/*"
+          },
+          "Action": "sqs:SendMessage",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ]
+    }
+  },
+  "resource-policy-principal-service": {
+    "type": "resource",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "sns.amazonaws.com"
+          },
+          "Action": "sqs:SendMessage",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ]
+    }
+  },
+  "resource-policy-principal-service-unknown": {
+    "type": "resource",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "sns.example.com"
+          },
+          "Action": "sqs:SendMessage",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ]
+    }
+  },
+  "resource-policy-not-principal-allow": {
+    "type": "resource",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "sqs:SendMessage",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q",
+          "NotPrincipal": {
+            "AWS": "111122223333"
+          }
+        }
+      ]
+    }
+  },
+  "resource-policy-not-principal-deny": {
+    "type": "resource",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Deny",
+          "Action": "sqs:SendMessage",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q",
+          "NotPrincipal": {
+            "AWS": [
+              "arn:aws:iam::111122223333:user/alice",
+              "arn:aws:iam::111122223333:root"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "resource-policy-principal-and-not-principal": {
+    "type": "resource",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "AWS": "arn:aws:iam::111122223333:root"
+          },
+          "Action": "sqs:SendMessage",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q",
+          "NotPrincipal": {
+            "AWS": "111122223333"
+          }
+        }
+      ]
+    }
+  },
+  "scp-valid": {
+    "type": "scp",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Deny",
+          "Action": "s3:*",
+          "Resource": "*"
+        }
+      ]
+    }
+  },
+  "scp-allow": {
+    "type": "scp",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:*",
+          "Resource": "*"
+        }
+      ]
+    }
+  },
+  "scp-principal": {
+    "type": "scp",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Deny",
+          "Action": "s3:*",
+          "Resource": "*",
+          "Principal": "*"
+        }
+      ]
+    },
+    "known_difference": "The engine's validation is not told what a policy is attached as."
+  },
+  "scp-not-principal": {
+    "type": "scp",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Deny",
+          "Action": "s3:*",
+          "Resource": "*",
+          "NotPrincipal": {
+            "AWS": "111122223333"
+          }
+        }
+      ]
+    }
+  },
+  "scp-allow-with-condition": {
+    "type": "scp",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:*",
+          "Resource": "*",
+          "Condition": {
+            "StringEquals": {
+              "aws:PrincipalTag/team": "a"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "scp-not-action-allow": {
+    "type": "scp",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Resource": "*",
+          "NotAction": "s3:*"
+        }
+      ]
+    }
+  },
+  "scp-incomplete-arn": {
+    "type": "scp",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Deny",
+          "Action": "s3:*",
+          "Resource": "arn:aws:s3"
+        }
+      ]
+    }
+  },
+  "trust-policy-valid": {
+    "type": "trust",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "ec2.amazonaws.com"
+          },
+          "Action": "sts:AssumeRole"
+        }
+      ]
+    }
+  },
+  "trust-policy-with-resource": {
+    "type": "trust",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "ec2.amazonaws.com"
+          },
+          "Action": "sts:AssumeRole",
+          "Resource": "*"
+        }
+      ]
+    },
+    "known_difference": "The engine's validation is not told what a policy is attached as."
+  },
+  "condition-ip-private": {
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": "arn:aws:s3:::b/k",
+          "Condition": {
+            "IpAddress": {
+              "aws:SourceIp": [
+                "10.0.0.0/8",
+                "2001:db8::/32"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "known_difference": "The policy is well formed. Access Analyzer reports it because aws:SourceIp never holds a private address for a request over the internet."
+  }
+}

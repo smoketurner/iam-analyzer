@@ -113,13 +113,21 @@ impl Comparison {
                 });
             }
         };
-        let engine = simulation.evaluate()?;
-        Ok(match (aws == engine, &request.known_difference) {
-            (true, None) => Self::Same,
-            (true, Some(_)) => Self::DifferenceGone,
-            (false, None) => Self::Different { aws, engine },
-            (false, Some(_)) => Self::KnownDifference,
-        })
+        Ok(Self::of(
+            aws,
+            simulation.evaluate()?,
+            request.known_difference.is_some(),
+        ))
+    }
+
+    /// Compare two decisions, where `known` says that a difference is expected.
+    pub(crate) fn of(aws: Decision, engine: Decision, known: bool) -> Self {
+        match (aws == engine, known) {
+            (true, false) => Self::Same,
+            (true, true) => Self::DifferenceGone,
+            (false, false) => Self::Different { aws, engine },
+            (false, true) => Self::KnownDifference,
+        }
     }
 
     /// True if someone has to act on this.

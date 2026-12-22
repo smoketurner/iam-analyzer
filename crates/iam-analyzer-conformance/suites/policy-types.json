@@ -1681,5 +1681,2754 @@
         "caller": "arn:aws:iam::111122223333:user/bob"
       }
     }
+  },
+  "scp-does-not-allow-and-identity-denies": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"If the enforcement code finds even one explicit deny that applies, the enforcement code returns a final decision of Deny.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "sqs:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "known_difference": "The simulator reports an implicit deny when the SCPs do not allow the request, whatever the other policies say. The engine reports the explicit deny, as AWS documents. The request is denied either way."
+      }
+    }
+  },
+  "role-identity-allows": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "role": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:role/R"
+      },
+      "user": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "role-identity-denies": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "role": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:role/R"
+      },
+      "user": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "role-boundary-does-not-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "role": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:role/R"
+      },
+      "user": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "role-boundary-denies": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "role": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:role/R"
+      },
+      "user": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "role-scp-does-not-allow": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html An SCP at every level must allow the action, and any SCP can deny it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "s3:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "role": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:role/R"
+      },
+      "user": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "role-scp-denies-that-role": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html An SCP at every level must allow the action, and any SCP can deny it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "*",
+                "Condition": {
+                  "ArnLike": {
+                    "aws:PrincipalArn": "arn:aws:iam::*:role/R"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "role": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:role/R"
+      },
+      "user": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "role-scp-exempts-that-role": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html An SCP at every level must allow the action, and any SCP can deny it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "*",
+                "Condition": {
+                  "ArnNotLike": {
+                    "aws:PrincipalArn": "arn:aws:iam::*:role/R"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "role": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:role/R"
+      },
+      "user": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "role-boundary-and-scp-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "sqs:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "role": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:role/R"
+      },
+      "user": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "identity-allows-boundary-allows-scp-allows": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "identity-allows-boundary-allows-scp-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "s3:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "identity-allows-boundary-allows-scp-denies": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "sqs:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "identity-allows-boundary-silent-scp-allows": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "identity-allows-boundary-silent-scp-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "s3:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "identity-allows-boundary-silent-scp-denies": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "sqs:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "identity-allows-boundary-denies-scp-allows": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "identity-allows-boundary-denies-scp-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "s3:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator reports an implicit deny when the SCPs do not allow the request, whatever the other policies say. The engine reports the explicit deny, as AWS documents. The request is denied either way."
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob",
+        "known_difference": "The simulator reports an implicit deny when the SCPs do not allow the request, whatever the other policies say. The engine reports the explicit deny, as AWS documents. The request is denied either way."
+      }
+    }
+  },
+  "identity-allows-boundary-denies-scp-denies": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "sqs:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "identity-silent-boundary-allows-scp-allows": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "identity-silent-boundary-allows-scp-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "s3:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "identity-silent-boundary-allows-scp-denies": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "sqs:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "identity-silent-boundary-silent-scp-allows": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "identity-silent-boundary-silent-scp-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "s3:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "identity-silent-boundary-silent-scp-denies": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "sqs:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "identity-silent-boundary-denies-scp-allows": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "identity-silent-boundary-denies-scp-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "s3:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator reports an implicit deny when the SCPs do not allow the request, whatever the other policies say. The engine reports the explicit deny, as AWS documents. The request is denied either way."
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob",
+        "known_difference": "The simulator reports an implicit deny when the SCPs do not allow the request, whatever the other policies say. The engine reports the explicit deny, as AWS documents. The request is denied either way."
+      }
+    }
+  },
+  "identity-silent-boundary-denies-scp-denies": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"all requests are denied by default\", and each policy type that applies must allow the request.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "sqs:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "named": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "cross-account-names-user-identity-allows": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-names-user-identity-allows-boundary-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-names-user-identity-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-names-user-identity-silent-boundary-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-names-account-identity-allows": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "111122223333"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-names-account-identity-allows-boundary-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "111122223333"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-names-account-identity-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "111122223333"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-names-account-identity-silent-boundary-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "111122223333"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-names-everyone-identity-allows": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-names-everyone-identity-allows-boundary-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-names-everyone-identity-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-names-everyone-identity-silent-boundary-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-names-own-account-identity-allows": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "444455556666"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-names-own-account-identity-allows-boundary-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "444455556666"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-names-own-account-identity-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "444455556666"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-names-own-account-identity-silent-boundary-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "444455556666"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-resource-denies": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          },
+          {
+            "Effect": "Deny",
+            "Principal": "*",
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-identity-denies": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "cross-account-scp-does-not-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:444455556666:q"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "s3:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "send": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:444455556666:q"
+      }
+    }
+  },
+  "scp-allow-not-action": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html An SCP at every level must allow the action, and any SCP can deny it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "NotAction": "s3:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "listed": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      },
+      "not-listed": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-deny-not-action": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html An SCP at every level must allow the action, and any SCP can deny it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "NotAction": "s3:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "listed": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      },
+      "not-listed": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-deny-not-resource": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html An SCP at every level must allow the action, and any SCP can deny it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "NotResource": "arn:aws:sqs:us-east-1:111122223333:q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "listed": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "not-listed": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-allow-with-condition-per-level": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html An SCP at every level must allow the action, and any SCP can deny it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*",
+                "Condition": {
+                  "Bool": {
+                    "aws:MultiFactorAuthPresent": "true"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*",
+                "Condition": {
+                  "StringEquals": {
+                    "aws:PrincipalTag/team": "a"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "both": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "context": {
+          "aws:MultiFactorAuthPresent": true,
+          "aws:PrincipalTag/team": "a"
+        }
+      },
+      "first": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "context": {
+          "aws:MultiFactorAuthPresent": true,
+          "aws:PrincipalTag/team": "b"
+        }
+      },
+      "second": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "context": {
+          "aws:MultiFactorAuthPresent": false,
+          "aws:PrincipalTag/team": "a"
+        }
+      },
+      "absent": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-allows-split-at-one-level": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html An SCP at every level must allow the action, and any SCP can deny it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*",
+                "Condition": {
+                  "Bool": {
+                    "aws:MultiFactorAuthPresent": "true"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*",
+                "Condition": {
+                  "Bool": {
+                    "aws:MultiFactorAuthPresent": "false"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "true": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "context": {
+          "aws:MultiFactorAuthPresent": true
+        }
+      },
+      "false": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "context": {
+          "aws:MultiFactorAuthPresent": false
+        }
+      },
+      "absent": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-deny-unless-region": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html An SCP at every level must allow the action, and any SCP can deny it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "*",
+                "Condition": {
+                  "StringNotEquals": {
+                    "aws:RequestedRegion": "us-east-1"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "inside": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "context": {
+          "aws:RequestedRegion": "us-east-1"
+        }
+      },
+      "outside": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:eu-west-1:111122223333:q",
+        "context": {
+          "aws:RequestedRegion": "eu-west-1"
+        }
+      }
+    }
   }
 }

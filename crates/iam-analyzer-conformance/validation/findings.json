@@ -1,0 +1,2111 @@
+{
+  "action-and-not-action": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "UNSUPPORTED_ELEMENT_COMBINATION",
+        "details": "The policy elements Action and NotAction cannot be used in the same statement. Remove one of these elements."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "NotAction": "s3:PutObject",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "action-empty-list": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "SUGGESTION",
+        "code": "EMPTY_ARRAY_ACTION",
+        "details": "This statement includes no actions and does not affect the policy. Specify actions."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": [],
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "action-empty-string": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_ACTION",
+        "details": "The action  does not exist."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "action-missing": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_ACTION",
+        "details": "Add an Action or NotAction element to the policy statement."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Resource": "*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "action-pattern-matches-nothing": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_ACTION",
+        "details": "The action s3:Zzz* does not exist."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:Zzz*",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "action-star-colon-star": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_SERVICE_IN_ACTION",
+        "details": "The service *:* specified in the action does not exist."
+      },
+      {
+        "type": "SECURITY_WARNING",
+        "code": "IAM_PERMISSIONS_MANAGEMENT_WITH_STAR_IN_RESOURCE",
+        "details": "Using iam:AttachGroupPolicy, iam:AttachRolePolicy, iam:AttachUserPolicy, iam:CreatePolicyVersion, iam:PutGroupPolicy, iam:PutRolePolicy, iam:PutUserPolicy with wildcards (*) in the resource can be overly permissive because it allows changing the permissions of multiple IAM roles, users, groups, or policies, including granting administrator access. We recommend that you add the iam:PolicyARN or iam:PermissionsBoundary condition key to your statement for the actions that support them."
+      },
+      {
+        "type": "SECURITY_WARNING",
+        "code": "PASS_ROLE_WITH_STAR_IN_ACTION_AND_RESOURCE",
+        "details": "Using wildcards (*) in the action and the resource can be overly permissive because it allows iam:PassRole permissions on all resources. We recommend that you specify resource ARNs or add the iam:PassedToService condition key to your statement."
+      },
+      {
+        "type": "WARNING",
+        "code": "CREATE_SLR_WITH_STAR_IN_ACTION_AND_RESOURCE",
+        "details": "Using wildcards (*) in the action and the resource can allow creation of unintended service-linked roles because it allows iam:CreateServiceLinkedRole permissions on all resources. We recommend that you specify resource ARNs instead."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "*:*",
+          "Effect": "Allow",
+          "Resource": "*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "action-two-colons": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_ACTION",
+        "details": "The action s3:Get:Object does not exist."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:Get:Object",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "action-unknown": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_ACTION",
+        "details": "The action s3:GetObjekt does not exist."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObjekt",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "action-unknown-service": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_SERVICE_IN_ACTION",
+        "details": "The service nosuchservice:Get specified in the action does not exist."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "nosuchservice:Get",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "action-wildcard-service": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_SERVICE_IN_ACTION",
+        "details": "The service s*:GetObject specified in the action does not exist."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s*:GetObject",
+          "Effect": "Allow",
+          "Resource": "*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "action-without-service": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_ACTION",
+        "details": "The action GetObject does not exist."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-arn-incomplete": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_ARN_FIELD",
+        "details": "Resource ARNs must include at least 6 fields and include the following structure: arn:partition:service:region:account:resource."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "ArnLike": {
+              "aws:PrincipalArn": "arn:aws:iam::*"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-arn-not-an-arn": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_ARN_FIELD",
+        "details": "Resource ARNs must include at least 6 fields and include the following structure: arn:partition:service:region:account:resource."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "ArnLike": {
+              "aws:PrincipalArn": "alice"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-arn-valid": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "ArnLike": {
+              "aws:PrincipalArn": "arn:aws:iam::111122223333:user/*"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-bool-as-bool": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "Bool": {
+              "aws:SecureTransport": true
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-bool-not-a-bool": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "WARNING",
+        "code": "TYPE_MISMATCH_BOOLEAN",
+        "details": "Add a valid Boolean value (true or false) for the condition operator Bool."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "Bool": {
+              "aws:SecureTransport": "maybe"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-date-not-a-date": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "WARNING",
+        "code": "TYPE_MISMATCH_DATE",
+        "details": "The date condition operator is used with an invalid value. Specify a valid date using YYYY-MM-DD or other ISO 8601 date/time format."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "DateLessThan": {
+              "aws:CurrentTime": "tomorrow"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-date-valid": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "DateLessThan": {
+              "aws:CurrentTime": "2026-01-01T00:00:00Z"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-empty": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "SUGGESTION",
+        "code": "EMPTY_OBJECT_CONDITION",
+        "details": "This condition block is empty and it does not affect the policy. Specify conditions."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {},
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-empty-value-list": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "SUGGESTION",
+        "code": "EMPTY_ARRAY_CONDITION",
+        "details": "There are no values for the condition key aws:PrincipalTag/team and it does not affect the policy. Specify conditions."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "StringEquals": {
+              "aws:PrincipalTag/team": []
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-ip-bad-prefix": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "TYPE_MISMATCH_IP_RANGE",
+        "details": "The condition operator IpAddress is used with an invalid IP range value. Specify the IP range in standard CIDR format."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "IpAddress": {
+              "aws:SourceIp": "10.0.0.0/99"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-ip-not-an-address": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "TYPE_MISMATCH_IP_RANGE",
+        "details": "The condition operator IpAddress is used with an invalid IP range value. Specify the IP range in standard CIDR format."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "IpAddress": {
+              "aws:SourceIp": "home"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-ip-private": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "PRIVATE_IP_ADDRESS",
+        "details": "aws:SourceIp works only for public IP address ranges. The values for condition key aws:SourceIp include only private IP addresses and will not have the desired effect. Update the value to include only public IP addresses."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "IpAddress": {
+              "aws:SourceIp": [
+                "10.0.0.0/8",
+                "2001:db8::/32"
+              ]
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-ip-valid": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "IpAddress": {
+              "aws:SourceIp": [
+                "203.0.113.0/24",
+                "2001:db8::/32"
+              ]
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-key-without-service": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_CONDITION_KEY_FORMAT",
+        "details": "The condition key format is not valid. Use the format service:keyname."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "StringEquals": {
+              "team": "a"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-list-key-without-set-operator": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_QUALIFIER",
+        "details": "The request context key aws:TagKeys has multiple values. Use the ForAllValues or ForAnyValue condition key qualifiers in your policy."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "ec2:CreateTags",
+          "Condition": {
+            "StringEquals": {
+              "aws:TagKeys": "a"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-null-if-exists": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "NULL_WITH_IF_EXISTS",
+        "details": "The Null condition operator cannot be used with the IfExists suffix. Update the operator or the suffix."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "NullIfExists": {
+              "aws:TokenIssueTime": "true"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-null-not-a-bool": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "WARNING",
+        "code": "TYPE_MISMATCH_BOOLEAN",
+        "details": "Add a valid Boolean value (true or false) for the condition operator Null."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "Null": {
+              "aws:TokenIssueTime": "maybe"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-numeric-as-number": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "NumericLessThan": {
+              "aws:MultiFactorAuthAge": 300
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-numeric-not-a-number": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "WARNING",
+        "code": "TYPE_MISMATCH_NUMBER",
+        "details": "Add a valid numeric value for the condition operator NumericLessThan."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "NumericLessThan": {
+              "aws:MultiFactorAuthAge": "ten"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-operator-does-not-fit-key": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "WARNING",
+        "code": "TYPE_MISMATCH",
+        "details": "Use the operator type ARN, String instead of operator numeric for the condition key aws:PrincipalArn."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "NumericEquals": {
+              "aws:PrincipalArn": "1"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-operator-lower-case": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_CONDITION_OPERATOR",
+        "details": "The condition operator stringequals is not valid. Use a valid condition operator."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "stringequals": {
+              "aws:PrincipalTag/team": "a"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-operator-without-keys": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "SUGGESTION",
+        "code": "EMPTY_OBJECT_CONDITION",
+        "details": "This condition block is empty and it does not affect the policy. Specify conditions."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "StringEquals": {}
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-set-operator-on-single-key": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "SECURITY_WARNING",
+        "code": "FORALLVALUES_WITH_SINGLE_VALUED_KEY",
+        "details": "Using ForAllValues qualifier with the single-valued condition key aws:PrincipalTag/team can be overly permissive. We recommend that you remove ForAllValues:."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "ForAllValues:StringEquals": {
+              "aws:PrincipalTag/team": "a"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-unknown-global-key": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_GLOBAL_CONDITION_KEY",
+        "details": "The condition key aws:nosuchkey does not exist. Use a valid condition key."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "StringEquals": {
+              "aws:nosuchkey": "a"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-unknown-operator": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_CONDITION_OPERATOR",
+        "details": "The condition operator StringMatches is not valid. Use a valid condition operator."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "StringMatches": {
+              "aws:PrincipalTag/team": "a"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-unknown-set-operator": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_CONDITION_OPERATOR",
+        "details": "The condition operator ForSomeValues:StringEquals is not valid. Use a valid condition operator."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "ForSomeValues:StringEquals": {
+              "aws:TagKeys": "a"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-valid": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "StringEquals": {
+              "aws:PrincipalTag/team": "a"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "condition-wildcard-in-string-equals": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "WARNING",
+        "code": "WILDCARD_WITHOUT_LIKE_OPERATOR",
+        "details": "Your condition value includes a * or ? character. If you meant to use a wildcard (*, ?), update the condition operator to include Like."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Condition": {
+            "StringEquals": {
+              "aws:PrincipalTag/team": "a*"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "effect-lower-case": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_EFFECT",
+        "details": "The effect allow is not valid. Use Allow or Deny."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "effect-missing": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_EFFECT",
+        "details": "Add an Effect element to the policy statement with a value of Allow or Deny."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Resource": "*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "empty-statement-list": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_STATEMENT",
+        "details": "Add a statement to the policy."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [],
+      "Version": "2012-10-17"
+    }
+  },
+  "misspelled-statement-element": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_POLICY_ELEMENT",
+        "details": "The policy element Actions is not valid."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Actions": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "no-statement": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_STATEMENT",
+        "details": "Add a statement to the policy."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Version": "2012-10-17"
+    }
+  },
+  "no-version": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "WARNING",
+        "code": "MISSING_VERSION",
+        "details": "We recommend that you specify the Version element to help you with debugging permission issues."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ]
+    }
+  },
+  "not-action": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "NotAction": "iam:*",
+          "Resource": "*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "principal-in-identity-policy": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "UNSUPPORTED_PRINCIPAL",
+        "details": "The policy type IDENTITY_POLICY does not support the Principal element. Remove the Principal element."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Principal": "*",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-and-not-resource": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "UNSUPPORTED_ELEMENT_COMBINATION",
+        "details": "The policy elements Resource and NotResource cannot be used in the same statement. Remove one of these elements."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "NotResource": "*",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-bad-account": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_ARN_ACCOUNT",
+        "details": "The resource ARN account ID 1234 is not valid. Provide a 12-digit account ID."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sqs:SendMessage",
+          "Effect": "Allow",
+          "Resource": "arn:aws:sqs:us-east-1:1234:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-bad-partition": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_PARTITION",
+        "details": "The resource ARN for the service s3 does not support the partition awz. Use the supported values: *, aws, aws-cn, aws-us-gov."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:awz:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-bad-region": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_ARN_REGION",
+        "details": "The Region us-nowhere-9 is not valid for this resource. Update the resource ARN to include a supported Region."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sqs:SendMessage",
+          "Effect": "Allow",
+          "Resource": "arn:aws:sqs:us-nowhere-9:111122223333:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-empty-list": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "SUGGESTION",
+        "code": "EMPTY_ARRAY_RESOURCE",
+        "details": "This statement includes no resources and does not affect the policy. Specify resources."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": []
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-empty-string": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_ARN_FIELD",
+        "details": "Resource ARNs must include at least 6 fields and include the following structure: arn:partition:service:region:account:resource."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": ""
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-empty-variable": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "EMPTY_VARIABLE",
+        "details": "Empty policy variable. Remove the () variable structure or provide a variable within the structure."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/${}/*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-five-fields-star": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-missing": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_RESOURCE",
+        "details": "Add a Resource or NotResource element to the policy statement."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-not-an-arn": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_ARN_FIELD",
+        "details": "Resource ARNs must include at least 6 fields and include the following structure: arn:partition:service:region:account:resource."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "bucket"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-other-service": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-policy-no-principal": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_PRINCIPAL",
+        "details": "Add a Principal element to the policy statement."
+      }
+    ],
+    "type": "resource",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sqs:SendMessage",
+          "Effect": "Allow",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-policy-not-principal-allow": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "SECURITY_WARNING",
+        "code": "ALLOW_WITH_NOT_PRINCIPAL",
+        "details": "Using Allow with NotPrincipal can be overly permissive. We recommend that you use Principal instead."
+      }
+    ],
+    "type": "resource",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sqs:SendMessage",
+          "Effect": "Allow",
+          "NotPrincipal": {
+            "AWS": "111122223333"
+          },
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-policy-not-principal-deny": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "resource",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sqs:SendMessage",
+          "Effect": "Deny",
+          "NotPrincipal": {
+            "AWS": [
+              "arn:aws:iam::111122223333:user/alice",
+              "arn:aws:iam::111122223333:root"
+            ]
+          },
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-policy-principal-and-not-principal": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "UNSUPPORTED_ELEMENT_COMBINATION",
+        "details": "The policy elements Principal and NotPrincipal cannot be used in the same statement. Remove one of these elements."
+      }
+    ],
+    "type": "resource",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sqs:SendMessage",
+          "Effect": "Allow",
+          "NotPrincipal": {
+            "AWS": "111122223333"
+          },
+          "Principal": {
+            "AWS": "arn:aws:iam::111122223333:root"
+          },
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-policy-principal-bad-account": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "resource",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sqs:SendMessage",
+          "Effect": "Allow",
+          "Principal": {
+            "AWS": "1234"
+          },
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-policy-principal-empty": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "SUGGESTION",
+        "code": "EMPTY_OBJECT_PRINCIPAL",
+        "details": "This statement includes no principals and does not affect the policy. Specify principals."
+      }
+    ],
+    "type": "resource",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sqs:SendMessage",
+          "Effect": "Allow",
+          "Principal": {},
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-policy-principal-service": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "resource",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sqs:SendMessage",
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "sns.amazonaws.com"
+          },
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-policy-principal-service-unknown": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "resource",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sqs:SendMessage",
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "sns.example.com"
+          },
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-policy-principal-star": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "resource",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sqs:SendMessage",
+          "Effect": "Allow",
+          "Principal": "*",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-policy-principal-text": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_PRINCIPAL_FORMAT",
+        "details": "The Principal element contents are not valid. Specify a key-value pair in the Principal element."
+      }
+    ],
+    "type": "resource",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sqs:SendMessage",
+          "Effect": "Allow",
+          "Principal": "alice",
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-policy-principal-unknown-type": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_PRINCIPAL_KEY",
+        "details": "The principal key Robot is not valid."
+      }
+    ],
+    "type": "resource",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sqs:SendMessage",
+          "Effect": "Allow",
+          "Principal": {
+            "Robot": "x"
+          },
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-policy-principal-wildcard-in-arn": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "UNSUPPORTED_WILDCARD_IN_PRINCIPAL",
+        "details": "Wildcards (*, ?) are not supported with the principal key AWS. Replace the wildcard with a valid principal value."
+      }
+    ],
+    "type": "resource",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sqs:SendMessage",
+          "Effect": "Allow",
+          "Principal": {
+            "AWS": "arn:aws:iam::111122223333:user/*"
+          },
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-policy-valid": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "resource",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sqs:SendMessage",
+          "Effect": "Allow",
+          "Principal": {
+            "AWS": "arn:aws:iam::111122223333:root"
+          },
+          "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-star-over-colon": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_ARN_ACCOUNT",
+        "details": "The resource ARN account ID log-group is not valid. Provide a 12-digit account ID."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "logs:DeleteLogGroup",
+          "Effect": "Allow",
+          "Resource": "arn:aws:logs:*:log-group:app"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-three-fields": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_ARN_FIELD",
+        "details": "Resource ARNs must include at least 6 fields and include the following structure: arn:partition:service:region:account:resource."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-trailing-star": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_ARN_FIELD",
+        "details": "Resource ARNs must include at least 6 fields and include the following structure: arn:partition:service:region:account:resource."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-two-fields": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_ARN_FIELD",
+        "details": "Resource ARNs must include at least 6 fields and include the following structure: arn:partition:service:region:account:resource."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-unclosed-variable": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_BRACE_IN_VARIABLE",
+        "details": "The policy variable is missing a closing curly brace. Add } after the variable text."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/${aws:username/*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-unknown-variable": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_GLOBAL_CONDITION_KEY",
+        "details": "The condition key aws:nosuchkey does not exist. Use a valid condition key."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/${aws:nosuchkey}/*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-wildcard-service": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:*:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "resource-with-variable": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/${aws:username}/*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "scp-allow": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "scp",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:*",
+          "Effect": "Allow",
+          "Resource": "*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "scp-allow-with-condition": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "scp",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:*",
+          "Condition": {
+            "StringEquals": {
+              "aws:PrincipalTag/team": "a"
+            }
+          },
+          "Effect": "Allow",
+          "Resource": "*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "scp-incomplete-arn": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "MISSING_ARN_FIELD",
+        "details": "Resource ARNs must include at least 6 fields and include the following structure: arn:partition:service:region:account:resource."
+      }
+    ],
+    "type": "scp",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:*",
+          "Effect": "Deny",
+          "Resource": "arn:aws:s3"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "scp-not-action-allow": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "scp",
+    "policy": {
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "NotAction": "s3:*",
+          "Resource": "*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "scp-not-principal": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "SCP_SYNTAX_ERROR_PRINCIPAL",
+        "details": "SCPs do not support specifying principals. Remove the Principal or NotPrincipal element."
+      }
+    ],
+    "type": "scp",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:*",
+          "Effect": "Deny",
+          "NotPrincipal": {
+            "AWS": "111122223333"
+          },
+          "Resource": "*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "scp-principal": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "SCP_SYNTAX_ERROR_PRINCIPAL",
+        "details": "SCPs do not support specifying principals. Remove the Principal or NotPrincipal element."
+      }
+    ],
+    "type": "scp",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:*",
+          "Effect": "Deny",
+          "Principal": "*",
+          "Resource": "*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "scp-valid": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "scp",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:*",
+          "Effect": "Deny",
+          "Resource": "*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "sid-duplicate": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "UNIQUE_SIDS_REQUIRED",
+        "details": "Duplicate statement ID are not supported for this policy type. Update the Sid value."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k",
+          "Sid": "a"
+        },
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Deny",
+          "Resource": "arn:aws:s3:::b/k",
+          "Sid": "a"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "sid-valid": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k",
+          "Sid": "Read1"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "sid-with-space": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "UNSUPPORTED_SID",
+        "details": "Update the characters in the Sid element to use one of the following character types: [a-z, A-Z, 0-9]."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k",
+          "Sid": "a b"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "trust-policy-valid": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "trust",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sts:AssumeRole",
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "ec2.amazonaws.com"
+          }
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "trust-policy-with-resource": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "ROLE_TRUST_POLICY_SYNTAX_ERROR_RESOURCE",
+        "details": "Role trust policies apply to the role that they are attached to. You cannot specify a resource. Remove the Resource or NotResource element."
+      }
+    ],
+    "type": "trust",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "sts:AssumeRole",
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "ec2.amazonaws.com"
+          },
+          "Resource": "*"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "two-statements": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        },
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Deny",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "unknown-policy-element": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_POLICY_ELEMENT",
+        "details": "The policy element Extra is not valid."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Extra": "x",
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "unknown-statement-element": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_POLICY_ELEMENT",
+        "details": "The policy element Extra is not valid."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Extra": "x",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "valid": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2012-10-17"
+    }
+  },
+  "variable-in-2008-is-text": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "VARIABLE_UNSUPPORTED_IN_VERSION",
+        "details": "To include variables in your policy, use the policy version 2012-10-17 or later."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/${aws:username}"
+        }
+      ],
+      "Version": "2008-10-17"
+    }
+  },
+  "version-2008": {
+    "recorded_on": "2026-12-22",
+    "findings": [],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2008-10-17"
+    }
+  },
+  "version-unknown": {
+    "recorded_on": "2026-12-22",
+    "findings": [
+      {
+        "type": "ERROR",
+        "code": "INVALID_VERSION",
+        "details": "The version 2020-01-01 is not valid. Use one of the following versions: 2008-10-17, 2012-10-17."
+      }
+    ],
+    "type": "identity",
+    "policy": {
+      "Statement": [
+        {
+          "Action": "s3:GetObject",
+          "Effect": "Allow",
+          "Resource": "arn:aws:s3:::b/k"
+        }
+      ],
+      "Version": "2020-01-01"
+    }
+  }
+}

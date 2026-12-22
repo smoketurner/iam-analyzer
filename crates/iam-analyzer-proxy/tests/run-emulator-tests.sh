@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Start AWS Emulator, run the proxy's emulator test suite against it, and
-# stop it again. Needs the `aws-emulator` command on PATH (Linux package or
+# Start AWS Emulator, run the proxy's emulator tests and the conformance
+# crate's live tests against it, and stop it again. Needs the `aws-emulator` command on PATH (Linux package or
 # a container that provides it; see the AWS Emulator User Guide).
 #
 # The emulator keeps authentication on: the proxy signs each forwarded
@@ -39,3 +39,8 @@ fi
 AWS_EMULATOR_ENDPOINT="${ENDPOINT}" AWS_EMULATOR_CA_BUNDLE="${CA_BUNDLE}" \
   AWS_EMULATOR_CREDENTIALS_FILE="${CREDENTIALS}" \
   cargo test -p iam-analyzer-proxy --test emulator_tests -- --ignored "$@"
+
+# The live conformance tool, pointed at the emulator with the SDK's own settings.
+AWS_ENDPOINT_URL="${ENDPOINT}" SSL_CERT_FILE="${CA_BUNDLE}" \
+  AWS_SHARED_CREDENTIALS_FILE="${CREDENTIALS}" AWS_EC2_METADATA_DISABLED=true \
+  cargo test -p iam-analyzer-conformance --test live_tests -- --ignored

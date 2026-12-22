@@ -2559,5 +2559,2657 @@
         "resource": "arn:aws:sqs:us-east-1:111122223333:q"
       }
     }
+  },
+  "scp-colon-segment-allow-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-colon-segment-allow-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-colon-segment-deny-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-colon-segment-deny-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "NotResource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-colon-not-last-character-allow-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*3:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-colon-not-last-character-allow-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:logs:*3:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-colon-not-last-character-deny-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*3:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-colon-not-last-character-deny-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "NotResource": "arn:aws:logs:*3:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-colon-partition-allow-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:*:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-colon-partition-allow-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:*:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-colon-partition-deny-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:*:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-colon-partition-deny-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "NotResource": "arn:*:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-colon-s3-inner-star-allow-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:s3*k"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-colon-s3-inner-star-allow-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:s3*k"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-colon-s3-inner-star-deny-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:s3*k"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-colon-s3-inner-star-deny-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "NotResource": "arn:aws:s3*k"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-colon-s3-inner-star-no-match-allow-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:s3*z"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-colon-s3-inner-star-no-match-allow-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:s3*z"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-colon-s3-inner-star-no-match-deny-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:s3*z"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-colon-s3-inner-star-no-match-deny-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "NotResource": "arn:aws:s3*z"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-colon-five-fields-allow-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:sqs:*:q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-five-fields-allow-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:sqs:*:q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-five-fields-deny-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:sqs:*:q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-five-fields-deny-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "NotResource": "arn:aws:sqs:*:q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-inner-star-allow-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:sqs:*q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-inner-star-allow-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:sqs:*q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-inner-star-deny-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:sqs:*q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-inner-star-deny-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "NotResource": "arn:aws:sqs:*q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-question-mark-allow-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:sqs:us-east-1?111122223333:q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-question-mark-allow-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:sqs:us-east-1?111122223333:q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-question-mark-deny-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:sqs:us-east-1?111122223333:q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-question-mark-deny-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "NotResource": "arn:aws:sqs:us-east-1?111122223333:q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-trailing-star-allow-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:sqs:us-*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-trailing-star-allow-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:sqs:us-*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-trailing-star-deny-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:sqs:us-*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-trailing-star-deny-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "NotResource": "arn:aws:sqs:us-*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-incomplete-allow-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:sqs"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-incomplete-allow-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:sqs"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-incomplete-deny-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:sqs"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-incomplete-deny-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "NotResource": "arn:aws:sqs"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-within-segments-allow-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:sqs:*:*:q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-within-segments-allow-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:sqs:*:*:q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-within-segments-deny-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:sqs:*:*:q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-within-segments-deny-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "NotResource": "arn:aws:sqs:*:*:q"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "scp-colon-no-match-allow-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:other"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-colon-no-match-allow-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:logs:*:log-group:other"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-colon-no-match-deny-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:other"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-colon-no-match-deny-notresource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "NotResource": "arn:aws:logs:*:log-group:other"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "scp-inner-star-deny-separate-policy-identity-all": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          },
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:s3*k"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-inner-star-deny-separate-policy-identity-same-pattern": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3*k"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          },
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:s3*k"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "known_difference": "AWS denies when an SCP and an Allow use the same pattern with a wildcard that crosses a colon, although the same SCP does not deny when the Allow is for *. It seems to compare the patterns with each other. The engine compares each with the request."
+      }
+    }
+  },
+  "scp-inner-star-deny-separate-policy-2008-identity-all": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          },
+          {
+            "Version": "2008-10-17",
+            "Statement": [
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:s3*k"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-inner-star-deny-separate-policy-2008-identity-same-pattern": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3*k"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          },
+          {
+            "Version": "2008-10-17",
+            "Statement": [
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:s3*k"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "known_difference": "AWS denies when an SCP and an Allow use the same pattern with a wildcard that crosses a colon, although the same SCP does not deny when the Allow is for *. It seems to compare the patterns with each other. The engine compares each with the request."
+      }
+    }
+  },
+  "scp-inner-star-deny-separate-level-identity-all": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:s3*k"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-inner-star-deny-separate-level-identity-same-pattern": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3*k"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:s3*k"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "known_difference": "AWS denies when an SCP and an Allow use the same pattern with a wildcard that crosses a colon, although the same SCP does not deny when the Allow is for *. It seems to compare the patterns with each other. The engine compares each with the request."
+      }
+    }
+  },
+  "scp-inner-star-deny-action-pattern-identity-all": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "s*:*",
+                "Resource": "arn:aws:s3*k"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-inner-star-deny-action-pattern-identity-same-pattern": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3*k"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "s*:*",
+                "Resource": "arn:aws:s3*k"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "known_difference": "AWS denies when an SCP and an Allow use the same pattern with a wildcard that crosses a colon, although the same SCP does not deny when the Allow is for *. It seems to compare the patterns with each other. The engine compares each with the request."
+      }
+    }
+  },
+  "scp-inner-star-deny-other-action-identity-all": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "sqs:*",
+                "Resource": "arn:aws:s3*k"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-inner-star-deny-other-action-identity-same-pattern": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs in an SCP.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3*k"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "sqs:*",
+                "Resource": "arn:aws:s3*k"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
   }
 }

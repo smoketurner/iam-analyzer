@@ -28,6 +28,39 @@ fn engine_agrees_with_every_recorded_answer() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// The engine reports every error that IAM Access Analyzer was recorded to report,
+/// and refuses no policy it finds no error in.
+#[test]
+fn validation_agrees_with_every_recorded_finding() {
+    let corpus = Corpus::default();
+    let recordings = corpus.validations().unwrap();
+    let cases = corpus.policies().unwrap();
+    let mut failures = Vec::new();
+    for (name, case) in &cases {
+        let comparison = case.compare(recordings.get(name));
+        if comparison.is_failure() {
+            failures.push(format!("{name}: {comparison}"));
+        }
+    }
+    for name in recordings.keys().filter(|name| !cases.contains_key(*name)) {
+        failures.push(format!("{name}: recorded, but not a case"));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// The engine can answer every question meant for a real account, and agrees with
+/// the answers recorded so far.
+#[test]
+fn engine_agrees_with_every_real_answer() {
+    let corpus = Corpus::default();
+    let recordings = corpus.live_recordings().unwrap();
+    for (name, case) in corpus.live_cases().unwrap() {
+        case.question.evaluate().unwrap();
+        let comparison = case.compare(recordings.get(&name)).unwrap();
+        assert!(!comparison.is_failure(), "{name}: {comparison}");
+    }
+}
+
 /// A simulation the engine allows, with the changes a test needs.
 struct Example;
 

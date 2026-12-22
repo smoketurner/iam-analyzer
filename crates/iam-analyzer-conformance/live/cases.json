@@ -1,0 +1,952 @@
+{
+  "allow-star-over-colon": {
+    "source": "The simulator: a wildcard crosses a colon in the Resource of an Allow, and not in a Deny.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:sqs:*:conformance-queue"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "deny-star-over-colon": {
+    "source": "The simulator: a wildcard crosses a colon in the Resource of an Allow, and not in a Deny.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:sqs:*:conformance-queue"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "allow-inner-star": {
+    "source": "The simulator: a wildcard crosses a colon in the Resource of an Allow, and not in a Deny.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:sqs:*queue*"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "deny-inner-star": {
+    "source": "The simulator: a wildcard crosses a colon in the Resource of an Allow, and not in a Deny.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:sqs:*queue*"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "allow-trailing-star": {
+    "source": "The simulator: a wildcard crosses a colon in the Resource of an Allow, and not in a Deny.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:sqs:us-*"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "deny-trailing-star": {
+    "source": "The simulator: a wildcard crosses a colon in the Resource of an Allow, and not in a Deny.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:sqs:us-*"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "allow-incomplete": {
+    "source": "The simulator: a wildcard crosses a colon in the Resource of an Allow, and not in a Deny.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:sqs"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "deny-incomplete": {
+    "source": "The simulator: a wildcard crosses a colon in the Resource of an Allow, and not in a Deny.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:sqs"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "allow-within-fields": {
+    "source": "The simulator: a wildcard crosses a colon in the Resource of an Allow, and not in a Deny.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:sqs:*:*:conformance-queue"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "deny-within-fields": {
+    "source": "The simulator: a wildcard crosses a colon in the Resource of an Allow, and not in a Deny.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:sqs:*:*:conformance-queue"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "boundary-silent-queue-names-user": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Clear for the caller's own ARN; the simulator says the same for the account and everyone.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/conformance/caller"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "no-boundary-queue-names-user": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Clear for the caller's own ARN; the simulator says the same for the account and everyone.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/conformance/caller"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "boundary-silent-queue-names-account": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Clear for the caller's own ARN; the simulator says the same for the account and everyone.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "no-boundary-queue-names-account": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Clear for the caller's own ARN; the simulator says the same for the account and everyone.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "boundary-silent-queue-names-everyone": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Clear for the caller's own ARN; the simulator says the same for the account and everyone.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "no-boundary-queue-names-everyone": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Clear for the caller's own ARN; the simulator says the same for the account and everyone.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "role-boundary-silent-queue-names-role": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Clear for the caller's own ARN; the simulator says the same for the account and everyone.",
+    "question": {
+      "caller": "session",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:role/conformance/caller"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      },
+      "target": "queue"
+    }
+  },
+  "role-session-policy-silent-queue-names-role": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Clear for the caller's own ARN; the simulator says the same for the account and everyone.",
+    "question": {
+      "caller": "session",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "session": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:role/conformance/caller"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      },
+      "target": "queue"
+    }
+  },
+  "role-boundary-silent-queue-names-account": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Clear for the caller's own ARN; the simulator says the same for the account and everyone.",
+    "question": {
+      "caller": "session",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      },
+      "target": "queue"
+    }
+  },
+  "role-session-policy-silent-queue-names-account": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Clear for the caller's own ARN; the simulator says the same for the account and everyone.",
+    "question": {
+      "caller": "session",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "session": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      },
+      "target": "queue"
+    }
+  },
+  "role-boundary-silent-queue-names-everyone": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Clear for the caller's own ARN; the simulator says the same for the account and everyone.",
+    "question": {
+      "caller": "session",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      },
+      "target": "queue"
+    }
+  },
+  "role-session-policy-silent-queue-names-everyone": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Clear for the caller's own ARN; the simulator says the same for the account and everyone.",
+    "question": {
+      "caller": "session",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "session": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      },
+      "target": "queue"
+    }
+  },
+  "not-principal-names-user-and-account": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html The simulator denies every caller.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:iam::111122223333:user/conformance/caller",
+                "arn:aws:iam::111122223333:root"
+              ]
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "not-principal-names-user": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html The simulator denies every caller.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": "arn:aws:iam::111122223333:user/conformance/caller"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "not-principal-names-account": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html The simulator denies every caller.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "sqs:*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  },
+  "key-names-account-identity-silent": {
+    "source": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html The simulator treats a key policy like any other.",
+    "question": {
+      "target": "key",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "kms:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "caller": "user"
+    }
+  },
+  "key-names-account-identity-allows": {
+    "source": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html The simulator treats a key policy like any other.",
+    "question": {
+      "target": "key",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "kms:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "caller": "user"
+    }
+  },
+  "key-names-nobody-identity-allows": {
+    "source": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html The simulator treats a key policy like any other.",
+    "question": {
+      "target": "key",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "kms:CreateGrant",
+            "Resource": "*"
+          }
+        ]
+      },
+      "caller": "user"
+    }
+  },
+  "session-policy-allows": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html#policies_session The simulator does not support session policies.",
+    "question": {
+      "caller": "session",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "session": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "target": "queue"
+    }
+  },
+  "session-policy-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html#policies_session The simulator does not support session policies.",
+    "question": {
+      "caller": "session",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "session": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "target": "queue"
+    }
+  },
+  "session-policy-denies": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html#policies_session The simulator does not support session policies.",
+    "question": {
+      "caller": "session",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "session": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "target": "queue"
+    }
+  },
+  "session-policy-incomplete-arn": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html#policies_session The simulator does not support session policies.",
+    "question": {
+      "caller": "session",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "session": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:sqs"
+          }
+        ]
+      },
+      "target": "queue"
+    }
+  },
+  "variable-default-has-wildcard": {
+    "source": "The simulator: a wildcard in the default of a policy variable is literal.",
+    "question": {
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:sqs:*:*:${aws:PrincipalTag/none, '*'}"
+          }
+        ]
+      },
+      "caller": "user",
+      "target": "queue"
+    }
+  }
+}
