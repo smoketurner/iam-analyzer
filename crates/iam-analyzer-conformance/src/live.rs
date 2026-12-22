@@ -581,6 +581,13 @@ impl LiveAccount {
             )));
         }
         let message = error.message().unwrap_or_default();
+        // The account's own policies are not part of the question.
+        if message.contains("service control policy") || message.contains("resource control policy")
+        {
+            return Err(Stop::Failed(Error::Aws(format!(
+                "an organization policy of this account decided: {message}"
+            ))));
+        }
         Ok(Some(if message.contains("explicit deny") {
             SimulatedDecision::ExplicitDeny
         } else {
