@@ -9,6 +9,7 @@
 //! - reference_policies_variables.html#principaltable (aws:username, aws:PrincipalType values)
 //! - access_tags.html (tag-key case in condition keys)
 //! - reference_policies_elements_principal.html (role and role-session principals)
+//! - reference_policies_elements_notprincipal.html (NotPrincipal and permissions boundaries)
 //! - reference_identifiers.html (role ARNs carry a path, session ARNs do not)
 //! - reference_policies_evaluation-logic_policy-eval-denyallow.html (trust and key policies)
 //! - access_policies_boundaries.html (direct resource-policy grants)
@@ -576,6 +577,53 @@ fn unevaluable_allow_does_not_affect_another_allow() {
         assert_eq!(decide(ctx(), identity(&order)), Decision::Allow);
     }
     assert_eq!(decide(ctx(), identity(&[&broken])), Decision::ImplicitDeny);
+}
+
+/// AWS: "The NotPrincipal element with a Deny effect will always deny any IAM
+/// principal that has a permissions boundary policy attached, regardless of the
+/// values specified in the NotPrincipal element."
+#[test]
+fn not_principal_deny_always_applies_to_a_principal_with_a_boundary() {
+    let deny = |not_principal: &str, condition: &str| {
+        policy(&format!(
+            r#"{{"Version":"2012-10-17","Statement":[{{"Effect":"Deny",
+            "NotPrincipal":{{"AWS":["{not_principal}","arn:aws:iam::111122223333:root"]}},
+            "Action":"s3:*","Resource":"arn:aws:s3:::b/*"{condition}}}]}}"#
+        ))
+    };
+    let decision = |principal: &str, deny: NamedPolicy, endpoint: bool, boundary: bool| {
+        let mut policies = identity(&[ALLOW_ALL]);
+        if endpoint {
+            policies.vpc_endpoint_policies = vec![policy(ALLOW_ALL), deny];
+        } else {
+            policies.resource_policies = vec![deny];
+        }
+        if boundary {
+            policies.permission_boundaries = vec![policy(ALLOW_ALL)];
+        }
+        decide(
+            request("s3:GetObject", OBJECT, principal).secure_transport(true),
+            policies,
+        )
+    };
+    for (principal, named) in [(USER, USER), (SESSION, "arn:aws:iam::111122223333:role/R")] {
+        for endpoint in [false, true] {
+            let decision = |boundary| decision(principal, deny(named, ""), endpoint, boundary);
+            assert_eq!(decision(false), Decision::Allow, "{principal}");
+            assert_eq!(decision(true), Decision::ExplicitDeny, "{principal}");
+        }
+    }
+
+    // Only NotPrincipal is disregarded: an unmet condition still applies.
+    let insecure_only = r#","Condition":{"Bool":{"aws:SecureTransport":"false"}}"#;
+    assert_eq!(
+        decision(USER, deny(USER, insecure_only), false, true),
+        Decision::Allow
+    );
+
+    // The root user cannot have a boundary.
+    let root = "arn:aws:iam::111122223333:root";
+    assert_eq!(decision(root, deny(root, ""), false, true), Decision::Allow);
 }
 
 #[test]

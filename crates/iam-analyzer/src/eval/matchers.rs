@@ -15,8 +15,8 @@ use crate::arn::pattern::Glob;
 use crate::error::Result;
 use crate::policy::action::ActionPattern;
 use crate::policy::{
-    ActionBlock, Condition, ConditionOperator, Policy, Principal, PrincipalBlock, ResourceBlock,
-    Statement,
+    ActionBlock, Condition, ConditionOperator, Effect, Policy, Principal, PrincipalBlock,
+    ResourceBlock, Statement,
 };
 
 use serde::Serialize;
@@ -224,22 +224,45 @@ impl Policy {
     /// Check if `statement` of this policy matches the request.
     ///
     /// Policy variables in the statement are substituted only if the policy's
-    /// `Version` is `2012-10-17`, as IAM does. `policy_type` says what the policy
-    /// is attached as, because incomplete ARNs are completed only in
-    /// identity-based policies.
+    /// `Version` is `2012-10-17`, as IAM does. `usage` says what the policy is
+    /// attached as and to whom it applies; a [`PolicyType`] alone means a
+    /// principal without a permissions boundary.
     pub fn statement_matches(
         &self,
         statement: &Statement,
         context: &RequestContext,
-        policy_type: PolicyType,
+        usage: impl Into<PolicyUsage>,
     ) -> Result<MatchResult> {
+        let usage = usage.into();
         statement.matches_with(
             context,
             MatchOptions {
                 variables: self.supports_variables(),
-                complete_arns: policy_type == PolicyType::IdentityBased,
+                complete_arns: usage.policy_type == PolicyType::IdentityBased,
+                principal_has_boundary: usage.principal_has_boundary,
             },
         )
+    }
+}
+
+/// How a policy is used in an evaluation, as far as it changes which requests
+/// its statements match.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PolicyUsage {
+    /// What the policy is attached as. Incomplete ARNs are completed only in
+    /// identity-based policies.
+    pub policy_type: PolicyType,
+    /// The calling IAM user or role has a permissions boundary. A `Deny`
+    /// statement then ignores its `NotPrincipal` element.
+    pub principal_has_boundary: bool,
+}
+
+impl From<PolicyType> for PolicyUsage {
+    fn from(policy_type: PolicyType) -> Self {
+        Self {
+            policy_type,
+            principal_has_boundary: false,
+        }
     }
 }
 
@@ -251,6 +274,8 @@ pub(crate) struct MatchOptions {
     /// Complete incomplete ARNs in `Resource` and `NotResource`; see
     /// [`Glob::complete_arn`].
     complete_arns: bool,
+    /// See [`PolicyUsage::principal_has_boundary`].
+    principal_has_boundary: bool,
 }
 
 /// How a resource-based policy statement's `Principal` grants to the caller.
@@ -277,6 +302,7 @@ impl Statement {
             MatchOptions {
                 variables: true,
                 complete_arns: false,
+                principal_has_boundary: false,
             },
         )
     }
@@ -381,11 +407,22 @@ impl Statement {
             }
         }
         if let Some(not_principal) = &self.not_principal {
-            let principal_match = not_principal.matches(context, true)?;
+            // AWS: "The NotPrincipal element with a Deny effect will always deny
+            // any IAM principal that has a permissions boundary policy attached,
+            // regardless of the values specified in the NotPrincipal element."
+            // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html
+            // The statement's other elements must still match.
+            let ignored = self.effect == Effect::Deny && options.principal_has_boundary;
+            let principal_match = !ignored && not_principal.matches(context, true)?;
             let principal_detail = format!(
-                "Principal {:?} vs NotPrincipal {:?}",
+                "Principal {:?} vs NotPrincipal {:?}{}",
                 context.principal_arn.as_deref().unwrap_or("(none)"),
-                not_principal
+                not_principal,
+                if ignored {
+                    " (ignored: the principal has a permissions boundary)"
+                } else {
+                    ""
+                }
             );
             // For NotPrincipal, if it matches, we should NOT match the statement
             breakdown = breakdown.with_principal(!principal_match, principal_detail);
@@ -743,6 +780,7 @@ mod tests {
     const VARIABLES_ONLY: MatchOptions = MatchOptions {
         variables: true,
         complete_arns: false,
+        principal_has_boundary: false,
     };
     use crate::policy::Policy;
 

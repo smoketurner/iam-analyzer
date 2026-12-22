@@ -4,7 +4,7 @@
 
 use super::context::RequestContext;
 use super::decision::{EvaluationResult, PolicyType, ReasoningStep};
-use super::matchers::PrincipalGrant;
+use super::matchers::{PolicyUsage, PrincipalGrant};
 use crate::error::Result;
 use crate::policy::{Effect, Policy};
 
@@ -596,12 +596,22 @@ impl EvaluationEngine {
             ),
         ];
 
+        // AWS supports "permissions boundaries for IAM entities (users or roles)", so
+        // not for the root user.
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html
+        let principal_has_boundary =
+            has_principal && !context.is_root_user() && !policies.permission_boundaries.is_empty();
+
         let mut first_error = None;
         for (policy_type, applies, named_policies) in checks {
             if !applies {
                 continue;
             }
-            match NamedPolicy::check_explicit_deny(named_policies, context, policy_type) {
+            let usage = PolicyUsage {
+                policy_type,
+                principal_has_boundary,
+            };
+            match NamedPolicy::check_explicit_deny(named_policies, context, usage) {
                 Ok(Some((policy, sid, reasoning))) => {
                     return Ok(Some((policy_type, policy, sid, reasoning)));
                 }

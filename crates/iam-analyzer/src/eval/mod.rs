@@ -25,5 +25,5 @@ pub use context_bags::{
 pub use decision::{Decision, EvaluationResult, PolicyType, ReasoningStep};
 pub use engine::{EvaluationEngine, NamedPolicy, OrganizationHierarchy, OuPolicySet, PolicySet};
 pub use hierarchy::HierarchyResult;
-pub use matchers::{MatchResult, PrincipalGrant};
+pub use matchers::{MatchResult, PolicyUsage, PrincipalGrant};
 pub use principal::{PrincipalArn, PrincipalType};

@@ -23,6 +23,7 @@ use super::decision::{PolicyType, ReasoningStep};
 #[cfg(test)]
 use super::engine::OuPolicySet;
 use super::engine::{NamedPolicy, OrganizationHierarchy};
+use super::matchers::PolicyUsage;
 use crate::error::{Error, Result};
 use crate::policy::{Effect, Statement};
 
@@ -234,18 +235,16 @@ impl NamedPolicy {
         &self,
         statement: &Statement,
         context: &RequestContext,
-        policy_type: PolicyType,
+        usage: impl Into<PolicyUsage>,
     ) -> (ReasoningStep, Option<Error>) {
+        let usage = usage.into();
         let (matched, details, breakdown, error) =
-            match self
-                .policy
-                .statement_matches(statement, context, policy_type)
-            {
+            match self.policy.statement_matches(statement, context, usage) {
                 Ok(result) => (result.matches, result.details, Some(result.breakdown), None),
                 Err(e) => (false, format!("Evaluation error: {e}"), None, Some(e)),
             };
         let step = ReasoningStep {
-            policy_type,
+            policy_type: usage.policy_type,
             policy_name: self.name.clone(),
             statement_sid: statement.sid.clone(),
             matched,
@@ -308,8 +307,9 @@ impl NamedPolicy {
     pub fn check_explicit_deny<'a>(
         policies: impl IntoIterator<Item = &'a NamedPolicy>,
         context: &RequestContext,
-        policy_type: PolicyType,
+        usage: impl Into<PolicyUsage>,
     ) -> DenyResult {
+        let usage = usage.into();
         let mut reasoning = Vec::new();
         let mut first_error = None;
 
@@ -319,8 +319,7 @@ impl NamedPolicy {
                     continue;
                 }
 
-                let (step, error) =
-                    named_policy.evaluate_statement(statement, context, policy_type);
+                let (step, error) = named_policy.evaluate_statement(statement, context, usage);
                 let matched = step.matched;
                 reasoning.push(step);
                 first_error = first_error.or(error);

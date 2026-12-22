@@ -20,7 +20,9 @@
 //! `aws_accuracy_tests.rs` or next to the code it concerns.
 
 use iam_analyzer::arn::pattern::Glob;
-use iam_analyzer::eval::{ConditionEvaluator, OuPolicySet, PolicyType, RequestContextBuilder};
+use iam_analyzer::eval::{
+    ConditionEvaluator, OuPolicySet, PolicyType, PolicyUsage, RequestContextBuilder,
+};
 use iam_analyzer::policy::BaseOperator;
 use iam_analyzer::{
     ArnPattern, Decision, Effect, EvaluationEngine, NamedPolicy, OrganizationHierarchy, Policy,
@@ -668,12 +670,19 @@ proptest! {
         if let Some(rcps) = &set.rcp_hierarchy && !service_linked {
             add(PolicyType::Rcp, rcps.policies().collect());
         }
+        let principal_has_boundary = has_principal
+            && !context.is_root_user()
+            && !set.permission_boundaries.is_empty();
         let denied = applicable.iter().any(|(policy_type, named)| {
             named.policy.statement.iter().any(|statement| {
                 statement.effect == Effect::Deny
                     && named
                         .policy
-                        .statement_matches(statement, &context, *policy_type)
+                        .statement_matches(
+                            statement,
+                            &context,
+                            PolicyUsage { policy_type: *policy_type, principal_has_boundary },
+                        )
                         .is_ok_and(|result| result.matches)
             })
         });
