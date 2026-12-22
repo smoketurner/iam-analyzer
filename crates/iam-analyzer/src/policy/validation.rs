@@ -3,7 +3,13 @@
 //! Validates IAM policy documents for common issues and provides helpful error messages.
 //! Includes service-aware validation using AWS Service Authorization Reference data.
 
-use super::ast::{Policy, Statement};
+use std::collections::HashSet;
+use std::net::IpAddr;
+
+use ipnet::IpNet;
+
+use super::ast::{BaseOperator, ConditionOperator, Policy, PrincipalBlock, Statement};
+use crate::arn::Partition;
 use crate::error::{Error, Result};
 use crate::service::{ActionName, ServiceLoader};
 
@@ -72,9 +78,32 @@ impl Policy {
             }
         }
 
+        // IAM refuses this too: "Policy input list item 1 has invalid content".
+        if self.statement.is_empty() {
+            issues.push(ValidationIssue {
+                severity: Severity::Error,
+                location: "Policy.Statement".to_string(),
+                message: "Policy has no statements.".to_string(),
+            });
+        }
+
         // Validate each statement
+        let mut sids = HashSet::new();
         for (i, statement) in self.statement.iter().enumerate() {
-            statement.validate(&statement.location(i), &mut issues);
+            let location = statement.location(i);
+            statement.validate(&location, &mut issues);
+            let mut content = StatementContent {
+                statement,
+                variables: self.supports_variables(),
+                location: &location,
+                issues: &mut issues,
+            };
+            content.check();
+            if let Some(sid) = &statement.sid
+                && !sids.insert(sid)
+            {
+                content.warn(format!("Sid '{sid}' is used more than once."));
+            }
         }
 
         issues
@@ -187,27 +216,6 @@ impl Statement {
             });
         }
 
-        // Warn about an incomplete ARN, which matches as written and so matches
-        // nothing. One with a wildcard or a variable can still match. IAM Access
-        // Analyzer reports MISSING_ARN_FIELD: "Resource ARNs must include at least 6
-        // fields".
-        let resources = [&self.resource, &self.not_resource];
-        for arn in resources.into_iter().flatten().flat_map(|r| r.to_vec()) {
-            if arn.starts_with("arn:")
-                && arn.split(':').count() < 6
-                && !arn.contains(['*', '?', '$'])
-            {
-                issues.push(ValidationIssue {
-                    severity: Severity::Warning,
-                    location: location.to_string(),
-                    message: format!(
-                        "Incomplete ARN '{arn}' matches no resource. An ARN needs six fields \
-                         (arn:partition:service:region:account:resource)."
-                    ),
-                });
-            }
-        }
-
         // Warn about NotPrincipal usage
         if self.not_principal.is_some() {
             issues.push(ValidationIssue {
@@ -219,11 +227,271 @@ impl Statement {
     }
 }
 
+/// Checks the values in a statement.
+///
+/// The rules are those that IAM Access Analyzer reports as an error; see
+/// `crates/iam-analyzer-conformance/validation`. The ones IAM itself refuses
+/// (its simulator answers "has invalid content") are errors here, and the others,
+/// which IAM evaluates, are warnings.
+struct StatementContent<'a> {
+    statement: &'a Statement,
+    /// Whether the policy's version supports policy variables.
+    variables: bool,
+    location: &'a str,
+    issues: &'a mut Vec<ValidationIssue>,
+}
+
+impl StatementContent<'_> {
+    /// Global keys that hold a list. "Multivalued context keys require a condition
+    /// set operator."
+    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html>
+    const MULTIVALUED_KEYS: &[&str] = &[
+        "aws:CalledVia",
+        "aws:PrincipalOrgPaths",
+        "aws:PrincipalServiceNamesList",
+        "aws:ResourceOrgPaths",
+        "aws:SourceOrgPaths",
+        "aws:TagKeys",
+        "aws:VpceOrgPaths",
+    ];
+
+    fn issue(&mut self, severity: Severity, message: String) {
+        self.issues.push(ValidationIssue {
+            severity,
+            location: self.location.to_string(),
+            message,
+        });
+    }
+
+    fn error(&mut self, message: String) {
+        self.issue(Severity::Error, message);
+    }
+
+    fn warn(&mut self, message: String) {
+        self.issue(Severity::Warning, message);
+    }
+
+    fn check(&mut self) {
+        let statement = self.statement;
+        if let Some(sid) = &statement.sid
+            && !sid.chars().all(|c| c.is_ascii_alphanumeric())
+        {
+            self.warn(format!(
+                "Sid '{sid}' has characters other than A-Z, a-z and 0-9, which IAM does not support."
+            ));
+        }
+        for actions in [&statement.action, &statement.not_action]
+            .into_iter()
+            .flatten()
+        {
+            for action in actions.to_vec() {
+                self.check_action(action);
+            }
+        }
+        for resources in [&statement.resource, &statement.not_resource]
+            .into_iter()
+            .flatten()
+        {
+            for resource in resources.to_vec() {
+                self.check_resource(resource);
+            }
+        }
+        for principals in [&statement.principal, &statement.not_principal]
+            .into_iter()
+            .flatten()
+        {
+            self.check_principals(principals);
+        }
+        for (operator, keys) in statement.condition.iter().flatten() {
+            self.check_operator(operator);
+            for (key, values) in keys {
+                self.check_condition(operator, key, &values.to_strings());
+            }
+        }
+    }
+
+    fn check_action(&mut self, action: &str) {
+        if action == "*" {
+            return;
+        }
+        match action.split(':').collect::<Vec<_>>().as_slice() {
+            [service, name] if !service.is_empty() && !name.is_empty() => {
+                if service.contains(['*', '?']) {
+                    self.warn(format!(
+                        "Action '{action}' has a wildcard in the service, which IAM Access \
+                         Analyzer reports as an error."
+                    ));
+                }
+            }
+            _ => self.warn(format!(
+                "Action '{action}' matches nothing. It must be '*' or 'service:action'."
+            )),
+        }
+    }
+
+    fn check_resource(&mut self, resource: &str) {
+        if self.variables {
+            self.check_variables(resource);
+        }
+        if resource == "*" {
+            return;
+        }
+        let fields: Vec<&str> = resource.splitn(6, ':').collect();
+        let is_pattern = |text: &str| text.contains(['*', '?', '$']);
+        let [arn, partition, _, _, account, _] = fields.as_slice() else {
+            self.warn(if is_pattern(resource) {
+                format!(
+                    "Resource '{resource}' has fewer than the six fields of an ARN \
+                     (arn:partition:service:region:account:resource)."
+                )
+            } else {
+                format!(
+                    "Incomplete ARN '{resource}' matches no resource. An ARN needs six fields \
+                     (arn:partition:service:region:account:resource)."
+                )
+            });
+            return;
+        };
+        if !is_pattern(arn) && *arn != "arn" {
+            self.warn(format!("Resource '{resource}' does not start with 'arn:'."));
+        }
+        if !is_pattern(partition) && Partition::parse(partition).is_none() {
+            self.warn(format!(
+                "Resource '{resource}' has the unknown partition '{partition}'."
+            ));
+        }
+        // `aws` owns the AWS managed policies: arn:aws:iam::aws:policy/...
+        let is_account = account.is_empty()
+            || *account == "aws"
+            || (account.len() == 12 && account.bytes().all(|b| b.is_ascii_digit()));
+        if !is_pattern(account) && !is_account {
+            self.warn(format!(
+                "Resource '{resource}' has '{account}' where an ARN has a 12-digit account ID. \
+                 A wildcard before it covers more than one field only in the Resource of an \
+                 Allow, so a Deny does not match."
+            ));
+        }
+    }
+
+    /// Check the `${...}` in a value.
+    fn check_variables(&mut self, value: &str) {
+        let mut rest = value;
+        while let Some((_, after)) = rest.split_once("${") {
+            let Some((name, after)) = after.split_once('}') else {
+                self.error(format!("'{value}' has a policy variable with no '}}'."));
+                return;
+            };
+            let name = name.split(',').next().unwrap_or(name).trim();
+            if name.is_empty() {
+                self.error(format!("'{value}' has a policy variable with no name."));
+            } else if Self::is_unknown_global_key(name) {
+                self.warn(format!("'{value}' uses the unknown global key '{name}'."));
+            }
+            rest = after;
+        }
+    }
+
+    fn check_principals(&mut self, principals: &PrincipalBlock) {
+        let map = match principals {
+            PrincipalBlock::Wildcard(text) => {
+                if text != "*" {
+                    self.warn(format!(
+                        "Principal '{text}' matches nobody. It must be '*' or an object such as \
+                         {{\"AWS\": \"...\"}}."
+                    ));
+                }
+                return;
+            }
+            PrincipalBlock::Map(map) => map,
+        };
+        for (kind, values) in map {
+            if !["AWS", "Service", "Federated", "CanonicalUser"].contains(&kind.as_str()) {
+                self.warn(format!("Unknown principal type '{kind}'."));
+            }
+            for value in values.to_vec() {
+                if kind == "AWS" && value != "*" && value.contains('*') {
+                    self.warn(format!(
+                        "Principal '{value}' has a wildcard in an ARN, which IAM Access Analyzer \
+                         reports as an error. Use a condition on aws:PrincipalArn."
+                    ));
+                }
+            }
+        }
+    }
+
+    fn check_operator(&mut self, operator: &str) {
+        let parsed = ConditionOperator::parse(operator);
+        match parsed.kind {
+            None => self.error(format!("Unknown condition operator '{operator}'.")),
+            Some(BaseOperator::Null) if parsed.if_exists => {
+                self.error("Null cannot be combined with IfExists.".to_string());
+            }
+            Some(_) => {}
+        }
+    }
+
+    fn check_condition(&mut self, operator: &str, key: &str, values: &[String]) {
+        let parsed = ConditionOperator::parse(operator);
+        if !key.contains(':') {
+            self.warn(format!(
+                "Condition key '{key}' has no service prefix, such as 'aws:'."
+            ));
+        } else if Self::is_unknown_global_key(key) {
+            self.warn(format!("Unknown global condition key '{key}'."));
+        }
+        if parsed.compares_single_value()
+            && Self::MULTIVALUED_KEYS
+                .iter()
+                .any(|multivalued| multivalued.eq_ignore_ascii_case(key))
+        {
+            self.warn(format!(
+                "Condition key '{key}' has a list of values, so '{operator}' never matches. Add \
+                 ForAllValues: or ForAnyValue:."
+            ));
+        }
+        let Some(kind) = parsed.kind else {
+            return;
+        };
+        for value in values {
+            // The variables may stand for anything.
+            if parsed.supports_variables() && value.contains("${") {
+                continue;
+            }
+            match kind {
+                BaseOperator::IpAddress | BaseOperator::NotIpAddress
+                    if value.parse::<IpNet>().is_err() && value.parse::<IpAddr>().is_err() =>
+                {
+                    self.warn(format!("'{value}' is not an IP address or CIDR range."));
+                }
+                BaseOperator::ArnEquals
+                | BaseOperator::ArnLike
+                | BaseOperator::ArnNotEquals
+                | BaseOperator::ArnNotLike
+                    if value != "*" && value.split(':').count() < 6 =>
+                {
+                    self.warn(format!(
+                        "'{value}', compared with {operator}, is not an ARN of six fields."
+                    ));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// True for a key that starts with `aws:` and is not one of the global keys.
+    fn is_unknown_global_key(key: &str) -> bool {
+        key.to_ascii_lowercase().starts_with("aws:")
+            && !ServiceValidator::is_global_condition_key(key)
+    }
+}
+
 // =============================================================================
 // Service-aware validation
 // =============================================================================
 
-/// Global condition keys that are valid for all actions.
+/// Global condition keys that are valid for all actions. One that ends in `/` is
+/// followed by a name.
+/// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html>
 const GLOBAL_CONDITION_KEYS: &[&str] = &[
     // Principal keys
     "aws:PrincipalArn",
@@ -279,6 +547,23 @@ const GLOBAL_CONDITION_KEYS: &[&str] = &[
     "aws:referer",
     "aws:UserAgent",
     "aws:IsMcpServiceAction",
+    // Known to AWS, but a request context has no builder for them
+    "aws:BackgroundJobResource",
+    "aws:CalledViaAWSMCP",
+    "aws:CodaDelegationArn",
+    "aws:CodaOperator",
+    "aws:CodaOperatorDepartment",
+    "aws:CodaOperatorEntity",
+    "aws:CodaOperatorTeam",
+    "aws:CrossPartitionSourceRegion",
+    "aws:IdentityCenterInstanceArn",
+    "aws:IdentityStoreArn",
+    "aws:OriginIdentity/",
+    "aws:SignInSessionArn",
+    "aws:TransactionContext/",
+    "aws:ViaAWSMCPService",
+    "aws:ViaCustomerDomain",
+    "aws:WorkloadAttestation/",
 ];
 
 /// Result of validating an action against service definitions.
@@ -691,6 +976,112 @@ mod tests {
                 .iter()
                 .any(|i| i.message.contains("both 'Action' and 'NotAction'"))
         );
+    }
+
+    /// Whether each of these is an error follows IAM, whose simulator refuses the
+    /// policy (`unevaluable-values` in `crates/iam-analyzer-conformance`); that the
+    /// others are reported at all follows IAM Access Analyzer.
+    #[test]
+    fn test_statement_content() {
+        let issues = |element: &str| {
+            parse_policy(&format!(
+                r#"{{"Version":"2012-10-17","Statement":[{{"Effect":"Deny",{element}}}]}}"#
+            ))
+            .validate()
+        };
+        let resource = |r: &str| format!(r#""Action":"*","Resource":"{r}""#);
+        let condition = |c: &str| format!(r#""Action":"*","Resource":"*","Condition":{{{c}}}"#);
+        let errors = [
+            resource("arn:aws:s3:::${aws:username"),
+            resource("arn:aws:s3:::${}"),
+            condition(r#""StringMatches":{"aws:userid":"a"}"#),
+            condition(r#""stringequals":{"aws:userid":"a"}"#),
+            condition(r#""NullIfExists":{"aws:userid":"true"}"#),
+        ];
+        for element in errors {
+            assert!(ValidationIssue::has_errors(&issues(&element)), "{element}");
+        }
+        let warnings = [
+            r#""Action":"GetObject","Resource":"*""#.to_string(),
+            r#""Action":"s3:a:b","Resource":"*""#.to_string(),
+            r#""Action":"s3:","Resource":"*""#.to_string(),
+            r#""Action":"*:*","Resource":"*""#.to_string(),
+            r#""Sid":"a b","Action":"*","Resource":"*""#.to_string(),
+            r#""Principal":"bob","Action":"*","Resource":"*""#.to_string(),
+            r#""Principal":{"Robot":"x"},"Action":"*","Resource":"*""#.to_string(),
+            r#""Principal":{"AWS":"arn:aws:iam::1:user/*"},"Action":"*","Resource":"*""#
+                .to_string(),
+            resource("bucket"),
+            resource("arn:aws:sqs"),
+            resource("arn:aws:sqs:*"),
+            resource("arn:awz:s3:::b"),
+            resource("arn:aws:logs:*:log-group:app"),
+            resource("arn:aws:s3:::${aws:nosuchkey}"),
+            condition(r#""StringEquals":{"team":"a"}"#),
+            condition(r#""StringEquals":{"aws:nosuchkey":"a"}"#),
+            condition(r#""StringEquals":{"aws:TagKeys":"a"}"#),
+            condition(r#""IpAddress":{"aws:SourceIp":"10.0.0.0/99"}"#),
+            condition(r#""ArnLike":{"aws:SourceArn":"alice"}"#),
+        ];
+        for element in warnings {
+            let issues = issues(&element);
+            assert_eq!(issues.len(), 1, "{element}: {issues:?}");
+            assert_eq!(issues[0].severity, Severity::Warning, "{element}");
+        }
+        let accepted = [
+            resource("arn:aws:iam::aws:policy/ReadOnlyAccess"),
+            resource("arn:aws-cn:s3:::b/${aws:PrincipalTag/team, 'x'}/${*}"),
+            resource("arn:*:s3:::b"),
+            resource("arn:aws:sqs:*:${aws:PrincipalAccount}:q"),
+            condition(r#""ForAnyValue:StringEquals":{"aws:TagKeys":"a"}"#),
+            condition(r#""Null":{"aws:TagKeys":"true"}"#),
+            condition(r#""StringEquals":{"aws:OriginIdentity/Subject":"a","s3:prefix":"b"}"#),
+            condition(r#""ArnLike":{"aws:SourceArn":["*","${aws:PrincipalArn}"]}"#),
+            condition(r#""NotIpAddress":{"aws:SourceIp":["10.0.0.1","2001:db8::/32"]}"#),
+        ];
+        for element in accepted {
+            assert!(
+                issues(&element).is_empty(),
+                "{element}: {:?}",
+                issues(&element)
+            );
+        }
+    }
+
+    #[test]
+    fn test_variables_are_text_before_2012() {
+        let policy = parse_policy(
+            r#"{"Version":"2008-10-17","Statement":[
+                {"Effect":"Allow","Action":"*","Resource":"arn:aws:s3:::${"}]}"#,
+        );
+        assert!(!ValidationIssue::has_errors(&policy.validate()));
+    }
+
+    #[test]
+    fn test_statements_and_sids() {
+        let empty = parse_policy(r#"{"Version":"2012-10-17","Statement":[]}"#);
+        assert!(ValidationIssue::has_errors(&empty.validate()));
+        let twice = parse_policy(
+            r#"{"Version":"2012-10-17","Statement":[
+                {"Sid":"a","Effect":"Allow","Action":"*","Resource":"*"},
+                {"Sid":"a","Effect":"Deny","Action":"*","Resource":"*"}]}"#,
+        );
+        assert_eq!(twice.validate().len(), 1);
+    }
+
+    /// A misspelled `Condition` must not load as a statement without one.
+    #[test]
+    fn test_unknown_elements_are_refused() {
+        for json in [
+            r#"{"Statement":[{"Effect":"Allow","Action":"*","Resource":"*","Conditon":{}}]}"#,
+            r#"{"Statement":{"Effect":"Allow","Action":"*","Resource":"*","Conditon":{}}}"#,
+            r#"{"Statement":[],"Conditon":{}}"#,
+        ] {
+            let error = serde_json::from_str::<Policy>(json)
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains("Conditon"), "{error}");
+        }
     }
 
     #[test]

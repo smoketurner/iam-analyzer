@@ -1,12 +1,4 @@
 {
-    "_attribution": {
-        "source": "https://github.com/aws-samples/service-control-policy-examples",
-        "license": "Apache-2.0",
-        "copyright": "Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.",
-        "original_file": "Protect-cloud-platform-resource/Deny-use-of-IAM-user-credentials-from-unexpected-networks.json",
-        "modified": true,
-        "modification_notes": "Simplified NotAction list; added test CIDR ranges"
-    },
     "Version": "2012-10-17",
     "Statement": [
         {
