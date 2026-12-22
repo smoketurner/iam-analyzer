@@ -1,0 +1,2866 @@
+{
+  "StringEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"Exact matching, case sensitive\" and the other string operators; a missing key: \"the values do not match and the condition is false\", or true if \"the policy condition requires that the key is not matched\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "s3:prefix": "Alice"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "same": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "Alice"
+        }
+      },
+      "other-case": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "alice"
+        }
+      },
+      "other": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "bob"
+        }
+      },
+      "empty": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": ""
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "StringNotEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"Exact matching, case sensitive\" and the other string operators; a missing key: \"the values do not match and the condition is false\", or true if \"the policy condition requires that the key is not matched\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringNotEquals": {
+                  "s3:prefix": "Alice"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "same": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "Alice"
+        }
+      },
+      "other-case": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "alice"
+        }
+      },
+      "other": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "bob"
+        }
+      },
+      "empty": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": ""
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "StringEqualsIgnoreCase": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"Exact matching, case sensitive\" and the other string operators; a missing key: \"the values do not match and the condition is false\", or true if \"the policy condition requires that the key is not matched\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringEqualsIgnoreCase": {
+                  "s3:prefix": "Alice"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "same": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "Alice"
+        }
+      },
+      "other-case": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "alice"
+        }
+      },
+      "other": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "bob"
+        }
+      },
+      "empty": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": ""
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "StringNotEqualsIgnoreCase": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"Exact matching, case sensitive\" and the other string operators; a missing key: \"the values do not match and the condition is false\", or true if \"the policy condition requires that the key is not matched\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringNotEqualsIgnoreCase": {
+                  "s3:prefix": "Alice"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "same": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "Alice"
+        }
+      },
+      "other-case": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "alice"
+        }
+      },
+      "other": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "bob"
+        }
+      },
+      "empty": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": ""
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "StringLike": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"Exact matching, case sensitive\" and the other string operators; a missing key: \"the values do not match and the condition is false\", or true if \"the policy condition requires that the key is not matched\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": "A?i*"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "same": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "Alice"
+        }
+      },
+      "other-case": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "alice"
+        }
+      },
+      "other": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "bob"
+        }
+      },
+      "empty": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": ""
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      },
+      "literal-wildcards": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "A?i*"
+        }
+      }
+    }
+  },
+  "StringNotLike": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"Exact matching, case sensitive\" and the other string operators; a missing key: \"the values do not match and the condition is false\", or true if \"the policy condition requires that the key is not matched\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringNotLike": {
+                  "s3:prefix": "A?i*"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "same": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "Alice"
+        }
+      },
+      "other-case": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "alice"
+        }
+      },
+      "other": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "bob"
+        }
+      },
+      "empty": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": ""
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      },
+      "literal-wildcards": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "A?i*"
+        }
+      }
+    }
+  },
+  "StringLike-star-only": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"Exact matching, case sensitive\" and the other string operators; a missing key: \"the values do not match and the condition is false\", or true if \"the policy condition requires that the key is not matched\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringLike": {
+                  "s3:prefix": "*"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "value": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "x"
+        }
+      },
+      "empty": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": ""
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "StringEquals-wildcard-is-literal": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"Exact matching, case sensitive\" and the other string operators; a missing key: \"the values do not match and the condition is false\", or true if \"the policy condition requires that the key is not matched\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "s3:prefix": "a*"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "literal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "a*"
+        }
+      },
+      "expanded": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "abc"
+        }
+      }
+    }
+  },
+  "NumericEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html Numeric condition operators.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "NumericEquals": {
+                  "s3:max-keys": "5"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "less": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 4
+        }
+      },
+      "equal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5
+        }
+      },
+      "equal-decimal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5.0
+        }
+      },
+      "greater": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 6
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "NumericNotEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html Numeric condition operators.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "NumericNotEquals": {
+                  "s3:max-keys": "5"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "less": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 4
+        }
+      },
+      "equal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5
+        }
+      },
+      "equal-decimal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5.0
+        }
+      },
+      "greater": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 6
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "NumericLessThan": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html Numeric condition operators.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:max-keys": "5"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "less": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 4
+        }
+      },
+      "equal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5
+        }
+      },
+      "equal-decimal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5.0
+        }
+      },
+      "greater": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 6
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "NumericLessThanEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html Numeric condition operators.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "NumericLessThanEquals": {
+                  "s3:max-keys": "5"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "less": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 4
+        }
+      },
+      "equal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5
+        }
+      },
+      "equal-decimal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5.0
+        }
+      },
+      "greater": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 6
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "NumericGreaterThan": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html Numeric condition operators.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "NumericGreaterThan": {
+                  "s3:max-keys": "5"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "less": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 4
+        }
+      },
+      "equal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5
+        }
+      },
+      "equal-decimal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5.0
+        }
+      },
+      "greater": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 6
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "NumericGreaterThanEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html Numeric condition operators.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "NumericGreaterThanEquals": {
+                  "s3:max-keys": "5"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "less": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 4
+        }
+      },
+      "equal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5
+        }
+      },
+      "equal-decimal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5.0
+        }
+      },
+      "greater": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 6
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "DateEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html Date condition operators: values use \"one of the W3C implementations of the ISO 8601 date formats\" or \"epoch (UNIX) time\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "DateEquals": {
+                  "aws:CurrentTime": "2026-01-01T00:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "before": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2025-12-31T23:59:59Z"
+          }
+        }
+      },
+      "equal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:00Z"
+          }
+        }
+      },
+      "equal-epoch": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "1767225600"
+          }
+        }
+      },
+      "equal-offset": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T01:00:00+01:00"
+          }
+        }
+      },
+      "after": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:01Z"
+          }
+        }
+      }
+    }
+  },
+  "DateNotEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html Date condition operators: values use \"one of the W3C implementations of the ISO 8601 date formats\" or \"epoch (UNIX) time\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "DateNotEquals": {
+                  "aws:CurrentTime": "2026-01-01T00:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "before": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2025-12-31T23:59:59Z"
+          }
+        }
+      },
+      "equal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:00Z"
+          }
+        }
+      },
+      "equal-epoch": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "1767225600"
+          }
+        }
+      },
+      "equal-offset": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T01:00:00+01:00"
+          }
+        }
+      },
+      "after": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:01Z"
+          }
+        }
+      }
+    }
+  },
+  "DateLessThan": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html Date condition operators: values use \"one of the W3C implementations of the ISO 8601 date formats\" or \"epoch (UNIX) time\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "DateLessThan": {
+                  "aws:CurrentTime": "2026-01-01T00:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "before": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2025-12-31T23:59:59Z"
+          }
+        }
+      },
+      "equal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:00Z"
+          }
+        }
+      },
+      "equal-epoch": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "1767225600"
+          }
+        }
+      },
+      "equal-offset": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T01:00:00+01:00"
+          }
+        }
+      },
+      "after": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:01Z"
+          }
+        }
+      }
+    }
+  },
+  "DateLessThanEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html Date condition operators: values use \"one of the W3C implementations of the ISO 8601 date formats\" or \"epoch (UNIX) time\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "DateLessThanEquals": {
+                  "aws:CurrentTime": "2026-01-01T00:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "before": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2025-12-31T23:59:59Z"
+          }
+        }
+      },
+      "equal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:00Z"
+          }
+        }
+      },
+      "equal-epoch": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "1767225600"
+          }
+        }
+      },
+      "equal-offset": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T01:00:00+01:00"
+          }
+        }
+      },
+      "after": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:01Z"
+          }
+        }
+      }
+    }
+  },
+  "DateGreaterThan": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html Date condition operators: values use \"one of the W3C implementations of the ISO 8601 date formats\" or \"epoch (UNIX) time\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "DateGreaterThan": {
+                  "aws:CurrentTime": "2026-01-01T00:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "before": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2025-12-31T23:59:59Z"
+          }
+        }
+      },
+      "equal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:00Z"
+          }
+        }
+      },
+      "equal-epoch": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "1767225600"
+          }
+        }
+      },
+      "equal-offset": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T01:00:00+01:00"
+          }
+        }
+      },
+      "after": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:01Z"
+          }
+        }
+      }
+    }
+  },
+  "DateGreaterThanEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html Date condition operators: values use \"one of the W3C implementations of the ISO 8601 date formats\" or \"epoch (UNIX) time\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "DateGreaterThanEquals": {
+                  "aws:CurrentTime": "2026-01-01T00:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "before": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2025-12-31T23:59:59Z"
+          }
+        }
+      },
+      "equal": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:00Z"
+          }
+        }
+      },
+      "equal-epoch": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "1767225600"
+          }
+        }
+      },
+      "equal-offset": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T01:00:00+01:00"
+          }
+        }
+      },
+      "after": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:01Z"
+          }
+        }
+      }
+    }
+  },
+  "Date-only": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html Date condition operators: values use \"one of the W3C implementations of the ISO 8601 date formats\" or \"epoch (UNIX) time\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "DateEquals": {
+                  "aws:CurrentTime": "2026-01-01"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "midnight": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:00Z"
+          }
+        }
+      },
+      "later": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:01Z"
+          }
+        }
+      }
+    }
+  },
+  "Date-fraction": {
+    "source": "Unclear in the AWS documentation: whether a fraction of a second counts. The engine drops it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "DateEquals": {
+                  "aws:CurrentTime": "2026-01-01T00:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "half-second": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:00.5Z"
+          }
+        }
+      }
+    }
+  },
+  "Bool-true": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html Boolean condition operators.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "Bool": {
+                  "aws:MultiFactorAuthPresent": "true"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "true": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:MultiFactorAuthPresent": true
+        }
+      },
+      "false": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:MultiFactorAuthPresent": false
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "BoolIfExists-false": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html Boolean condition operators.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "BoolIfExists": {
+                  "aws:MultiFactorAuthPresent": "false"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "true": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:MultiFactorAuthPresent": true
+        }
+      },
+      "false": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:MultiFactorAuthPresent": false
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "IpAddress": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html IP address condition operators.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "IpAddress": {
+                  "aws:SourceIp": "10.0.0.0/8"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "inside": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceIp": {
+            "ip": "10.1.2.3"
+          }
+        }
+      },
+      "outside": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceIp": {
+            "ip": "192.0.2.1"
+          }
+        }
+      },
+      "ipv6": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceIp": {
+            "ip": "2001:db8::1"
+          }
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "NotIpAddress": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html IP address condition operators.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "NotIpAddress": {
+                  "aws:SourceIp": "10.0.0.0/8"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "inside": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceIp": {
+            "ip": "10.1.2.3"
+          }
+        }
+      },
+      "outside": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceIp": {
+            "ip": "192.0.2.1"
+          }
+        }
+      },
+      "ipv6": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceIp": {
+            "ip": "2001:db8::1"
+          }
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "IpAddress-no-prefix": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html IP address condition operators.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "IpAddress": {
+                  "aws:SourceIp": "10.1.2.3"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "inside": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceIp": {
+            "ip": "10.1.2.3"
+          }
+        }
+      },
+      "outside": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceIp": {
+            "ip": "192.0.2.1"
+          }
+        }
+      },
+      "ipv6": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceIp": {
+            "ip": "2001:db8::1"
+          }
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "IpAddress-ipv6": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html IP address condition operators.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "IpAddress": {
+                  "aws:SourceIp": "2001:DB8::/32"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "inside": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceIp": {
+            "ip": "10.1.2.3"
+          }
+        }
+      },
+      "outside": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceIp": {
+            "ip": "192.0.2.1"
+          }
+        }
+      },
+      "ipv6": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceIp": {
+            "ip": "2001:db8::1"
+          }
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "ArnEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"Each of the six colon-delimited components of the ARN is checked separately ... The ArnEquals and ArnLike condition operators behave identically.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ArnEquals": {
+                  "aws:SourceArn": "arn:aws:sns:us-*:111122223333:topic-?"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "match": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:us-east-1:111122223333:topic-a"
+        }
+      },
+      "other-region": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:eu-west-1:111122223333:topic-a"
+        }
+      },
+      "other-account": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:us-east-1:444455556666:topic-a"
+        }
+      },
+      "star-past-colon": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:us-east-1:9:111122223333:topic-a"
+        }
+      },
+      "not-an-arn": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "topic-a"
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "ArnLike": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"Each of the six colon-delimited components of the ARN is checked separately ... The ArnEquals and ArnLike condition operators behave identically.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:sns:us-*:111122223333:topic-?"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "match": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:us-east-1:111122223333:topic-a"
+        }
+      },
+      "other-region": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:eu-west-1:111122223333:topic-a"
+        }
+      },
+      "other-account": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:us-east-1:444455556666:topic-a"
+        }
+      },
+      "star-past-colon": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:us-east-1:9:111122223333:topic-a"
+        }
+      },
+      "not-an-arn": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "topic-a"
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "ArnNotEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"Each of the six colon-delimited components of the ARN is checked separately ... The ArnEquals and ArnLike condition operators behave identically.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ArnNotEquals": {
+                  "aws:SourceArn": "arn:aws:sns:us-*:111122223333:topic-?"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "match": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:us-east-1:111122223333:topic-a"
+        }
+      },
+      "other-region": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:eu-west-1:111122223333:topic-a"
+        }
+      },
+      "other-account": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:us-east-1:444455556666:topic-a"
+        }
+      },
+      "star-past-colon": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:us-east-1:9:111122223333:topic-a"
+        }
+      },
+      "not-an-arn": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "topic-a"
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "ArnNotLike": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"Each of the six colon-delimited components of the ARN is checked separately ... The ArnEquals and ArnLike condition operators behave identically.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ArnNotLike": {
+                  "aws:SourceArn": "arn:aws:sns:us-*:111122223333:topic-?"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "match": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:us-east-1:111122223333:topic-a"
+        }
+      },
+      "other-region": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:eu-west-1:111122223333:topic-a"
+        }
+      },
+      "other-account": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:us-east-1:444455556666:topic-a"
+        }
+      },
+      "star-past-colon": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:us-east-1:9:111122223333:topic-a"
+        }
+      },
+      "not-an-arn": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "topic-a"
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "Null-true": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"Use a Null condition operator to check if a condition key is absent at the time of authorization.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "Null": {
+                  "s3:prefix": "true"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "present": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "x"
+        }
+      },
+      "empty": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": ""
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "Null-false": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"Use a Null condition operator to check if a condition key is absent at the time of authorization.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "Null": {
+                  "s3:prefix": "false"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "present": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "x"
+        }
+      },
+      "empty": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": ""
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "StringEqualsIfExists": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"If the condition key is present in the context of the request, process the key as specified in the policy. If the key is not present, evaluate the condition element as true.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringEqualsIfExists": {
+                  "s3:prefix": "Alice"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "same": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "Alice"
+        }
+      },
+      "other-case": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "alice"
+        }
+      },
+      "other": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "bob"
+        }
+      },
+      "empty": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": ""
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "StringNotEqualsIfExists": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"If the condition key is present in the context of the request, process the key as specified in the policy. If the key is not present, evaluate the condition element as true.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringNotEqualsIfExists": {
+                  "s3:prefix": "Alice"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "same": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "Alice"
+        }
+      },
+      "other-case": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "alice"
+        }
+      },
+      "other": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "bob"
+        }
+      },
+      "empty": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": ""
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "StringEquals-two-values": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-logic-multiple-context-keys-or-values.html \"If a single condition operator includes multiple values for a context key, those values are evaluated using a logical OR. If a single negated matching condition operator includes multiple values for a context key, those values are evaluated using a logical NOR.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "s3:prefix": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "first": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "a"
+        }
+      },
+      "second": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "b"
+        }
+      },
+      "neither": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "c"
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "StringNotEquals-two-values": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-logic-multiple-context-keys-or-values.html \"If a single condition operator includes multiple values for a context key, those values are evaluated using a logical OR. If a single negated matching condition operator includes multiple values for a context key, those values are evaluated using a logical NOR.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringNotEquals": {
+                  "s3:prefix": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "first": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "a"
+        }
+      },
+      "second": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "b"
+        }
+      },
+      "neither": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "c"
+        }
+      },
+      "absent": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b"
+      }
+    }
+  },
+  "two-keys-are-anded": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-logic-multiple-context-keys-or-values.html \"the context keys are evaluated using a logical AND.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "s3:prefix": "a",
+                  "s3:delimiter": "/"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "both": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "a",
+          "s3:delimiter": "/"
+        }
+      },
+      "one": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "a",
+          "s3:delimiter": "x"
+        }
+      }
+    }
+  },
+  "ForAllValues-StringEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html ForAllValues \"tests whether the value of every member of the request context set is a subset\"; it \"also returns true if there are no context keys in the request\". ForAnyValue: \"if the key does not exist, the condition returns false\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAllValues:StringEquals": {
+                  "aws:TagKeys": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "subset": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      },
+      "all": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "overlap": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "z"
+          ]
+        }
+      },
+      "disjoint": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "y",
+            "z"
+          ]
+        }
+      },
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      }
+    }
+  },
+  "ForAllValues-StringNotEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html ForAllValues \"tests whether the value of every member of the request context set is a subset\"; it \"also returns true if there are no context keys in the request\". ForAnyValue: \"if the key does not exist, the condition returns false\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAllValues:StringNotEquals": {
+                  "aws:TagKeys": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "subset": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      },
+      "all": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "overlap": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "z"
+          ]
+        }
+      },
+      "disjoint": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "y",
+            "z"
+          ]
+        }
+      },
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      }
+    }
+  },
+  "ForAllValues-StringLike": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html ForAllValues \"tests whether the value of every member of the request context set is a subset\"; it \"also returns true if there are no context keys in the request\". ForAnyValue: \"if the key does not exist, the condition returns false\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAllValues:StringLike": {
+                  "aws:TagKeys": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "subset": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      },
+      "all": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "overlap": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "z"
+          ]
+        }
+      },
+      "disjoint": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "y",
+            "z"
+          ]
+        }
+      },
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      }
+    }
+  },
+  "ForAllValues-StringNotLike": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html ForAllValues \"tests whether the value of every member of the request context set is a subset\"; it \"also returns true if there are no context keys in the request\". ForAnyValue: \"if the key does not exist, the condition returns false\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAllValues:StringNotLike": {
+                  "aws:TagKeys": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "subset": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      },
+      "all": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "overlap": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "z"
+          ]
+        }
+      },
+      "disjoint": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "y",
+            "z"
+          ]
+        }
+      },
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      }
+    }
+  },
+  "ForAnyValue-StringEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html ForAllValues \"tests whether the value of every member of the request context set is a subset\"; it \"also returns true if there are no context keys in the request\". ForAnyValue: \"if the key does not exist, the condition returns false\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAnyValue:StringEquals": {
+                  "aws:TagKeys": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "subset": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      },
+      "all": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "overlap": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "z"
+          ]
+        }
+      },
+      "disjoint": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "y",
+            "z"
+          ]
+        }
+      },
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      }
+    }
+  },
+  "ForAnyValue-StringNotEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html ForAllValues \"tests whether the value of every member of the request context set is a subset\"; it \"also returns true if there are no context keys in the request\". ForAnyValue: \"if the key does not exist, the condition returns false\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAnyValue:StringNotEquals": {
+                  "aws:TagKeys": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "subset": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      },
+      "all": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "overlap": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "z"
+          ]
+        }
+      },
+      "disjoint": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "y",
+            "z"
+          ]
+        }
+      },
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      }
+    }
+  },
+  "ForAnyValue-StringLike": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html ForAllValues \"tests whether the value of every member of the request context set is a subset\"; it \"also returns true if there are no context keys in the request\". ForAnyValue: \"if the key does not exist, the condition returns false\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAnyValue:StringLike": {
+                  "aws:TagKeys": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "subset": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      },
+      "all": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "overlap": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "z"
+          ]
+        }
+      },
+      "disjoint": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "y",
+            "z"
+          ]
+        }
+      },
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      }
+    }
+  },
+  "ForAnyValue-StringNotLike": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html ForAllValues \"tests whether the value of every member of the request context set is a subset\"; it \"also returns true if there are no context keys in the request\". ForAnyValue: \"if the key does not exist, the condition returns false\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAnyValue:StringNotLike": {
+                  "aws:TagKeys": [
+                    "a",
+                    "b"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "subset": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      },
+      "all": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "overlap": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "z"
+          ]
+        }
+      },
+      "disjoint": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "y",
+            "z"
+          ]
+        }
+      },
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      }
+    }
+  },
+  "ForAnyValue-IfExists": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"If the condition key is present in the context of the request, process the key as specified in the policy. If the key is not present, evaluate the condition element as true.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAnyValue:StringEqualsIfExists": {
+                  "aws:TagKeys": "a"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "match": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      },
+      "other": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "b"
+          ]
+        }
+      },
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      }
+    }
+  },
+  "list-without-set-operator": {
+    "source": "Not defined by the AWS documentation: a multivalued key without ForAllValues or ForAnyValue.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:TagKeys": "a"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "subset": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      },
+      "overlap": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "z"
+          ]
+        }
+      },
+      "disjoint": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "y",
+            "z"
+          ]
+        }
+      }
+    }
+  },
+  "negated-list-without-set-operator": {
+    "source": "Not defined by the AWS documentation: a multivalued key without ForAllValues or ForAnyValue.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringNotEquals": {
+                  "aws:TagKeys": "a"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "subset": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      },
+      "overlap": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a",
+            "z"
+          ]
+        }
+      },
+      "disjoint": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "y",
+            "z"
+          ]
+        }
+      }
+    }
+  }
+}

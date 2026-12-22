@@ -1,0 +1,586 @@
+{
+  "key-case-ResourceTag": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_tags.html \"Key names are not case sensitive in policy conditions.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:ResourceTag/Team": "x"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "same-case": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:ResourceTag/Team": "x"
+        }
+      },
+      "other-case": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:ResourceTag/team": "x"
+        }
+      },
+      "value-case": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:ResourceTag/Team": "X"
+        }
+      },
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      }
+    }
+  },
+  "key-case-RequestTag": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_tags.html \"Key names are not case sensitive in policy conditions.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:RequestTag/Team": "x"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "same-case": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:RequestTag/Team": "x"
+        }
+      },
+      "other-case": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:RequestTag/team": "x"
+        }
+      },
+      "value-case": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:RequestTag/Team": "X"
+        }
+      },
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      }
+    }
+  },
+  "key-case-PrincipalTag": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_tags.html \"Key names are not case sensitive in policy conditions.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:PrincipalTag/Team": "x"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "same-case": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:PrincipalTag/Team": "x"
+        }
+      },
+      "other-case": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:PrincipalTag/team": "x"
+        }
+      },
+      "value-case": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:PrincipalTag/Team": "X"
+        }
+      },
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      }
+    }
+  },
+  "username-version-2012": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html Without Version 2012-10-17, variables \"are treated as literal strings in the policy\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3:::home/${aws:username}/*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "own": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::home/alice/f"
+      },
+      "other": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::home/bob/f"
+      }
+    }
+  },
+  "username-version-2008": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html Without Version 2012-10-17, variables \"are treated as literal strings in the policy\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2008-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3:::home/${aws:username}/*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "own": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::home/alice/f"
+      },
+      "other": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::home/bob/f"
+      }
+    }
+  },
+  "username-version-none": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html Without Version 2012-10-17, variables \"are treated as literal strings in the policy\".",
+    "policies": {
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3:::home/${aws:username}/*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "own": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::home/alice/f"
+      },
+      "other": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::home/bob/f"
+      }
+    }
+  },
+  "username-with-path": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html User paths are not part of the user name.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3:::home/${aws:username}/*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "own": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::home/alice/f",
+        "caller": "arn:aws:iam::111122223333:user/eng/alice"
+      }
+    }
+  },
+  "username-for-role": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html aws:username: requests made using IAM roles \"do not include this key.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "Null": {
+                  "aws:username": "true"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "role": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "caller": "arn:aws:iam::111122223333:role/R"
+      },
+      "user": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "principal-arn": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html aws:PrincipalArn.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ArnLike": {
+                  "aws:PrincipalArn": "arn:aws:iam::*:user/al*"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "alice": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      },
+      "bob": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "principal-type": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html#principaltable",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:PrincipalType": "User"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "user": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      },
+      "role": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "caller": "arn:aws:iam::111122223333:role/R"
+      }
+    }
+  },
+  "variable-without-value": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html \"the resource that includes a policy variable with no value will not match any resource\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3:::team-${aws:PrincipalTag/team}/*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "tagged": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::team-x/f",
+        "context": {
+          "aws:PrincipalTag/team": "x"
+        }
+      },
+      "untagged": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::team-x/f"
+      },
+      "untagged-literal": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::team-/f"
+      }
+    }
+  },
+  "variable-default": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html Default values.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3:::team-${aws:PrincipalTag/team, 'all'}/*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "tagged": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::team-x/f",
+        "context": {
+          "aws:PrincipalTag/team": "x"
+        }
+      },
+      "untagged": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::team-all/f"
+      }
+    }
+  },
+  "variable-value-has-wildcard": {
+    "source": "Unclear in the AWS documentation: whether a * in the value of a variable is a wildcard.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3:::team-${aws:PrincipalTag/team}/*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "literal": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::team-*/f",
+        "context": {
+          "aws:PrincipalTag/team": "*"
+        }
+      },
+      "expanded": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::team-x/f",
+        "context": {
+          "aws:PrincipalTag/team": "*"
+        }
+      }
+    }
+  },
+  "escaped-wildcards": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html \"${*}\", \"${?}\" and \"${$}\" stand for the characters themselves.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3:::b/${*}"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "star": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/*"
+      },
+      "other": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "null-variable-in-StringEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html A variable with no value in a condition.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:ResourceTag/team": "${aws:PrincipalTag/team}"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "untagged": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "context": {
+          "aws:ResourceTag/team": "x"
+        }
+      },
+      "tagged": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "context": {
+          "aws:ResourceTag/team": "x",
+          "aws:PrincipalTag/team": "x"
+        }
+      }
+    }
+  },
+  "null-variable-in-StringNotEquals": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html A variable with no value in a condition.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringNotEquals": {
+                  "aws:ResourceTag/team": "${aws:PrincipalTag/team}"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "untagged": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "context": {
+          "aws:ResourceTag/team": "x"
+        }
+      },
+      "tagged": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "context": {
+          "aws:ResourceTag/team": "x",
+          "aws:PrincipalTag/team": "x"
+        }
+      }
+    }
+  },
+  "variable-in-numeric": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_variables.html \"You can't use a policy variable with other operators, such as Numeric\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "NumericEquals": {
+                  "s3:max-keys": "${aws:PrincipalTag/n}"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "number": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5,
+          "aws:PrincipalTag/n": "5"
+        }
+      }
+    }
+  }
+}

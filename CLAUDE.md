@@ -37,6 +37,7 @@ The repository is a Cargo workspace. Member crates live under `crates/`:
 - **`crates/iam-analyzer-resolve/`** - library that turns an AWS wire request of any service into IAM actions, resource ARNs and condition keys: every service is resolved from one catalog generated from AWS's API models and Service Reference. See its `README.md` for how a request is resolved, where the catalog comes from and the known gaps.
 - **`crates/iam-analyzer-catalog/`** - the generator for that catalog, run by hand with `cargo run -p iam-analyzer-catalog -- <clone of aws/api-models-aws>`. Not published.
 - **`crates/iam-analyzer-proxy/`** - HTTP proxy that verifies SigV4, resolves and evaluates each request, and forwards it to an AWS-compatible endpoint only when allowed. See its `README.md` for the config format, error responses and known gaps.
+- **`crates/iam-analyzer-conformance/`** - compares the engine with AWS's own decisions. `suites/*.json` hold the cases; `record` asks IAM's `SimulateCustomPolicy` (needs AWS credentials) and writes `recordings/*.json`; a test replays them without AWS access. Not published. See its `README.md` for how to record and what the simulator cannot answer.
 
 `examples/` (demo scripts and context files) and the shared `target/` directory stay at the repository root.
 
@@ -274,6 +275,7 @@ Tests are in these locations:
 - Unit tests in each module (e.g., `engine.rs` has inline tests)
 - Integration tests in `tests/integration_tests.rs` using fixtures from `tests/fixtures/`
 - AWS-documented behavior in `tests/aws_accuracy_tests.rs`, each test tied to a quoted sentence
+- AWS's recorded decisions in `crates/iam-analyzer-conformance`: when changing evaluation behavior, add a case to a suite there and have it recorded. Never write or edit a recording by hand
 - Property tests in `tests/property_tests.rs`: invariants of the evaluation flow on generated policies and requests (`proptest`). Run more cases with `PROPTEST_CASES=20000 cargo test --release -p iam-analyzer --test property_tests`. A failure prints a shrunk counter-example; pin a real bug as a named test in `tests/aws_accuracy_tests.rs`
 
 Fixtures are organized by policy type:

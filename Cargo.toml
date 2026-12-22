@@ -14,8 +14,10 @@ repository = "https://github.com/jplock/iam-analyzer"
 # they need.
 [workspace.dependencies]
 anstyle = { version = "1.0.15", default-features = false }
+aws-config = { version = "1.15.0", default-features = false }
 aws-credential-types = { version = "1.4.0", default-features = false }
 aws-sdk-dynamodb = { version = "1.144.0", default-features = false }
+aws-sdk-iam = { version = "1.145.1", default-features = false }
 aws-sdk-kms = { version = "1.137.0", default-features = false }
 aws-sdk-lambda = { version = "1.167.0", default-features = false }
 aws-sdk-s3 = { version = "1.166.0", default-features = false }
