@@ -21,42 +21,42 @@ use crate::eval::{OrganizationHierarchy, OuPolicySet, PolicySet};
 pub struct OrganizationConfig {
     /// SCP hierarchy configuration
     #[serde(default)]
-    pub scp_hierarchy: Option<HierarchyConfig>,
+    pub(crate) scp_hierarchy: Option<HierarchyConfig>,
 
     /// RCP hierarchy configuration
     #[serde(default)]
-    pub rcp_hierarchy: Option<HierarchyConfig>,
+    pub(crate) rcp_hierarchy: Option<HierarchyConfig>,
 }
 
 /// Hierarchy configuration for SCP or RCP.
 #[derive(Debug, Deserialize, Default)]
-pub struct HierarchyConfig {
+pub(crate) struct HierarchyConfig {
     /// Policies at organization root level (list of file paths)
     #[serde(default)]
-    pub root: Vec<String>,
+    pub(crate) root: Vec<String>,
 
     /// OU-level policies (ordered from root to account)
     #[serde(default)]
-    pub ous: Vec<OuConfig>,
+    pub(crate) ous: Vec<OuConfig>,
 
     /// Policies at account level (list of file paths)
     #[serde(default)]
-    pub account: Vec<String>,
+    pub(crate) account: Vec<String>,
 }
 
 /// Configuration for a single OU in the hierarchy.
 #[derive(Debug, Deserialize)]
-pub struct OuConfig {
+pub(crate) struct OuConfig {
     /// OU identifier (e.g., "ou-xxxx-xxxxxxxx")
     /// Used for clearer error messages
-    pub id: String,
+    pub(crate) id: String,
 
     /// Human-readable OU name (optional)
     #[serde(default)]
-    pub name: Option<String>,
+    pub(crate) name: Option<String>,
 
     /// Policies attached to this OU (list of file paths)
-    pub policies: Vec<String>,
+    pub(crate) policies: Vec<String>,
 }
 
 impl OrganizationConfig {
@@ -128,7 +128,7 @@ impl OrganizationConfig {
 
 impl HierarchyConfig {
     /// Build the organization hierarchy this config describes.
-    pub fn build(
+    pub(crate) fn build(
         &self,
         base_dir: &Path,
         loader: &PolicyLoader<'_>,

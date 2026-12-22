@@ -13,7 +13,7 @@ use crate::upstream::Upstream;
 
 /// Where the resource-based policy that covers a resource is read from.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PolicyLocation {
+pub(crate) enum PolicyLocation {
     /// The bucket policy of an Amazon S3 general purpose bucket.
     S3Bucket { bucket: String },
     /// The `Policy` attribute of an Amazon SQS queue.
@@ -31,7 +31,7 @@ pub enum PolicyLocation {
 impl PolicyLocation {
     /// The location of the policy covering `resource`, or `None` when the
     /// resource is not one the proxy can read a policy for.
-    pub fn of(resource: &str) -> Option<Self> {
+    pub(crate) fn of(resource: &str) -> Option<Self> {
         let arn = Arn::parse(resource).ok()?;
         let concrete = |name: &str| !name.is_empty() && !name.contains(['*', '?']);
         match arn.service.as_str() {
@@ -108,7 +108,7 @@ impl PolicyLocation {
 /// Why a resource's policy could not be read. The proxy fails closed on it:
 /// a request is not evaluated without a policy that may deny it.
 #[derive(Debug, thiserror::Error)]
-pub enum FetchError {
+pub(crate) enum FetchError {
     /// The upstream could not be reached.
     #[error("the upstream request failed: {0}")]
     Unreachable(String),
@@ -182,7 +182,7 @@ impl Reply {
 
 /// Reads resource-based policies from the upstream for one client request.
 #[derive(Debug)]
-pub struct PolicyFetcher<'a> {
+pub(crate) struct PolicyFetcher<'a> {
     upstream: &'a Upstream,
     caller: UpstreamCredentials,
     /// The region of the client's credential scope. An S3 bucket ARN names
@@ -193,7 +193,11 @@ pub struct PolicyFetcher<'a> {
 impl<'a> PolicyFetcher<'a> {
     /// A fetcher that calls `upstream`. `caller` signs the calls when the
     /// upstream has no credentials of its own (see [`Upstream::call`]).
-    pub fn new(upstream: &'a Upstream, caller: UpstreamCredentials, region: &'a str) -> Self {
+    pub(crate) fn new(
+        upstream: &'a Upstream,
+        caller: UpstreamCredentials,
+        region: &'a str,
+    ) -> Self {
         Self {
             upstream,
             caller,
@@ -202,7 +206,10 @@ impl<'a> PolicyFetcher<'a> {
     }
 
     /// Read the policy of every location in `resources`, each location once.
-    pub async fn fetch_all(&self, resources: &[&str]) -> Result<FetchedPolicies, FetchError> {
+    pub(crate) async fn fetch_all(
+        &self,
+        resources: &[&str],
+    ) -> Result<FetchedPolicies, FetchError> {
         let mut read: Vec<(PolicyLocation, Option<NamedPolicy>)> = Vec::new();
         let mut fetched = FetchedPolicies::default();
         for &resource in resources {
@@ -225,7 +232,7 @@ impl<'a> PolicyFetcher<'a> {
     }
 
     /// Read the policy at `location`, or `None` when there is none.
-    pub async fn fetch(
+    pub(crate) async fn fetch(
         &self,
         location: &PolicyLocation,
     ) -> Result<Option<NamedPolicy>, FetchError> {
@@ -463,18 +470,21 @@ impl<'a> PolicyFetcher<'a> {
 /// The policies read from the upstream for one request, by the resource
 /// they cover.
 #[derive(Debug, Default)]
-pub struct FetchedPolicies {
+pub(crate) struct FetchedPolicies {
     by_resource: Vec<(String, NamedPolicy)>,
 }
 
 impl FetchedPolicies {
     /// Add a policy that covers `resource`.
-    pub fn insert(&mut self, resource: &str, policy: NamedPolicy) {
+    pub(crate) fn insert(&mut self, resource: &str, policy: NamedPolicy) {
         self.by_resource.push((resource.to_string(), policy));
     }
 
     /// The policies read for `resource`.
-    pub fn for_resource<'a>(&'a self, resource: &'a str) -> impl Iterator<Item = &'a NamedPolicy> {
+    pub(crate) fn for_resource<'a>(
+        &'a self,
+        resource: &'a str,
+    ) -> impl Iterator<Item = &'a NamedPolicy> {
         self.by_resource
             .iter()
             .filter(move |(covered, _)| covered == resource)

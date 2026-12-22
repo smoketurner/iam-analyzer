@@ -25,13 +25,13 @@
     reason = "a test helper that panics fails the test"
 )]
 
-use crate::arn::pattern::Glob;
+use crate::arn::Glob;
 use crate::eval::{OuPolicySet, PolicyType, PolicyUsage, PolicyValue, RequestContextBuilder};
-use crate::policy::action::ActionPattern;
-use crate::policy::{BaseOperator, ConditionOperator};
+use crate::policy::ActionPattern;
+use crate::policy::{BaseOperator, ConditionOperator, Statement};
 use crate::{
     ArnPattern, Decision, Effect, EvaluationEngine, NamedPolicy, OrganizationHierarchy, Policy,
-    PolicySet, RequestContext, Statement,
+    PolicySet, RequestContext,
 };
 use proptest::collection::vec;
 use proptest::prelude::*;
@@ -891,7 +891,7 @@ proptest! {
                 ..Default::default()
             };
             let result = EvaluationEngine::new().evaluate(&context, &set);
-            let _ = (result.to_string(), result.summary());
+            let _ = result.to_string();
         }
     }
 }

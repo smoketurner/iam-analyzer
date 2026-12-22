@@ -93,27 +93,27 @@ impl PrincipalType {
 /// A principal ARN (or other principal identifier) as written, with the
 /// questions the evaluator asks of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PrincipalArn<'a>(&'a str);
+pub(crate) struct PrincipalArn<'a>(&'a str);
 
 impl<'a> PrincipalArn<'a> {
     /// Wrap a principal ARN string.
-    pub fn new(arn: &'a str) -> Self {
+    pub(crate) fn new(arn: &'a str) -> Self {
         Self(arn)
     }
 
     /// The ARN as written.
-    pub fn as_str(&self) -> &'a str {
+    pub(crate) fn as_str(&self) -> &'a str {
         self.0
     }
 
     /// The principal type this ARN denotes.
-    pub fn principal_type(&self) -> PrincipalType {
+    pub(crate) fn principal_type(&self) -> PrincipalType {
         PrincipalType::infer(self.0)
     }
 
     /// True if this ARN is a service-linked role.
     /// Service-linked roles have paths starting with /aws-service-role/
-    pub fn is_service_linked_role(&self) -> bool {
+    pub(crate) fn is_service_linked_role(&self) -> bool {
         if !self.0.starts_with("arn:") {
             return false;
         }
@@ -132,13 +132,13 @@ impl<'a> PrincipalArn<'a> {
     }
 
     /// True if this is an account root user ARN (`arn:...:iam::ACCOUNT:root`).
-    pub fn is_root_user(&self) -> bool {
+    pub(crate) fn is_root_user(&self) -> bool {
         self.0.starts_with("arn:") && self.0.ends_with(":root") && self.0.contains(":iam::")
     }
 
     /// The account ID of a root ARN like `arn:aws:iam::123456789012:root`
     /// (any partition). `None` if this is not a root ARN.
-    pub fn root_account(&self) -> Option<&'a str> {
+    pub(crate) fn root_account(&self) -> Option<&'a str> {
         if !self.0.ends_with(":root") {
             return None;
         }
@@ -153,12 +153,12 @@ impl<'a> PrincipalArn<'a> {
     }
 
     /// True if this principal is the account itself: its ID or its root ARN.
-    pub fn names_account(&self, account: &str) -> bool {
+    pub(crate) fn names_account(&self, account: &str) -> bool {
         self.0 == account || self.root_account() == Some(account)
     }
 
     /// True for an IAM user, role session or federated user session ARN.
-    pub fn is_user_or_session(&self) -> bool {
+    pub(crate) fn is_user_or_session(&self) -> bool {
         self.0.contains(":user/")
             || self.0.contains(":assumed-role/")
             || self.0.contains(":federated-user/")
@@ -171,7 +171,7 @@ impl<'a> PrincipalArn<'a> {
     /// present for role sessions or federated users. IAM usernames cannot
     /// contain `/`, so any slashes after `user/` are path separators and only
     /// the final segment is returned.
-    pub fn username(&self) -> Option<&'a str> {
+    pub(crate) fn username(&self) -> Option<&'a str> {
         let (_, user_part) = self.0.rsplit_once(":user/")?;
         Some(
             user_part
@@ -193,19 +193,19 @@ impl<'a> PrincipalArn<'a> {
 
     /// The IAM role ARN for an assumed-role session ARN
     /// (`arn:aws:sts::account:assumed-role/role-name/role-session-name`,
-    /// https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html). AWS: for IAM roles,
+    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html>). AWS: for IAM roles,
     /// `aws:PrincipalArn` is "the ARN of the role, not the ARN of the user that
-    /// assumed the role" (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html). The session ARN drops the role path, so a role with a
+    /// assumed the role" (<https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html>). The session ARN drops the role path, so a role with a
     /// path cannot be reconstructed; state it with
     /// `RequestContextBuilder::session_role_arn` in that case.
-    pub fn session_role_arn(&self) -> Option<String> {
+    pub(crate) fn session_role_arn(&self) -> Option<String> {
         let (partition, account, role) = self.session_parts()?;
         Some(format!("arn:{partition}:iam::{account}:role/{role}"))
     }
 
     /// True if this is a session of the role named by `role_arn` (which may
     /// include a path).
-    pub fn is_session_of_role(&self, role_arn: &str) -> bool {
+    pub(crate) fn is_session_of_role(&self, role_arn: &str) -> bool {
         let Some((partition, account, role)) = self.session_parts() else {
             return false;
         };

@@ -34,10 +34,9 @@
 )]
 
 use iam_analyzer::config::PolicyLoader;
-use iam_analyzer::eval::RequestContextBuilder;
 use iam_analyzer::{
     Arn, Decision, EvaluationEngine, NamedPolicy, OrganizationHierarchy, Partition, Policy,
-    PolicySet, RequestContext,
+    PolicySet, RequestContext, RequestContextBuilder,
 };
 
 const USER: &str = "arn:aws:iam::111122223333:user/alice";

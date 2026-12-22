@@ -13,15 +13,15 @@ use std::fmt;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArnPattern {
     /// The partition pattern
-    pub partition: String,
+    pub(crate) partition: String,
     /// The service pattern
-    pub service: String,
+    pub(crate) service: String,
     /// The region pattern
-    pub region: String,
+    pub(crate) region: String,
     /// The account pattern
-    pub account: String,
+    pub(crate) account: String,
     /// The resource pattern
-    pub resource: String,
+    pub(crate) resource: String,
 }
 
 impl ArnPattern {
@@ -82,20 +82,7 @@ impl ArnPattern {
     /// Check if an ARN matches this pattern.
     ///
     /// Each segment is matched independently using glob-style wildcards.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use iam_analyzer::{Arn, ArnPattern};
-    ///
-    /// let pattern = ArnPattern::parse("arn:aws:s3:::my-bucket/*").unwrap();
-    /// let arn = Arn::parse("arn:aws:s3:::my-bucket/file.txt").unwrap();
-    /// assert!(pattern.matches(&arn));
-    ///
-    /// let other = Arn::parse("arn:aws:s3:::other-bucket/file.txt").unwrap();
-    /// assert!(!pattern.matches(&other));
-    /// ```
-    pub fn matches(&self, arn: &super::Arn) -> bool {
+    pub(crate) fn matches(&self, arn: &super::Arn) -> bool {
         Glob::new(&self.partition).matches(&arn.partition)
             && Glob::new(&self.service).matches(&arn.service)
             && Glob::new(&self.region).matches(&arn.region)
@@ -112,7 +99,7 @@ impl ArnPattern {
     }
 
     /// Check if this pattern is a wildcard that matches everything.
-    pub fn is_wildcard(&self) -> bool {
+    pub(crate) fn is_wildcard(&self) -> bool {
         self.partition == "*"
             && self.service == "*"
             && self.region == "*"
@@ -145,7 +132,7 @@ impl std::str::FromStr for ArnPattern {
 
 /// One element of a compiled [`Glob`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GlobToken {
+pub(crate) enum GlobToken {
     /// A character that must match exactly, even if it is `*` or `?`.
     Char(char),
     /// `*`: zero or more characters.
@@ -159,33 +146,21 @@ pub enum GlobToken {
 /// Policy text compiles with [`Glob::new`], where `*` and `?` are wildcards.
 /// The IAM policy variables `${*}` and `${?}` stand for a literal `*` and `?`,
 /// which [`Glob::push_literal`] adds without wildcard meaning.
-///
-/// # Examples
-///
-/// ```
-/// use iam_analyzer::arn::pattern::Glob;
-///
-/// let mut glob = Glob::new("file-");
-/// glob.push_literal("*");
-/// assert!(glob.matches("file-*"));
-/// assert!(!glob.matches("file-abc"));
-/// assert!(Glob::new("file-*").matches("file-abc"));
-/// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Glob {
+pub(crate) struct Glob {
     tokens: Vec<GlobToken>,
 }
 
 impl Glob {
     /// Compile pattern text, treating `*` and `?` as wildcards.
-    pub fn new(pattern: &str) -> Self {
+    pub(crate) fn new(pattern: &str) -> Self {
         let mut glob = Self::default();
         glob.push_pattern(pattern);
         glob
     }
 
     /// Append pattern text, treating `*` and `?` as wildcards.
-    pub fn push_pattern(&mut self, pattern: &str) {
+    pub(crate) fn push_pattern(&mut self, pattern: &str) {
         self.tokens.extend(pattern.chars().map(|c| match c {
             '*' => GlobToken::AnyMany,
             '?' => GlobToken::AnyOne,
@@ -194,17 +169,17 @@ impl Glob {
     }
 
     /// Append text that must match exactly, including any `*` or `?`.
-    pub fn push_literal(&mut self, literal: &str) {
+    pub(crate) fn push_literal(&mut self, literal: &str) {
         self.tokens.extend(literal.chars().map(GlobToken::Char));
     }
 
     /// The compiled tokens.
-    pub fn tokens(&self) -> &[GlobToken] {
+    pub(crate) fn tokens(&self) -> &[GlobToken] {
         &self.tokens
     }
 
     /// True if this pattern is a lone `*` wildcard, which matches anything.
-    pub fn is_match_all(&self) -> bool {
+    pub(crate) fn is_match_all(&self) -> bool {
         self.tokens == [GlobToken::AnyMany]
     }
 
@@ -213,7 +188,7 @@ impl Glob {
     /// `*` matches zero or more characters and `?` exactly one. Uses an
     /// iterative two-pointer algorithm to avoid the O(2^n) blowup of naive
     /// recursive backtracking on adversarial patterns like `*a*a*a*...*X`.
-    pub fn matches(&self, text: &str) -> bool {
+    pub(crate) fn matches(&self, text: &str) -> bool {
         let text: Vec<char> = text.chars().collect();
         Self::match_tokens(&self.tokens, &text)
     }
@@ -229,7 +204,7 @@ impl Glob {
     /// True if this is a lone `*` or has the shape of an ARN pattern: six
     /// colon-separated parts, the first being `arn`. This is when
     /// [`ArnPattern::parse`] would succeed.
-    pub fn is_arn_pattern(&self) -> bool {
+    pub(crate) fn is_arn_pattern(&self) -> bool {
         if self.is_match_all() {
             return true;
         }
@@ -248,7 +223,7 @@ impl Glob {
     /// Returns `None` if the pattern is not an ARN pattern (fewer than six
     /// colon-separated parts, or not starting with `arn:`), which mirrors
     /// [`ArnPattern::parse`] failing. A lone `*` matches every ARN.
-    pub fn matches_arn(&self, arn: &super::Arn) -> Option<bool> {
+    pub(crate) fn matches_arn(&self, arn: &super::Arn) -> Option<bool> {
         if self.is_match_all() {
             return Some(true);
         }
@@ -281,17 +256,7 @@ impl Glob {
     /// Real requests confirm it, for permissions boundaries too (the `*-incomplete`
     /// cases in `crates/iam-analyzer-conformance/live`). IAM's policy simulator does
     /// not do it.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use iam_analyzer::arn::pattern::Glob;
-    ///
-    /// let mut glob = Glob::new("arn:aws:sqs");
-    /// glob.complete_arn();
-    /// assert_eq!(glob, Glob::new("arn:aws:sqs:*:*:*"));
-    /// ```
-    pub fn complete_arn(&mut self) {
+    pub(crate) fn complete_arn(&mut self) {
         if !self.tokens.starts_with(Glob::new("arn:").tokens()) {
             return;
         }
@@ -306,19 +271,7 @@ impl Glob {
     /// ARN, colons included.
     ///
     /// If `arn` does not have six fields, it is compared as plain text.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use iam_analyzer::arn::pattern::Glob;
-    ///
-    /// let arn = "arn:aws:logs:us-east-1:111122223333:log-group:app";
-    /// assert!(Glob::new("arn:aws:logs:*:*:log-group:app").matches_arn_fields(arn));
-    /// assert!(Glob::new("arn:aws:logs:us-*").matches_arn_fields(arn));
-    /// assert!(!Glob::new("arn:aws:logs:*:log-group:app").matches_arn_fields(arn));
-    /// assert!(!Glob::new("arn:aws:logs").matches_arn_fields(arn));
-    /// ```
-    pub fn matches_arn_fields(&self, arn: &str) -> bool {
+    pub(crate) fn matches_arn_fields(&self, arn: &str) -> bool {
         let fields: Vec<&str> = arn.splitn(6, ':').collect();
         if fields.len() < 6 {
             return self.matches(arn);
@@ -379,6 +332,50 @@ impl Glob {
 mod tests {
     use super::*;
     use crate::arn::Arn;
+
+    #[test]
+    fn arn_fields_keep_wildcards_inside_a_field() {
+        let arn = "arn:aws:logs:us-east-1:111122223333:log-group:app";
+        for (pattern, expected) in [
+            ("arn:aws:logs:*:*:log-group:app", true),
+            ("arn:aws:logs:us-*", true),
+            ("arn:aws:logs:*:log-group:app", false),
+            ("arn:aws:logs", false),
+        ] {
+            assert_eq!(
+                Glob::new(pattern).matches_arn_fields(arn),
+                expected,
+                "{pattern}"
+            );
+        }
+    }
+
+    #[test]
+    fn complete_arn_adds_the_missing_fields() {
+        let mut glob = Glob::new("arn:aws:sqs");
+        glob.complete_arn();
+        assert_eq!(glob, Glob::new("arn:aws:sqs:*:*:*"));
+    }
+
+    #[test]
+    fn pushed_literal_is_not_a_wildcard() {
+        let mut glob = Glob::new("file-");
+        glob.push_literal("*");
+        assert!(glob.matches("file-*"));
+        assert!(!glob.matches("file-abc"));
+        assert!(Glob::new("file-*").matches("file-abc"));
+    }
+
+    #[test]
+    fn arn_pattern_matches_field_by_field() {
+        let pattern = ArnPattern::parse("arn:aws:s3:::my-bucket/*").unwrap();
+        for (arn, expected) in [
+            ("arn:aws:s3:::my-bucket/file.txt", true),
+            ("arn:aws:s3:::other-bucket/file.txt", false),
+        ] {
+            assert_eq!(pattern.matches(&Arn::parse(arn).unwrap()), expected);
+        }
+    }
 
     // ===================
     // glob_match tests

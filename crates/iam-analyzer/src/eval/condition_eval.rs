@@ -13,7 +13,7 @@
 
 use super::operand::{Boolean, IpRange, Number, Operand, Timestamp};
 use crate::arn::Arn;
-use crate::arn::pattern::Glob;
+use crate::arn::Glob;
 use crate::error::{Error, Result};
 use crate::policy::{BaseOperator, ConditionOperator, SetOperator};
 
@@ -27,7 +27,7 @@ use crate::policy::{BaseOperator, ConditionOperator, SetOperator};
 /// A value can also be null: one that used a policy variable whose key has no
 /// value in the request (see [`PolicyValue::null`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PolicyValue {
+pub(crate) struct PolicyValue {
     text: String,
     glob: Glob,
     is_null: bool,
@@ -35,7 +35,7 @@ pub struct PolicyValue {
 
 impl PolicyValue {
     /// A value whose `*` and `?` are wildcards in pattern operators.
-    pub fn new(text: impl Into<String>) -> Self {
+    pub(crate) fn new(text: impl Into<String>) -> Self {
         let text = text.into();
         let glob = Glob::new(&text);
         Self {
@@ -51,7 +51,7 @@ impl PolicyValue {
     /// match a null value, and negated operators such as `StringNotEquals` and
     /// `StringNotLike` do. `written` is the value as written in the policy,
     /// kept for display.
-    pub fn null(written: impl Into<String>) -> Self {
+    pub(crate) fn null(written: impl Into<String>) -> Self {
         Self {
             text: written.into(),
             glob: Glob::default(),
@@ -61,7 +61,7 @@ impl PolicyValue {
 
     /// A value with a separately built pattern, as from
     /// [`PolicyValue::resolve`].
-    pub fn with_glob(text: impl Into<String>, glob: Glob) -> Self {
+    pub(crate) fn with_glob(text: impl Into<String>, glob: Glob) -> Self {
         Self {
             text: text.into(),
             glob,
@@ -70,17 +70,17 @@ impl PolicyValue {
     }
 
     /// True for a null value; see [`PolicyValue::null`].
-    pub fn is_null(&self) -> bool {
+    pub(crate) fn is_null(&self) -> bool {
         self.is_null
     }
 
     /// The value as text (for a null value, as written in the policy).
-    pub fn text(&self) -> &str {
+    pub(crate) fn text(&self) -> &str {
         &self.text
     }
 
     /// The value as a pattern.
-    pub fn glob(&self) -> &Glob {
+    pub(crate) fn glob(&self) -> &Glob {
         &self.glob
     }
 }

@@ -361,17 +361,17 @@ mod tests {
 
     #[test]
     fn test_generated_current_time_is_a_valid_date() {
-        // ${aws:CurrentTime} and ${aws:EpochTime} without a context value are
+        // aws:CurrentTime and aws:EpochTime without a context value are
         // generated from the clock and must parse as Date condition values
         let ctx = RequestContext::builder()
             .action("s3:GetObject")
             .resource("arn:aws:s3:::bucket/key")
             .build()
             .unwrap();
-        let current = ctx.resolve_variables("${aws:CurrentTime}");
-        let epoch = ctx.resolve_variables("${aws:EpochTime}");
-        let current = Timestamp::parse(&current).unwrap();
-        let epoch = Timestamp::parse(&epoch).unwrap();
+        let current = ctx.get_condition_value("aws:CurrentTime").unwrap();
+        let epoch = ctx.get_condition_value("aws:EpochTime").unwrap();
+        let current = Timestamp::parse(&current[0]).unwrap();
+        let epoch = Timestamp::parse(&epoch[0]).unwrap();
         assert!(current > Timestamp(1_700_000_000 * Timestamp::NANOS_PER_SECOND));
         // The clock may reach the next second between the two.
         assert!((epoch.0 - current.0).abs() <= Timestamp::NANOS_PER_SECOND);

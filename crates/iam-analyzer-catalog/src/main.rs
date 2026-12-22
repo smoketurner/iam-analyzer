@@ -43,10 +43,10 @@ use crate::reference::ReferenceSet;
 /// Generate the catalog of AWS operations for iam-analyzer-resolve.
 #[derive(Debug, Parser)]
 struct Args {
-    /// A clone of https://github.com/aws/api-models-aws
+    /// A clone of <https://github.com/aws/api-models-aws>
     models: PathBuf,
 
-    /// A directory of saved Service Reference files, named <prefix>.json.
+    /// A directory of saved Service Reference files, named `<prefix>.json`.
     /// Without it, the files are fetched from AWS.
     #[arg(long)]
     reference: Option<PathBuf>,

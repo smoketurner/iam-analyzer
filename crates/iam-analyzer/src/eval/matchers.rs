@@ -10,9 +10,9 @@ use super::condition_eval::PolicyValue;
 use super::context::RequestContext;
 use super::decision::PolicyType;
 use super::principal::PrincipalArn;
-use crate::arn::pattern::Glob;
+use crate::arn::Glob;
 use crate::error::Result;
-use crate::policy::action::ActionPattern;
+use crate::policy::ActionPattern;
 use crate::policy::{
     ActionBlock, Condition, ConditionBlock, ConditionOperator, Effect, Policy, Principal,
     PrincipalBlock, PrincipalKind, ResourceBlock, Statement,
@@ -22,24 +22,24 @@ use serde::Serialize;
 
 /// Detail about a single condition evaluation.
 #[derive(Debug, Clone, Serialize)]
-pub struct ConditionMatchDetail {
+pub(crate) struct ConditionMatchDetail {
     /// The condition operator (e.g., "StringEquals", "IpAddress").
-    pub operator: String,
+    pub(crate) operator: String,
     /// The condition key being evaluated (e.g., "aws:SourceIp").
-    pub key: String,
+    pub(crate) key: String,
     /// The values expected by the policy.
-    pub expected_values: Vec<String>,
+    pub(crate) expected_values: Vec<String>,
     /// The actual values from the request context (None if key was missing).
-    pub actual_values: Option<Vec<String>>,
+    pub(crate) actual_values: Option<Vec<String>>,
     /// Whether this condition matched.
-    pub matched: bool,
+    pub(crate) matched: bool,
     /// Whether the condition key was missing from the request context.
-    pub key_missing: bool,
+    pub(crate) key_missing: bool,
 }
 
 impl ConditionMatchDetail {
     /// Create a new condition match detail.
-    pub fn new(
+    pub(crate) fn new(
         operator: impl Into<String>,
         key: impl Into<String>,
         expected_values: Vec<String>,
@@ -75,68 +75,63 @@ impl std::fmt::Display for ConditionMatchDetail {
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct MatchBreakdown {
     /// Whether the action element matched (None if not evaluated).
-    pub action_matched: Option<bool>,
+    pub(crate) action_matched: Option<bool>,
     /// Details about action matching.
-    pub action_details: Option<String>,
+    pub(crate) action_details: Option<String>,
     /// Whether the resource element matched (None if not evaluated).
-    pub resource_matched: Option<bool>,
+    pub(crate) resource_matched: Option<bool>,
     /// Details about resource matching.
-    pub resource_details: Option<String>,
+    pub(crate) resource_details: Option<String>,
     /// Whether the principal element matched (None if not present/evaluated).
-    pub principal_matched: Option<bool>,
+    pub(crate) principal_matched: Option<bool>,
     /// Details about principal matching.
-    pub principal_details: Option<String>,
+    pub(crate) principal_details: Option<String>,
     /// Details about each condition evaluation.
-    pub conditions: Vec<ConditionMatchDetail>,
+    pub(crate) conditions: Vec<ConditionMatchDetail>,
     /// Whether all conditions matched (None if no conditions present).
-    pub conditions_matched: Option<bool>,
+    pub(crate) conditions_matched: Option<bool>,
 }
 
 impl MatchBreakdown {
     /// Create a new empty breakdown.
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self::default()
     }
 
     /// Set action match result.
-    pub fn with_action(mut self, matched: bool, details: impl Into<String>) -> Self {
+    pub(crate) fn with_action(mut self, matched: bool, details: impl Into<String>) -> Self {
         self.action_matched = Some(matched);
         self.action_details = Some(details.into());
         self
     }
 
     /// Set resource match result.
-    pub fn with_resource(mut self, matched: bool, details: impl Into<String>) -> Self {
+    pub(crate) fn with_resource(mut self, matched: bool, details: impl Into<String>) -> Self {
         self.resource_matched = Some(matched);
         self.resource_details = Some(details.into());
         self
     }
 
     /// Set principal match result.
-    pub fn with_principal(mut self, matched: bool, details: impl Into<String>) -> Self {
+    pub(crate) fn with_principal(mut self, matched: bool, details: impl Into<String>) -> Self {
         self.principal_matched = Some(matched);
         self.principal_details = Some(details.into());
         self
     }
 
     /// Add a condition evaluation result.
-    pub fn add_condition(&mut self, detail: ConditionMatchDetail) {
+    pub(crate) fn add_condition(&mut self, detail: ConditionMatchDetail) {
         self.conditions.push(detail);
     }
 
     /// Set the overall conditions match result.
-    pub fn with_conditions_result(mut self, matched: bool) -> Self {
+    pub(crate) fn with_conditions_result(mut self, matched: bool) -> Self {
         self.conditions_matched = Some(matched);
         self
     }
 
-    /// Check if any condition key was missing.
-    pub fn has_missing_keys(&self) -> bool {
-        self.conditions.iter().any(|c| c.key_missing)
-    }
-
     /// Get the list of missing condition keys.
-    pub fn missing_keys(&self) -> Vec<&str> {
+    pub(crate) fn missing_keys(&self) -> Vec<&str> {
         self.conditions
             .iter()
             .filter(|c| c.key_missing)
@@ -180,13 +175,13 @@ impl std::fmt::Display for MatchBreakdown {
 
 /// Result of matching a statement against a request.
 #[derive(Debug, Clone)]
-pub struct MatchResult {
+pub(crate) struct MatchResult {
     /// Whether the statement matches the request.
-    pub matches: bool,
+    pub(crate) matches: bool,
     /// Details about why it matched or didn't match.
-    pub details: String,
+    pub(crate) details: String,
     /// Detailed breakdown of what matched or didn't.
-    pub breakdown: MatchBreakdown,
+    pub(crate) breakdown: MatchBreakdown,
 }
 
 impl MatchResult {
@@ -216,7 +211,7 @@ impl Policy {
     /// AWS: variables were introduced in version `2012-10-17`. Without a `Version`
     /// element set to that version, "variables like `${aws:username}` are treated
     /// as literal strings in the policy."
-    pub fn supports_variables(&self) -> bool {
+    pub(crate) fn supports_variables(&self) -> bool {
         self.version.as_deref() == Some(Self::VARIABLES_VERSION)
     }
 
@@ -226,7 +221,7 @@ impl Policy {
     /// `Version` is `2012-10-17`, as IAM does. `usage` says what the policy is
     /// attached as and to whom it applies; a [`PolicyType`] alone means a
     /// principal without a permissions boundary.
-    pub fn statement_matches(
+    pub(crate) fn statement_matches(
         &self,
         statement: &Statement,
         context: &RequestContext,
@@ -250,13 +245,13 @@ impl Policy {
 /// How a policy is used in an evaluation, as far as it changes which requests
 /// its statements match.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PolicyUsage {
+pub(crate) struct PolicyUsage {
     /// What the policy is attached as. Incomplete ARNs are completed only in
     /// identity-based policies and permissions boundaries.
-    pub policy_type: PolicyType,
+    pub(crate) policy_type: PolicyType,
     /// The calling IAM user or role has a permissions boundary. A `Deny`
     /// statement then ignores its `NotPrincipal` element.
-    pub principal_has_boundary: bool,
+    pub(crate) principal_has_boundary: bool,
 }
 
 impl From<PolicyType> for PolicyUsage {
@@ -282,7 +277,7 @@ pub(crate) struct MatchOptions {
 
 /// How a resource-based policy statement's `Principal` grants to the caller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum PrincipalGrant {
+pub(crate) enum PrincipalGrant {
     /// Matched only through the account principal (account ID or `:root`),
     /// which delegates to the account's identity-based policies.
     Account,
@@ -293,22 +288,6 @@ pub enum PrincipalGrant {
 }
 
 impl Statement {
-    /// Check if this statement matches the request.
-    ///
-    /// Policy variables are always substituted. Use
-    /// [`Policy::statement_matches`] to honor the policy's `Version` as IAM does.
-    /// Resource ARNs are compared field by field.
-    pub fn matches(&self, context: &RequestContext) -> Result<MatchResult> {
-        self.matches_with(
-            context,
-            MatchOptions {
-                complete_arns: false,
-                variables: true,
-                principal_has_boundary: false,
-            },
-        )
-    }
-
     /// Check if this statement matches the request.
     fn matches_with(&self, context: &RequestContext, options: MatchOptions) -> Result<MatchResult> {
         let mut breakdown = MatchBreakdown::new();
@@ -468,7 +447,7 @@ impl Statement {
 
     /// Classify how this statement, whose principal already matched, grants to
     /// the caller.
-    pub fn principal_grant(&self, context: &RequestContext) -> PrincipalGrant {
+    pub(crate) fn principal_grant(&self, context: &RequestContext) -> PrincipalGrant {
         let Some(block) = &self.principal else {
             return PrincipalGrant::Other;
         };
@@ -836,7 +815,7 @@ impl Condition {
     ///
     /// With `#[serde(untagged)]`, an array may be parsed as `Single(Array(...))`,
     /// which is expanded here.
-    pub fn to_strings(&self) -> Vec<String> {
+    pub(crate) fn to_strings(&self) -> Vec<String> {
         match self {
             Condition::Single(serde_json::Value::Array(values)) | Condition::Multiple(values) => {
                 values.iter().map(Self::value_to_string).collect()
@@ -860,6 +839,18 @@ impl Condition {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl Statement {
+        /// Match a statement on its own, outside any policy.
+        fn matches(&self, context: &RequestContext) -> Result<MatchResult> {
+            let options = MatchOptions {
+                complete_arns: false,
+                variables: true,
+                principal_has_boundary: false,
+            };
+            self.matches_with(context, options)
+        }
+    }
 
     const VARIABLES_ONLY: MatchOptions = MatchOptions {
         complete_arns: false,

@@ -7,7 +7,7 @@ use percent_encoding::percent_decode_str;
 
 use crate::error::ResolveError;
 
-pub use http::Method;
+use http::Method;
 
 /// Decoded `name=value` pairs from a URI query string or a form body.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -18,7 +18,7 @@ pub struct Parameters {
 impl Parameters {
     /// Parse a URI query string (without the leading `?`). `%XX` escapes are
     /// decoded; `+` is left as is.
-    pub fn from_query(raw: &str) -> Result<Self, ResolveError> {
+    pub(crate) fn from_query(raw: &str) -> Result<Self, ResolveError> {
         let mut pairs = Vec::new();
         for part in raw.split('&').filter(|part| !part.is_empty()) {
             let (name, value) = part.split_once('=').unwrap_or((part, ""));
@@ -70,7 +70,7 @@ impl Parameters {
     }
 
     /// True if `name` is present, with or without a value.
-    pub fn contains(&self, name: &str) -> bool {
+    pub(crate) fn contains(&self, name: &str) -> bool {
         self.get(name).is_some()
     }
 
@@ -160,11 +160,6 @@ impl HttpRequest {
         self
     }
 
-    /// The wrapped request.
-    pub fn as_http(&self) -> &http::Request<Vec<u8>> {
-        &self.inner
-    }
-
     /// Unwrap the request, for example to forward it.
     pub fn into_http(self) -> http::Request<Vec<u8>> {
         self.inner
@@ -181,7 +176,7 @@ impl HttpRequest {
     }
 
     /// The host without a trailing `:port`.
-    pub fn host_without_port(&self) -> &str {
+    pub(crate) fn host_without_port(&self) -> &str {
         match self.host.rsplit_once(':') {
             Some((name, port)) if !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) => {
                 name

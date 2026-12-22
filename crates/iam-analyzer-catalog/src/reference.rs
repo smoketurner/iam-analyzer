@@ -6,8 +6,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use iam_analyzer::ServiceFetcher;
-use iam_analyzer::service::types::{ServiceDefinition, ServiceListEntry};
+use iam_analyzer::{ServiceDefinition, ServiceFetcher, ServiceListEntry};
 
 use crate::error::GenerateError;
 

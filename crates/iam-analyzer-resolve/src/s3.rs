@@ -19,7 +19,7 @@ use crate::request::{HttpRequest, Parameters};
 /// When the resolver is given a custom endpoint host (a local emulator, for
 /// example), the same two forms are recognised relative to that host.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct S3Endpoint {
+pub(crate) struct S3Endpoint {
     host: String,
 }
 
@@ -32,7 +32,7 @@ impl S3Endpoint {
         ["-s3alias", "--ol-s3", ".mrap", "--x-s3", "--table-s3"];
 
     /// The endpoint for a Region, or a custom host.
-    pub fn new(region: &str, custom_host: Option<&str>) -> Self {
+    pub(crate) fn new(region: &str, custom_host: Option<&str>) -> Self {
         Self {
             host: match custom_host {
                 Some(host) => host.to_ascii_lowercase(),
@@ -61,7 +61,7 @@ impl S3Endpoint {
     }
 
     /// The request's path in path-style: `/bucket/key`, still encoded.
-    pub fn path_style(&self, request: &HttpRequest) -> Result<String, ResolveError> {
+    pub(crate) fn path_style(&self, request: &HttpRequest) -> Result<String, ResolveError> {
         let hosts = [request.host(), request.host_without_port()];
         let path = if hosts.contains(&self.host.as_str()) {
             request.path().to_string()

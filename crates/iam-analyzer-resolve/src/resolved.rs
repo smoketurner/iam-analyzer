@@ -123,11 +123,6 @@ pub struct Operation {
 }
 
 impl Operation {
-    /// The service's model name in `api-models-aws`, such as `kms`.
-    pub fn service(self) -> &'static str {
-        self.service
-    }
-
     /// The SigV4 signing name of the service.
     pub fn signing_name(self) -> &'static str {
         self.signing_name
@@ -136,11 +131,6 @@ impl Operation {
     /// The operation's name in the AWS API, such as `GetObject`.
     pub fn name(self) -> &'static str {
         self.name
-    }
-
-    /// The protocol the request was sent in.
-    pub fn protocol(self) -> Protocol {
-        self.protocol
     }
 }
 
@@ -169,16 +159,6 @@ impl ResolvedRequest {
     /// The API operation.
     pub fn operation(&self) -> Operation {
         self.operation
-    }
-
-    /// The access key ID from the SigV4 credential.
-    pub fn access_key_id(&self) -> &str {
-        &self.access_key_id
-    }
-
-    /// The Region from the SigV4 credential scope.
-    pub fn region(&self) -> &str {
-        &self.region
     }
 
     /// Every action and resource the request needs.

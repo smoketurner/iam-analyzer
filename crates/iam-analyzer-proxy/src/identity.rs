@@ -16,7 +16,7 @@ use crate::principal::Principal;
 
 /// One access key with the principal and policies it stands for.
 #[derive(Debug)]
-pub struct Identity {
+pub(crate) struct Identity {
     access_key_id: String,
     secret_access_key: SecretString,
     principal_arn: String,
@@ -27,7 +27,7 @@ pub struct Identity {
 
 impl Identity {
     /// Build an identity from its configuration, loading its policy files.
-    pub fn load(config: &IdentityConfig, base_dir: &Path) -> Result<Self, ProxyError> {
+    pub(crate) fn load(config: &IdentityConfig, base_dir: &Path) -> Result<Self, ProxyError> {
         let invalid = |message: String| ProxyError::Config {
             path: base_dir.to_path_buf(),
             message,
@@ -76,11 +76,6 @@ impl Identity {
         })
     }
 
-    /// The access key ID.
-    pub fn access_key_id(&self) -> &str {
-        &self.access_key_id
-    }
-
     /// The secret access key, for signature verification only.
     pub(crate) fn secret_access_key(&self) -> &str {
         self.secret_access_key.expose_secret()
@@ -88,32 +83,22 @@ impl Identity {
 
     /// The identity's own keys as signing credentials, for calls the proxy
     /// makes on its behalf (see [`Upstream::call`](crate::Upstream::call)).
-    pub fn signing_credentials(&self) -> UpstreamCredentials {
+    pub(crate) fn signing_credentials(&self) -> UpstreamCredentials {
         UpstreamCredentials::from_keys(&self.access_key_id, self.secret_access_key.clone())
     }
 
     /// The principal's ARN.
-    pub fn principal_arn(&self) -> &str {
+    pub(crate) fn principal_arn(&self) -> &str {
         &self.principal_arn
     }
 
     /// The principal's partition and account.
-    pub fn caller(&self) -> &Caller {
+    pub(crate) fn caller(&self) -> &Caller {
         &self.caller
     }
 
-    /// The policies that apply to the principal.
-    pub fn policies(&self) -> &PolicySet {
-        &self.policies
-    }
-
-    /// The principal context file, if one is configured.
-    pub fn principal_context(&self) -> Option<&PrincipalContextFile> {
-        self.principal_context.as_ref()
-    }
-
     /// The identity as the principal of a request.
-    pub fn principal(&self) -> Principal<'_> {
+    pub(crate) fn principal(&self) -> Principal<'_> {
         Principal {
             arn: &self.principal_arn,
             caller: &self.caller,
@@ -129,7 +114,7 @@ impl Identity {
     ///
     /// ASSUMPTION, not AWS behavior: an identity without one gets a made-up
     /// ID, because the proxy does not know the user's real unique ID.
-    pub fn user_id(&self) -> &str {
+    pub(crate) fn user_id(&self) -> &str {
         self.principal_context
             .as_ref()
             .and_then(|context| context.userid.as_deref())
@@ -139,13 +124,13 @@ impl Identity {
 
 /// Every configured identity, by access key ID.
 #[derive(Debug, Default)]
-pub struct IdentityStore {
+pub(crate) struct IdentityStore {
     identities: HashMap<String, Identity>,
 }
 
 impl IdentityStore {
     /// Load every identity in the configuration.
-    pub fn load(config: &ProxyConfig) -> Result<Self, ProxyError> {
+    pub(crate) fn load(config: &ProxyConfig) -> Result<Self, ProxyError> {
         let mut identities = HashMap::new();
         for identity in &config.identities {
             let loaded = Identity::load(identity, &config.base_dir)?;
@@ -163,17 +148,12 @@ impl IdentityStore {
     }
 
     /// The identity that owns an access key.
-    pub fn get(&self, access_key_id: &str) -> Option<&Identity> {
+    pub(crate) fn get(&self, access_key_id: &str) -> Option<&Identity> {
         self.identities.get(access_key_id)
     }
 
     /// Number of identities.
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.identities.len()
-    }
-
-    /// True if no identity is configured.
-    pub fn is_empty(&self) -> bool {
-        self.identities.is_empty()
     }
 }

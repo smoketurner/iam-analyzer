@@ -27,7 +27,11 @@ The resolver has one path for every service. The `iam-analyzer-catalog` crate bu
 
 ## Code Style
 
-Model the domain with structs, enums and named types, and put behavior in `impl` blocks on them. Avoid free-standing helper functions: a new helper belongs as a method or associated function on the type it works with (for example `PrincipalArn::is_service_linked_role`, `Statement::matches`, `BaseOperator::is_negated`). Prefer an enum over matching on strings (`BaseOperator` rather than `"StringEquals"`). The only free functions in `src/` are `main` and `cli::run`.
+Model the domain with structs, enums and named types, and put behavior in `impl` blocks on them. Avoid free-standing helper functions: a new helper belongs as a method or associated function on the type it works with (for example `PrincipalArn::is_service_linked_role`, `ConditionOperator::matches`, `BaseOperator::is_negated`). Prefer an enum over matching on strings (`BaseOperator` rather than `"StringEquals"`). Do not use an empty struct as a namespace for functions. Return a named struct rather than a tuple of flags. The only free functions in `src/` are `main` and `cli::run`.
+
+### Public API
+
+Keep what a crate exposes to the others as small as possible. Modules are private and `lib.rs` re-exports the few types other crates use (`iam_analyzer::config` is the one public module, for the file formats). Everything else, including fields and methods of public types, is `pub(crate)` until another crate, the CLI or an integration test needs it. Tests of internals are unit tests, not integration tests or doc examples.
 
 ### Lints
 

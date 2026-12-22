@@ -13,23 +13,23 @@ use super::ast::{
 };
 use crate::arn::Partition;
 use crate::error::{Error, Result};
-use crate::eval::operand::{Operand, Timestamp};
+use crate::eval::{Operand, Timestamp};
 use crate::service::{ActionName, ServiceLoader};
 
 /// A validation warning or error.
 #[derive(Debug, Clone)]
 pub struct ValidationIssue {
     /// The severity of the issue.
-    pub severity: Severity,
+    pub(crate) severity: Severity,
     /// The statement ID or index where the issue was found.
-    pub location: String,
+    pub(crate) location: String,
     /// Description of the issue.
     pub message: String,
 }
 
 /// Severity levels for validation issues.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Severity {
+pub(crate) enum Severity {
     /// An error that will prevent the policy from working correctly.
     Error,
     /// A warning about potential issues or deprecated features.
@@ -617,22 +617,22 @@ impl ConditionKey<'_> {
 
 /// Result of validating an action against service definitions.
 #[derive(Debug)]
-pub struct ActionValidationResult {
+pub(crate) struct ActionValidationResult {
     /// Whether the action is valid.
-    pub valid: bool,
+    pub(crate) valid: bool,
     /// Error message if invalid.
-    pub error: Option<String>,
+    pub(crate) error: Option<String>,
     /// Suggestion for similar action name.
-    pub suggestion: Option<String>,
+    pub(crate) suggestion: Option<String>,
 }
 
 /// Result of validating a condition key against service definitions.
 #[derive(Debug)]
-pub struct ConditionKeyValidationResult {
+pub(crate) struct ConditionKeyValidationResult {
     /// Whether the condition key is valid.
-    pub valid: bool,
+    pub(crate) valid: bool,
     /// Error message if invalid.
-    pub error: Option<String>,
+    pub(crate) error: Option<String>,
 }
 
 impl ActionValidationResult {
@@ -685,7 +685,7 @@ impl<'a> ServiceValidator<'a> {
     /// Validate an action (e.g., "s3:GetObject") against service definitions.
     ///
     /// Returns `Err` if the service cannot be loaded (network error, etc.).
-    pub fn validate_action(&self, action: &str) -> Result<ActionValidationResult> {
+    pub(crate) fn validate_action(&self, action: &str) -> Result<ActionValidationResult> {
         let name = ActionName::new(action);
 
         // Skip wildcard actions - can't validate patterns like "s3:*"
@@ -718,7 +718,7 @@ impl<'a> ServiceValidator<'a> {
 
     /// Validate a condition key (e.g., "s3:x-amz-acl") against service
     /// definitions for a specific action (e.g., "s3:GetObject").
-    pub fn validate_condition_key(
+    pub(crate) fn validate_condition_key(
         &self,
         key: &str,
         action: &str,

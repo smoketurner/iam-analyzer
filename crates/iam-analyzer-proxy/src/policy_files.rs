@@ -12,27 +12,27 @@ use crate::error::ProxyError;
 
 /// The policy files of one principal, as its configuration lists them.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct PrincipalFiles<'a> {
+pub(crate) struct PrincipalFiles<'a> {
     /// Identity-based policy files.
-    pub identity_policies: &'a [PathBuf],
+    pub(crate) identity_policies: &'a [PathBuf],
     /// Permission boundary policy files.
-    pub permission_boundaries: &'a [PathBuf],
+    pub(crate) permission_boundaries: &'a [PathBuf],
     /// Session policy files.
-    pub session_policies: &'a [PathBuf],
+    pub(crate) session_policies: &'a [PathBuf],
     /// Organization config (SCP and RCP hierarchies).
-    pub organization_config: Option<&'a PathBuf>,
+    pub(crate) organization_config: Option<&'a PathBuf>,
 }
 
 /// Loads policy and context files relative to the configuration's
 /// directory, with the same code as the `iam-analyzer` CLI.
 #[derive(Debug, Clone, Copy)]
-pub struct PolicyFiles<'a> {
+pub(crate) struct PolicyFiles<'a> {
     base_dir: &'a Path,
 }
 
 impl<'a> PolicyFiles<'a> {
     /// A loader for paths relative to `base_dir`.
-    pub fn new(base_dir: &'a Path) -> Self {
+    pub(crate) fn new(base_dir: &'a Path) -> Self {
         Self { base_dir }
     }
 
@@ -62,7 +62,7 @@ impl<'a> PolicyFiles<'a> {
     }
 
     /// Load the policies of one principal.
-    pub fn principal(&self, files: PrincipalFiles<'_>) -> Result<PolicySet, ProxyError> {
+    pub(crate) fn principal(&self, files: PrincipalFiles<'_>) -> Result<PolicySet, ProxyError> {
         self.with_loader(|loader| {
             let mut policies = PolicySet {
                 identity_policies: loader.load_all(files.identity_policies, self.base_dir)?,
@@ -83,12 +83,15 @@ impl<'a> PolicyFiles<'a> {
     }
 
     /// Load one policy file.
-    pub fn policy(&self, path: &Path) -> Result<NamedPolicy, ProxyError> {
+    pub(crate) fn policy(&self, path: &Path) -> Result<NamedPolicy, ProxyError> {
         self.with_loader(|loader| loader.load(self.base_dir.join(path)))
     }
 
     /// Load a principal context file.
-    pub fn principal_context(&self, path: &Path) -> Result<PrincipalContextFile, ProxyError> {
+    pub(crate) fn principal_context(
+        &self,
+        path: &Path,
+    ) -> Result<PrincipalContextFile, ProxyError> {
         self.with_loader(|_| PrincipalContextFile::load(self.base_dir.join(path)))
     }
 }

@@ -10,25 +10,15 @@
 
 mod cache;
 mod fetcher;
-pub mod types;
+mod types;
 
-pub use cache::ServiceCache;
+use cache::ServiceCache;
 pub use fetcher::ServiceFetcher;
-pub use types::{ActionDefinition, ServiceDefinition, ServiceRegistry};
+pub use types::{ServiceDefinition, ServiceListEntry};
 
 use crate::error::Result;
 
 /// Service loader that manages fetching and caching of service definitions.
-///
-/// # Examples
-///
-/// ```
-/// use iam_analyzer::ServiceLoader;
-///
-/// // Create a loader in offline mode (no network requests)
-/// let loader = ServiceLoader::new(true);
-/// assert!(loader.is_offline());
-/// ```
 pub struct ServiceLoader {
     cache: Option<ServiceCache>,
     fetcher: Option<ServiceFetcher>,
@@ -66,22 +56,12 @@ impl ServiceLoader {
         }
     }
 
-    /// Check if the loader is in offline mode.
-    pub fn is_offline(&self) -> bool {
-        self.offline
-    }
-
-    /// Check if service definitions are available (cached or fetchable).
-    pub fn is_available(&self) -> bool {
-        self.cache.is_some() || self.fetcher.is_some()
-    }
-
     /// Load a service definition by name.
     ///
     /// Returns None if:
     /// - In offline mode and service is not cached
     /// - Service cannot be fetched (network error, unknown service)
-    pub fn load(&self, service_name: &str) -> Result<Option<ServiceDefinition>> {
+    pub(crate) fn load(&self, service_name: &str) -> Result<Option<ServiceDefinition>> {
         // Try to load from cache first
         if let Some(cache) = &self.cache
             && let Some(service) = cache.load(service_name)?
@@ -144,38 +124,6 @@ impl ServiceLoader {
 
         Ok(None)
     }
-
-    /// Check if a service is cached.
-    pub fn is_cached(&self, service_name: &str) -> bool {
-        self.cache.as_ref().is_some_and(|c| c.has(service_name))
-    }
-
-    /// List all cached services.
-    pub fn list_cached(&self) -> Result<Vec<String>> {
-        if let Some(cache) = &self.cache {
-            cache.list_cached()
-        } else {
-            Ok(Vec::new())
-        }
-    }
-
-    /// Refresh all cached services from the API.
-    pub fn refresh_all(&self) -> Result<usize> {
-        if self.offline {
-            return Ok(0);
-        }
-
-        let cached = self.list_cached()?;
-        let mut refreshed = 0_usize;
-
-        for service_name in cached {
-            if self.refresh(&service_name)?.is_some() {
-                refreshed = refreshed.saturating_add(1);
-            }
-        }
-
-        Ok(refreshed)
-    }
 }
 
 impl Default for ServiceLoader {
@@ -200,12 +148,12 @@ impl<'a> ActionName<'a> {
     }
 
     /// The action name (e.g., "s3:GetObject" -> "GetObject").
-    pub fn name(&self) -> Option<&'a str> {
+    pub(crate) fn name(&self) -> Option<&'a str> {
         self.0.split(':').nth(1)
     }
 
     /// True if the action string contains wildcards.
-    pub fn has_wildcard(&self) -> bool {
+    pub(crate) fn has_wildcard(&self) -> bool {
         self.0.contains('*') || self.0.contains('?')
     }
 }
@@ -241,7 +189,6 @@ mod tests {
     #[test]
     fn test_offline_loader() {
         let loader = ServiceLoader::new(true);
-        assert!(loader.is_offline());
         // Should return None for uncached service
         assert!(loader.load("nonexistent").unwrap().is_none());
     }

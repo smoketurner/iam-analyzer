@@ -3,7 +3,7 @@
 //! `AssumeRole` is not forwarded: an upstream would judge the role's trust
 //! policy against the credentials the proxy forwards with, not against the
 //! real caller. The proxy evaluates it, issues the temporary credentials
-//! and remembers the session (see [`crate::RoleSession`]).
+//! and remembers the session (see `RoleSession`).
 
 use std::time::SystemTime;
 
@@ -18,7 +18,7 @@ use crate::xml::XmlText;
 
 /// An STS operation the proxy answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum StsOperation {
+pub(crate) enum StsOperation {
     /// `AssumeRole`.
     AssumeRole,
     /// `GetCallerIdentity`.
@@ -27,12 +27,12 @@ pub enum StsOperation {
 
 impl StsOperation {
     /// The signing name of AWS STS.
-    pub const SIGNING_NAME: &'static str = "sts";
+    pub(crate) const SIGNING_NAME: &'static str = "sts";
 
     /// The operation of a resolved STS request, or `None` for an STS
     /// operation the proxy does not answer. `resolved` must be a request
     /// to STS (see [`StsOperation::is_sts`]).
-    pub fn of(resolved: &ResolvedRequest) -> Option<Self> {
+    pub(crate) fn of(resolved: &ResolvedRequest) -> Option<Self> {
         match resolved.operation().name() {
             "AssumeRole" => Some(Self::AssumeRole),
             "GetCallerIdentity" => Some(Self::GetCallerIdentity),
@@ -41,14 +41,14 @@ impl StsOperation {
     }
 
     /// Whether a resolved request is to STS.
-    pub fn is_sts(resolved: &ResolvedRequest) -> bool {
+    pub(crate) fn is_sts(resolved: &ResolvedRequest) -> bool {
         resolved.operation().signing_name() == Self::SIGNING_NAME
     }
 }
 
 /// Why an `AssumeRole` request cannot be answered.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum AssumeRoleError {
+pub(crate) enum AssumeRoleError {
     /// The request uses something the proxy does not model.
     #[error("{0}")]
     Unsupported(String),
@@ -61,17 +61,17 @@ pub enum AssumeRoleError {
 ///
 /// <https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html>
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AssumeRoleRequest {
+pub(crate) struct AssumeRoleRequest {
     /// `RoleArn`.
-    pub role_arn: String,
+    pub(crate) role_arn: String,
     /// `RoleSessionName`.
-    pub role_session_name: String,
+    pub(crate) role_session_name: String,
     /// `DurationSeconds`.
-    pub duration_seconds: Option<u64>,
+    pub(crate) duration_seconds: Option<u64>,
     /// `Policy`: the inline session policy, as JSON.
-    pub policy: Option<String>,
+    pub(crate) policy: Option<String>,
     /// `PolicyArns.member.N.arn`: the managed session policies.
-    pub policy_arns: Vec<String>,
+    pub(crate) policy_arns: Vec<String>,
 }
 
 impl AssumeRoleRequest {
@@ -93,7 +93,7 @@ impl AssumeRoleRequest {
     /// query string. A parameter the proxy does not model is an error,
     /// because it would change what the session may do: session tags,
     /// `SourceIdentity`, MFA and context providers.
-    pub fn parse(request: &HttpRequest) -> Result<Self, AssumeRoleError> {
+    pub(crate) fn parse(request: &HttpRequest) -> Result<Self, AssumeRoleError> {
         let parameters = if request.method() == Method::POST {
             Parameters::from_form(request.body())
         } else {
@@ -175,7 +175,11 @@ impl AssumeRoleRequest {
     /// How long the session lasts, in seconds, for a role whose longest
     /// session is `role_maximum`. `chained` says the caller is itself a
     /// role session.
-    pub fn duration(&self, role_maximum: u64, chained: bool) -> Result<u64, AssumeRoleError> {
+    pub(crate) fn duration(
+        &self,
+        role_maximum: u64,
+        chained: bool,
+    ) -> Result<u64, AssumeRoleError> {
         let Some(requested) = self.duration_seconds else {
             return Ok(Role::DEFAULT_SESSION_DURATION.min(role_maximum));
         };
@@ -197,7 +201,7 @@ impl AssumeRoleRequest {
 
 /// A successful STS response, in the query protocol's XML.
 #[derive(Debug, Clone, Copy)]
-pub struct StsResponse;
+pub(crate) struct StsResponse;
 
 impl StsResponse {
     const NAMESPACE: &'static str = "https://sts.amazonaws.com/doc/2011-06-15/";
@@ -240,7 +244,7 @@ impl StsResponse {
     /// ```
     ///
     /// <https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html>
-    pub fn assume_role(session: &RoleSession) -> Response<Vec<u8>> {
+    pub(crate) fn assume_role(session: &RoleSession) -> Response<Vec<u8>> {
         let expiration = session
             .expiration()
             .duration_since(SystemTime::UNIX_EPOCH)
@@ -275,7 +279,7 @@ impl StsResponse {
     /// ```
     ///
     /// <https://docs.aws.amazon.com/STS/latest/APIReference/API_GetCallerIdentity.html>
-    pub fn caller_identity(arn: &str, user_id: &str, account: &str) -> Response<Vec<u8>> {
+    pub(crate) fn caller_identity(arn: &str, user_id: &str, account: &str) -> Response<Vec<u8>> {
         Self::respond(
             "GetCallerIdentity",
             format!(

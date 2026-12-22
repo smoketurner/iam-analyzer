@@ -6,9 +6,10 @@
 //! - [`Partition`] - The AWS partitions
 
 mod partition;
-pub mod pattern;
+mod pattern;
 mod types;
 
 pub use partition::Partition;
-pub use pattern::{ArnPattern, Glob};
+pub use pattern::ArnPattern;
+pub(crate) use pattern::Glob;
 pub use types::Arn;

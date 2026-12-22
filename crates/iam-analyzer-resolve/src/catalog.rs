@@ -25,7 +25,7 @@ use crate::sigv4::CredentialScope;
 
 /// Where an input member is sent in a request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum MemberLocation {
+pub(crate) enum MemberLocation {
     /// The body: a top-level JSON member, or a form field in the query
     /// protocols.
     Body,
@@ -41,7 +41,7 @@ pub enum MemberLocation {
 
 /// What to take from a member's value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum MemberPart {
+pub(crate) enum MemberPart {
     /// The value itself.
     Whole,
     /// The value is an `http` or `https` URL; take this segment of its
@@ -57,7 +57,7 @@ pub enum MemberPart {
 /// `|url-path:N` takes the Nth path segment of a URL value.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize)]
 #[serde(try_from = "String")]
-pub struct MemberRef {
+pub(crate) struct MemberRef {
     location: MemberLocation,
     name: String,
     is_list: bool,
@@ -67,29 +67,29 @@ pub struct MemberRef {
 
 impl MemberRef {
     /// Where the member is sent.
-    pub fn location(&self) -> MemberLocation {
+    pub(crate) fn location(&self) -> MemberLocation {
         self.location
     }
 
     /// The member's name on the wire, or the name prefix if
     /// [`is_prefix`](Self::is_prefix).
-    pub fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         &self.name
     }
 
     /// True if the member is a list of strings.
-    pub fn is_list(&self) -> bool {
+    pub(crate) fn is_list(&self) -> bool {
         self.is_list
     }
 
     /// True if the reference stands for every member whose name starts
     /// with [`name`](Self::name).
-    pub fn is_prefix(&self) -> bool {
+    pub(crate) fn is_prefix(&self) -> bool {
         self.is_prefix
     }
 
     /// True if `candidate` is a member this reference names.
-    pub fn names(&self, candidate: &str) -> bool {
+    pub(crate) fn names(&self, candidate: &str) -> bool {
         match self.is_prefix {
             true => candidate.starts_with(&self.name),
             false => candidate == self.name,
@@ -97,7 +97,7 @@ impl MemberRef {
     }
 
     /// The part of a value this reference takes.
-    pub fn part<'v>(&self, value: &'v str) -> Option<&'v str> {
+    pub(crate) fn part<'v>(&self, value: &'v str) -> Option<&'v str> {
         match self.part {
             MemberPart::Whole => Some(value),
             MemberPart::UrlPathSegment(index) => {
@@ -162,7 +162,7 @@ impl TryFrom<String> for MemberRef {
 
 /// One alternative of a rule's condition.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct Condition {
+pub(crate) struct Condition {
     member: MemberRef,
     /// The member must have this value, compared without case.
     #[serde(default)]
@@ -174,13 +174,13 @@ pub struct Condition {
 
 impl Condition {
     /// The member the condition looks at.
-    pub fn member(&self) -> &MemberRef {
+    pub(crate) fn member(&self) -> &MemberRef {
         &self.member
     }
 
     /// True if the member's values satisfy the condition. `present` says
     /// whether the request carries the member at all.
-    pub fn holds(&self, present: bool, values: &[String]) -> bool {
+    pub(crate) fn holds(&self, present: bool, values: &[String]) -> bool {
         let any = |test: &dyn Fn(&str) -> bool| values.iter().any(|value| test(value.trim()));
         match (&self.is, &self.not) {
             (Some(expected), _) => any(&|value| value.eq_ignore_ascii_case(expected)),
@@ -193,7 +193,7 @@ impl Condition {
 /// What a request detail changes about an operation's authorization. Each
 /// rule comes from `data/overrides.json`, where its AWS source is quoted.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct Rule {
+pub(crate) struct Rule {
     /// The rule applies when any of these holds.
     when: Vec<Condition>,
     /// The operation is authorized by this action instead of its usual one.
@@ -209,44 +209,44 @@ pub struct Rule {
 
 impl Rule {
     /// The conditions, any of which makes the rule apply.
-    pub fn when(&self) -> &[Condition] {
+    pub(crate) fn when(&self) -> &[Condition] {
         &self.when
     }
 
     /// The action that replaces the operation's usual one.
-    pub fn action(&self) -> Option<&str> {
+    pub(crate) fn action(&self) -> Option<&str> {
         self.action.as_deref()
     }
 
     /// The actions needed in addition.
-    pub fn add(&self) -> &[String] {
+    pub(crate) fn add(&self) -> &[String] {
         &self.add
     }
 
     /// Why the request is refused.
-    pub fn refuse(&self) -> Option<&str> {
+    pub(crate) fn refuse(&self) -> Option<&str> {
         self.refuse.as_deref()
     }
 }
 
 /// One resource type an action applies to, and where a request names it.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct ResourceBinding(String, BTreeMap<String, Vec<MemberRef>>, Vec<MemberRef>);
+pub(crate) struct ResourceBinding(String, BTreeMap<String, Vec<MemberRef>>, Vec<MemberRef>);
 
 impl ResourceBinding {
     /// The resource type's name in the Service Reference, such as `key`.
-    pub fn resource_type(&self) -> &str {
+    pub(crate) fn resource_type(&self) -> &str {
         &self.0
     }
 
     /// The members that may fill each variable of the type's ARN format,
     /// best match first.
-    pub fn variables(&self) -> &BTreeMap<String, Vec<MemberRef>> {
+    pub(crate) fn variables(&self) -> &BTreeMap<String, Vec<MemberRef>> {
         &self.1
     }
 
     /// The members that may carry the resource's whole ARN.
-    pub fn arn_members(&self) -> &[MemberRef] {
+    pub(crate) fn arn_members(&self) -> &[MemberRef] {
         &self.2
     }
 }
@@ -269,7 +269,7 @@ enum Segment {
 /// <https://smithy.io/2.0/spec/http-bindings.html#http-trait>
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(from = "RouteData")]
-pub struct Route {
+pub(crate) struct Route {
     method: String,
     segments: Vec<Segment>,
     /// Query literals: `(name, Some(value))` or `(name, None)`.
@@ -327,12 +327,12 @@ impl From<RouteData> for Route {
 
 /// A request path matched against a [`Route`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct RouteMatch {
+pub(crate) struct RouteMatch {
     /// The raw (still percent-encoded) value of each label.
-    pub labels: HashMap<String, String>,
+    pub(crate) labels: HashMap<String, String>,
     /// How specific the match is: literal path segments, then query
     /// literals. The most specific route wins.
-    pub specificity: (usize, usize),
+    pub(crate) specificity: (usize, usize),
 }
 
 impl Route {
@@ -340,7 +340,7 @@ impl Route {
     ///
     /// `x-id=<Operation>` is a hint SDKs add; a request without it still
     /// matches, and one with another operation's does not.
-    pub fn matches(
+    pub(crate) fn matches(
         &self,
         method: &str,
         path: &[&str],
@@ -417,7 +417,7 @@ impl Route {
     /// A query parameter of the request that is not part of the operation.
     /// Such a request may be another operation on the same path, so it is
     /// not resolved as this one.
-    pub fn unknown_query<'q>(&self, query: &'q Parameters) -> Option<&'q str> {
+    pub(crate) fn unknown_query<'q>(&self, query: &'q Parameters) -> Option<&'q str> {
         let other = self.other_query.as_ref()?;
         query.names().find(|name| {
             *name != "x-id"
@@ -447,35 +447,35 @@ pub struct CatalogOperation {
 
 impl CatalogOperation {
     /// The operation's shape name in the Smithy model.
-    pub fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         &self.name
     }
 
     /// The route of a REST operation.
-    pub fn route(&self) -> Option<&Route> {
+    pub(crate) fn route(&self) -> Option<&Route> {
         self.route.as_ref()
     }
 
     /// The IAM action that authorizes the operation, as `prefix:Name`, or
     /// `None` when AWS's data does not single one out.
-    pub fn action(&self) -> Option<&str> {
+    pub(crate) fn action(&self) -> Option<&str> {
         self.action.as_deref()
     }
 
     /// The resource types the action applies to. Empty when the action has
     /// none, which is when IAM policies must use `"Resource": "*"`.
-    pub fn resources(&self) -> &[ResourceBinding] {
+    pub(crate) fn resources(&self) -> &[ResourceBinding] {
         &self.resources
     }
 
     /// What request details change about the authorization, in order.
-    pub fn rules(&self) -> &[Rule] {
+    pub(crate) fn rules(&self) -> &[Rule] {
         &self.rules
     }
 
     /// The condition keys the request supplies, and the member each comes
     /// from.
-    pub fn keys(&self) -> &BTreeMap<String, MemberRef> {
+    pub(crate) fn keys(&self) -> &BTreeMap<String, MemberRef> {
         &self.keys
     }
 }
@@ -492,22 +492,22 @@ pub struct CatalogService {
 
 impl CatalogService {
     /// The model's directory name in `api-models-aws`, such as `kms`.
-    pub fn id(&self) -> &str {
+    pub(crate) fn id(&self) -> &str {
         &self.id
     }
 
     /// The SigV4 signing name (`aws.auth#sigv4`).
-    pub fn signing_name(&self) -> &str {
+    pub(crate) fn signing_name(&self) -> &str {
         &self.signing_name
     }
 
     /// The service shape's name, the first part of `X-Amz-Target`.
-    pub fn shape(&self) -> &str {
+    pub(crate) fn shape(&self) -> &str {
         &self.shape
     }
 
     /// The protocols the service declares.
-    pub fn protocols(&self) -> &[Protocol] {
+    pub(crate) fn protocols(&self) -> &[Protocol] {
         &self.protocols
     }
 
@@ -517,7 +517,7 @@ impl CatalogService {
     }
 
     /// The operation with this shape name.
-    pub fn operation(&self, name: &str) -> Option<&CatalogOperation> {
+    pub(crate) fn operation(&self, name: &str) -> Option<&CatalogOperation> {
         self.operations.iter().find(|op| op.name == name)
     }
 }
@@ -552,20 +552,15 @@ impl Catalog {
 
     /// The services that sign with `signing_name`. Several can share one:
     /// DynamoDB and DynamoDB Streams both sign as `dynamodb`.
-    pub fn signed_as(&self, signing_name: &str) -> Vec<&CatalogService> {
+    pub(crate) fn signed_as(&self, signing_name: &str) -> Vec<&CatalogService> {
         self.services
             .iter()
             .filter(|service| service.signing_name == signing_name)
             .collect()
     }
 
-    /// The service whose model directory is `id`.
-    pub fn service(&self, id: &str) -> Option<&CatalogService> {
-        self.services.iter().find(|service| service.id == id)
-    }
-
     /// The ARN formats of a resource type of the action `prefix:Name`.
-    pub fn arn_formats(&self, action: &str, resource_type: &str) -> &[String] {
+    pub(crate) fn arn_formats(&self, action: &str, resource_type: &str) -> &[String] {
         let prefix = action.split(':').next().unwrap_or(action);
         self.resources
             .get(prefix)

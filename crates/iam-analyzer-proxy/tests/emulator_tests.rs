@@ -36,9 +36,9 @@ use aws_sdk_dynamodb::types::AttributeValue;
 use aws_sdk_s3::error::ProvideErrorMetadata;
 use aws_sdk_s3::primitives::ByteStream;
 use http::{Method, Request, Response, StatusCode};
-use iam_analyzer_proxy::credentials::CredentialsFileConfig;
 use iam_analyzer_proxy::{
-    Proxy, ProxyConfig, Server, Upstream, UpstreamCredentials, UpstreamCredentialsConfig,
+    CredentialsFileConfig, Proxy, ProxyConfig, Server, Upstream, UpstreamCredentials,
+    UpstreamCredentialsConfig,
 };
 use iam_analyzer_resolve::{CredentialScope, HttpRequest};
 use support::{ACCESS_KEY, SECRET_KEY, SdkClients};
@@ -73,7 +73,7 @@ impl Emulator {
         let ca_bundle = PathBuf::from(variable("AWS_EMULATOR_CA_BUNDLE"));
         let credentials_file = std::env::var_os("AWS_EMULATOR_CREDENTIALS_FILE").map(PathBuf::from);
 
-        let mut direct = Upstream::with_ca_bundle(&endpoint, Some(&ca_bundle)).unwrap();
+        let mut direct = Upstream::new(&endpoint, Some(&ca_bundle)).unwrap();
         if let Some(file) = &credentials_file {
             let config = UpstreamCredentialsConfig::File(CredentialsFileConfig {
                 file: file.clone(),

@@ -61,15 +61,15 @@ struct HierarchyLevel<'a> {
 
 /// Result of hierarchy evaluation.
 #[derive(Debug)]
-pub struct HierarchyResult {
+pub(crate) struct HierarchyResult {
     /// Whether the hierarchy allows the request.
-    pub allowed: bool,
+    pub(crate) allowed: bool,
     /// Whether there was an explicit deny.
-    pub explicit_deny: bool,
+    pub(crate) explicit_deny: bool,
     /// The level that blocked or denied (if any).
-    pub blocking_level: Option<String>,
+    pub(crate) blocking_level: Option<String>,
     /// Reasoning steps for the evaluation.
-    pub reasoning: Vec<ReasoningStep>,
+    pub(crate) reasoning: Vec<ReasoningStep>,
 }
 
 impl HierarchyResult {
@@ -107,7 +107,7 @@ impl OrganizationHierarchy {
     /// Every level in the hierarchy must have at least one Allow statement
     /// that matches the request. If any level lacks an Allow, the request
     /// is implicitly denied.
-    pub fn evaluate_scps(&self, context: &RequestContext) -> Result<HierarchyResult> {
+    pub(crate) fn evaluate_scps(&self, context: &RequestContext) -> Result<HierarchyResult> {
         let mut reasoning = Vec::new();
         for level in self.levels() {
             let outcome = level.evaluate(context, PolicyType::Scp)?;
@@ -134,7 +134,7 @@ impl OrganizationHierarchy {
     /// policy "is automatically attached to the organization root, every OU, and
     /// every account" and cannot be detached, so only Deny statements matter.
     /// <https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps_evaluation.html>
-    pub fn evaluate_rcps(&self, context: &RequestContext) -> Result<HierarchyResult> {
+    pub(crate) fn evaluate_rcps(&self, context: &RequestContext) -> Result<HierarchyResult> {
         let mut reasoning = Vec::new();
         for level in self.levels() {
             let outcome = level.evaluate(context, PolicyType::Rcp)?;

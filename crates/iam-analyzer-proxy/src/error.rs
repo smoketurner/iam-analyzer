@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 /// A configuration or I/O failure. Per-request failures are not errors of
-/// this type: they become AWS-shaped responses (see [`crate::Rejection`]).
+/// this type: they become AWS-shaped responses (see `Rejection`).
 #[derive(Debug, thiserror::Error)]
 pub enum ProxyError {
     /// A file named in the configuration could not be read.

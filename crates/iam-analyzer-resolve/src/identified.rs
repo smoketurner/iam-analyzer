@@ -182,7 +182,7 @@ enum Filling {
 
 /// A request recognised through the catalog.
 #[derive(Debug)]
-pub struct IdentifiedRequest<'r> {
+pub(crate) struct IdentifiedRequest<'r> {
     request: &'r HttpRequest,
     service: &'static CatalogService,
     operation: &'static CatalogOperation,
@@ -199,7 +199,7 @@ impl<'r> IdentifiedRequest<'r> {
     /// Recognise the operation of a request signed for `signing_name`.
     /// `path` is the request's path, still encoded; for Amazon S3 it is the
     /// path-style form of the address.
-    pub fn identify(
+    pub(crate) fn identify(
         catalog: &'static Catalog,
         request: &'r HttpRequest,
         signing_name: &str,
@@ -426,7 +426,7 @@ impl<'r> IdentifiedRequest<'r> {
     }
 
     /// The operation this request was recognised as.
-    pub fn operation(&self) -> Operation {
+    pub(crate) fn operation(&self) -> Operation {
         Operation {
             service: self.service.id(),
             signing_name: self.service.signing_name(),

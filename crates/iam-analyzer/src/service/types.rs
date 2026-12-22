@@ -1,37 +1,14 @@
 //! Types for AWS service definitions from the Service Authorization Reference.
 
-use crate::arn::pattern::Glob;
+use crate::arn::Glob;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 
 /// A service definition from the AWS Service Authorization Reference.
-///
-/// # Examples
-///
-/// ```
-/// use iam_analyzer::ServiceDefinition;
-///
-/// let json = r#"{
-///     "Name": "s3",
-///     "Actions": [
-///         {"Name": "GetObject", "ActionConditionKeys": [], "Resources": []},
-///         {"Name": "PutObject", "ActionConditionKeys": [], "Resources": []}
-///     ],
-///     "Resources": [],
-///     "ConditionKeys": []
-/// }"#;
-///
-/// let service: ServiceDefinition = serde_json::from_str(json).unwrap();
-/// assert_eq!(service.name, "s3");
-/// assert!(service.has_action("GetObject"));
-/// assert!(service.has_action("putobject")); // case-insensitive
-/// assert!(!service.has_action("DeleteObject"));
-/// ```
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct ServiceDefinition {
     /// Service name (e.g., "s3", "iam", "ec2").
-    pub name: String,
+    pub(crate) name: String,
 
     /// List of actions supported by this service.
     #[serde(default)]
@@ -43,7 +20,7 @@ pub struct ServiceDefinition {
 
     /// List of condition keys for this service.
     #[serde(default)]
-    pub condition_keys: Vec<ConditionKeyDefinition>,
+    pub(crate) condition_keys: Vec<ConditionKeyDefinition>,
 
     /// List of API operations and the actions that can authorize each.
     #[serde(default)]
@@ -82,7 +59,7 @@ pub struct ActionDefinition {
 
     /// Condition keys applicable to this action.
     #[serde(default)]
-    pub action_condition_keys: Vec<String>,
+    pub(crate) action_condition_keys: Vec<String>,
 
     /// Resources this action can operate on.
     #[serde(default)]
@@ -90,7 +67,7 @@ pub struct ActionDefinition {
 
     /// Action metadata annotations.
     #[serde(default)]
-    pub annotations: Option<ActionAnnotations>,
+    pub(crate) annotations: Option<ActionAnnotations>,
 }
 
 /// A resource reference within an action.
@@ -102,37 +79,37 @@ pub struct ActionResource {
 
     /// Whether this resource is required.
     #[serde(default)]
-    pub required: bool,
+    pub(crate) required: bool,
 }
 
 /// Annotations/metadata for an action.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
-pub struct ActionAnnotations {
+pub(crate) struct ActionAnnotations {
     /// Action properties.
     #[serde(default)]
-    pub properties: Option<ActionProperties>,
+    pub(crate) properties: Option<ActionProperties>,
 }
 
 /// Properties describing the action type.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
-pub struct ActionProperties {
+pub(crate) struct ActionProperties {
     /// Whether this is a list/discovery action.
     #[serde(default)]
-    pub is_list: bool,
+    pub(crate) is_list: bool,
 
     /// Whether this is a write action.
     #[serde(default)]
-    pub is_write: bool,
+    pub(crate) is_write: bool,
 
     /// Whether this is a permission management action.
     #[serde(default)]
-    pub is_permission_management: bool,
+    pub(crate) is_permission_management: bool,
 
     /// Whether this action only modifies tags.
     #[serde(default)]
-    pub is_tagging_only: bool,
+    pub(crate) is_tagging_only: bool,
 }
 
 /// A resource type definition.
@@ -144,11 +121,11 @@ pub struct ResourceDefinition {
 
     /// ARN format for this resource.
     #[serde(default)]
-    pub arn: Option<String>,
+    pub(crate) arn: Option<String>,
 
     /// Condition keys applicable to this resource.
     #[serde(default)]
-    pub condition_keys: Vec<String>,
+    pub(crate) condition_keys: Vec<String>,
 
     /// ARN formats of the resource type, with `${Variable}` placeholders.
     #[serde(rename = "ARNFormats", default)]
@@ -158,13 +135,13 @@ pub struct ResourceDefinition {
 /// A condition key definition.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
-pub struct ConditionKeyDefinition {
+pub(crate) struct ConditionKeyDefinition {
     /// Condition key name (e.g., "s3:x-amz-acl").
-    pub name: String,
+    pub(crate) name: String,
 
     /// Condition key type (e.g., "String", "Numeric", "Date").
     #[serde(rename = "Type", default)]
-    pub key_type: Option<String>,
+    pub(crate) key_type: Option<String>,
 }
 
 /// Entry in the service list from the API root.
@@ -179,26 +156,26 @@ pub struct ServiceListEntry {
 
 impl ServiceDefinition {
     /// Check if an action exists in this service.
-    pub fn has_action(&self, action_name: &str) -> bool {
+    pub(crate) fn has_action(&self, action_name: &str) -> bool {
         self.actions
             .iter()
             .any(|a| a.name.eq_ignore_ascii_case(action_name))
     }
 
     /// Get an action definition by name.
-    pub fn get_action(&self, action_name: &str) -> Option<&ActionDefinition> {
+    pub(crate) fn get_action(&self, action_name: &str) -> Option<&ActionDefinition> {
         self.actions
             .iter()
             .find(|a| a.name.eq_ignore_ascii_case(action_name))
     }
 
     /// Get all action names for fuzzy matching suggestions.
-    pub fn action_names(&self) -> Vec<&str> {
+    pub(crate) fn action_names(&self) -> Vec<&str> {
         self.actions.iter().map(|a| a.name.as_str()).collect()
     }
 
     /// Check if this service defines a condition key.
-    pub fn has_condition_key(&self, key: &str) -> bool {
+    pub(crate) fn has_condition_key(&self, key: &str) -> bool {
         self.condition_keys
             .iter()
             .any(|k| ConditionKeyName(&k.name).matches(key))
@@ -207,7 +184,7 @@ impl ServiceDefinition {
 
 impl ActionDefinition {
     /// Check if a condition key is valid for this action.
-    pub fn has_condition_key(&self, key: &str) -> bool {
+    pub(crate) fn has_condition_key(&self, key: &str) -> bool {
         self.action_condition_keys
             .iter()
             .any(|k| ConditionKeyName(k).matches(key))
@@ -249,43 +226,18 @@ impl ConditionKeyName<'_> {
     }
 }
 
-/// Registry of loaded service definitions.
-#[derive(Debug, Default)]
-pub struct ServiceRegistry {
-    /// Loaded service definitions by service name (lowercase).
-    services: HashMap<String, ServiceDefinition>,
-}
-
-impl ServiceRegistry {
-    /// Create a new empty registry.
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Add a service definition to the registry.
-    pub fn add(&mut self, service: ServiceDefinition) {
-        self.services.insert(service.name.to_lowercase(), service);
-    }
-
-    /// Get a service definition by name.
-    pub fn get(&self, service_name: &str) -> Option<&ServiceDefinition> {
-        self.services.get(&service_name.to_lowercase())
-    }
-
-    /// Check if a service is loaded.
-    pub fn has(&self, service_name: &str) -> bool {
-        self.services.contains_key(&service_name.to_lowercase())
-    }
-
-    /// Get all loaded service names.
-    pub fn service_names(&self) -> Vec<&str> {
-        self.services.keys().map(|s| s.as_str()).collect()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn has_action_ignores_case() {
+        let service: ServiceDefinition =
+            serde_json::from_str(r#"{"Name": "s3", "Actions": [{"Name": "GetObject"}]}"#).unwrap();
+        assert!(service.has_action("GetObject"));
+        assert!(service.has_action("getobject"));
+        assert!(!service.has_action("DeleteObject"));
+    }
 
     #[test]
     fn condition_key_placeholders_stand_for_any_name() {

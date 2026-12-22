@@ -81,7 +81,7 @@ impl IamReply {
 /// Reads roles and managed policies from the upstream for one client
 /// request.
 #[derive(Debug)]
-pub struct IamReader<'a> {
+pub(crate) struct IamReader<'a> {
     upstream: &'a Upstream,
     caller: UpstreamCredentials,
     region: &'a str,
@@ -93,7 +93,11 @@ impl<'a> IamReader<'a> {
 
     /// A reader that calls `upstream`. `caller` signs the calls when the
     /// upstream has no credentials of its own (see [`Upstream::call`]).
-    pub fn new(upstream: &'a Upstream, caller: UpstreamCredentials, region: &'a str) -> Self {
+    pub(crate) fn new(
+        upstream: &'a Upstream,
+        caller: UpstreamCredentials,
+        region: &'a str,
+    ) -> Self {
         Self {
             upstream,
             caller,
@@ -176,7 +180,7 @@ impl<'a> IamReader<'a> {
     /// > a role, use ListAttachedRolePolicies.
     ///
     /// <https://docs.aws.amazon.com/IAM/latest/APIReference/API_ListRolePolicies.html>
-    pub async fn role(&self, role_arn: &str) -> Result<Option<Role>, FetchError> {
+    pub(crate) async fn role(&self, role_arn: &str) -> Result<Option<Role>, FetchError> {
         let Some(name) = Role::name_of(role_arn) else {
             return Ok(None);
         };
@@ -253,7 +257,7 @@ impl<'a> IamReader<'a> {
     /// > that is set as the default version.
     ///
     /// <https://docs.aws.amazon.com/IAM/latest/APIReference/API_Policy.html>
-    pub async fn managed_policy(
+    pub(crate) async fn managed_policy(
         &self,
         policy_arn: &str,
     ) -> Result<Option<NamedPolicy>, FetchError> {

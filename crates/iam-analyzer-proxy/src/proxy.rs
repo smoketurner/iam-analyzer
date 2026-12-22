@@ -5,9 +5,8 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use http::{Request, Response};
-use iam_analyzer::PolicySet;
 use iam_analyzer::config::PolicyLoader;
-use iam_analyzer::policy::ValidationIssue;
+use iam_analyzer::{PolicySet, ValidationIssue};
 use iam_analyzer_resolve::{Caller, CredentialScope, HttpRequest, ResolveError, Resolver};
 
 use crate::authorize::{Authorizer, ConnectionFacts};
@@ -29,7 +28,7 @@ use crate::upstream::Upstream;
 
 /// What the proxy did with a request, for logging.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Outcome {
+pub(crate) enum Outcome {
     /// Forwarded to the upstream endpoint.
     Forwarded {
         principal_arn: String,
@@ -157,7 +156,7 @@ impl Proxy {
                 .transpose()?,
             (None, None) => None,
         };
-        let upstream = Upstream::with_ca_bundle(&config.upstream, ca_bundle.as_deref())?;
+        let upstream = Upstream::new(&config.upstream, ca_bundle.as_deref())?;
         Ok(match credentials {
             Some(credentials) => upstream.with_credentials(credentials),
             None => upstream,
@@ -170,7 +169,7 @@ impl Proxy {
     }
 
     /// Largest request body the proxy will buffer.
-    pub fn max_body_bytes(&self) -> usize {
+    pub(crate) fn max_body_bytes(&self) -> usize {
         self.max_body_bytes
     }
 
@@ -180,7 +179,7 @@ impl Proxy {
     }
 
     /// Handle one request from a client at `source_ip`.
-    pub async fn handle(
+    pub(crate) async fn handle(
         &self,
         request: Request<Vec<u8>>,
         source_ip: IpAddr,

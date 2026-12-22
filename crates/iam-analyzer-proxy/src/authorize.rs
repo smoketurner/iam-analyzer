@@ -3,8 +3,7 @@
 use std::net::IpAddr;
 
 use iam_analyzer::config::ContextFile;
-use iam_analyzer::eval::PolicyType;
-use iam_analyzer::{Decision, EvaluationEngine, EvaluationResult, RequestContext};
+use iam_analyzer::{Decision, EvaluationEngine, EvaluationResult, PolicyType, RequestContext};
 use iam_analyzer_resolve::{Permission, ResolvedRequest};
 
 use crate::policy_fetch::FetchedPolicies;
@@ -13,33 +12,23 @@ use crate::resources::ResourceStore;
 
 /// Facts about a request that the proxy, not the request, supplies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ConnectionFacts {
+pub(crate) struct ConnectionFacts {
     /// The client's address, used as `aws:SourceIp`.
-    pub source_ip: IpAddr,
+    pub(crate) source_ip: IpAddr,
     /// The value of `aws:SecureTransport` (see
     /// [`ProxyConfig::secure_transport`](crate::ProxyConfig::secure_transport)).
-    pub secure_transport: bool,
+    pub(crate) secure_transport: bool,
 }
 
 /// A permission the policies did not allow.
 #[derive(Debug, Clone)]
-pub struct Denial {
+pub(crate) struct Denial {
     principal_arn: String,
     permission: Permission,
     result: EvaluationResult,
 }
 
 impl Denial {
-    /// The permission that was denied.
-    pub fn permission(&self) -> &Permission {
-        &self.permission
-    }
-
-    /// The engine's decision: explicit or implicit deny.
-    pub fn decision(&self) -> Decision {
-        self.result.decision
-    }
-
     /// The policy type's name as it appears in AWS access denied messages.
     fn policy_type_phrase(policy_type: PolicyType) -> &'static str {
         match policy_type {
@@ -69,7 +58,7 @@ impl Denial {
     /// codedeploy:ListDeployments action".
     ///
     /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html>
-    pub fn message(&self) -> String {
+    pub(crate) fn message(&self) -> String {
         let action = self.permission.action();
         let policy_type = self
             .result
@@ -98,20 +87,20 @@ impl Denial {
 
 /// Evaluates resolved requests against a principal's policies.
 #[derive(Debug, Default)]
-pub struct Authorizer {
+pub(crate) struct Authorizer {
     engine: EvaluationEngine,
 }
 
 impl Authorizer {
     /// A new authorizer.
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self::default()
     }
 
     /// Allow the request only if every permission it needs is allowed.
     /// Returns the first permission that is not. `fetched` holds the
     /// resource-based policies read from the upstream for this request.
-    pub fn authorize(
+    pub(crate) fn authorize(
         &self,
         principal: Principal<'_>,
         resources: &ResourceStore,

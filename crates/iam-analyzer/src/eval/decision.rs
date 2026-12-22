@@ -108,18 +108,6 @@ pub struct ReasoningStep {
 }
 
 /// The complete result of policy evaluation.
-///
-/// # Examples
-///
-/// ```
-/// use iam_analyzer::{EvaluationResult, Decision};
-///
-/// // Create an Allow result
-/// let result = EvaluationResult::allow(vec![]);
-/// assert_eq!(result.decision, Decision::Allow);
-/// assert!(result.reasoning.is_empty());
-/// assert!(result.deciding_policy_type.is_none());
-/// ```
 #[derive(Debug, Clone, Serialize)]
 pub struct EvaluationResult {
     /// The final decision.
@@ -134,7 +122,7 @@ pub struct EvaluationResult {
 
 impl EvaluationResult {
     /// Create an Allow result.
-    pub fn allow(reasoning: Vec<ReasoningStep>) -> Self {
+    pub(crate) fn allow(reasoning: Vec<ReasoningStep>) -> Self {
         Self {
             decision: Decision::Allow,
             reasoning,
@@ -144,7 +132,7 @@ impl EvaluationResult {
     }
 
     /// Create an ExplicitDeny result.
-    pub fn explicit_deny(
+    pub(crate) fn explicit_deny(
         policy_type: PolicyType,
         statement: Option<String>,
         reasoning: Vec<ReasoningStep>,
@@ -165,44 +153,6 @@ impl EvaluationResult {
             deciding_policy_type: Some(policy_type),
             deciding_statement: None,
         }
-    }
-
-    /// Generate a concise summary of the evaluation result.
-    pub fn summary(&self) -> String {
-        let mut output = String::new();
-
-        output.push_str(&format!("Decision: {}\n", self.decision));
-
-        if let Some(policy_type) = &self.deciding_policy_type {
-            output.push_str(&format!("Policy Type: {}\n", policy_type));
-        }
-
-        if let Some(stmt) = &self.deciding_statement {
-            output.push_str(&format!("Statement: {}\n", stmt));
-        }
-
-        // Find the deciding reasoning step
-        let deciding_step = self.reasoning.iter().find(|step| {
-            step.matched
-                && step.effect.is_some_and(|e| match self.decision {
-                    Decision::Allow => e == Effect::Allow,
-                    Decision::ExplicitDeny => e == Effect::Deny,
-                    Decision::ImplicitDeny => false,
-                })
-        });
-
-        if let Some(step) = deciding_step {
-            if !step.policy_name.is_empty() {
-                output.push_str(&format!("Policy: {}\n", step.policy_name));
-            }
-            if !step.details.is_empty() {
-                output.push_str(&format!("Reason: {}\n", step.details));
-            }
-        } else if self.decision == Decision::ImplicitDeny {
-            output.push_str("Reason: No Allow statement matched\n");
-        }
-
-        output
     }
 }
 
