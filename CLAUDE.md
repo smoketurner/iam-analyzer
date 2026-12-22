@@ -83,7 +83,8 @@ cargo test -- --nocapture
   - `engine.rs` - Main `EvaluationEngine` implementing AWS IAM evaluation flow
   - `context.rs` - `RequestContext` builder for constructing evaluation requests
   - `context_bags.rs` - AWS-style context bags for condition key storage
-  - `condition_eval.rs` - Condition operator evaluation (StringEquals, IpAddress, etc.)
+  - `condition_eval.rs` - Condition operator evaluation (`ConditionOperator::matches`)
+  - `operand.rs` - The typed values operators compare (`Number`, `Timestamp`, `Boolean`, `IpRange`)
   - `matchers.rs` - Statement matching logic (action, resource, principal)
   - `hierarchy.rs` - SCP/RCP hierarchy evaluation
   - `decision.rs` - `Decision` enum (Allow, ExplicitDeny, ImplicitDeny) and reasoning
@@ -168,7 +169,7 @@ These auto-detections reduce the number of required CLI flags. Explicit values a
 
 ### Condition Operators
 
-The `ConditionEvaluator` in `condition_eval.rs` implements all AWS condition operators:
+`ConditionOperator::matches` in `condition_eval.rs` implements all AWS condition operators:
 - String: StringEquals, StringLike, StringNotEquals, etc.
 - Numeric: NumericEquals, NumericLessThan, etc.
 - Date: DateEquals, DateLessThan, etc.
@@ -284,7 +285,7 @@ Tests are in these locations:
 - Integration tests in `tests/integration_tests.rs` using fixtures from `tests/fixtures/`
 - AWS-documented behavior in `tests/aws_accuracy_tests.rs`, each test tied to a quoted sentence
 - AWS's recorded decisions in `crates/iam-analyzer-conformance`: when changing evaluation behavior, add a case to a suite there and have it recorded. Never write or edit a recording by hand
-- Property tests in `tests/property_tests.rs`: invariants of the evaluation flow on generated policies and requests (`proptest`). Run more cases with `PROPTEST_CASES=20000 cargo test --release -p iam-analyzer --test property_tests`. A failure prints a shrunk counter-example; pin a real bug as a named test in `tests/aws_accuracy_tests.rs`
+- Property tests in `src/property_tests.rs`: invariants of the evaluation flow on generated policies and requests (`proptest`). Run more cases with `PROPTEST_CASES=20000 cargo test --release -p iam-analyzer --lib property_tests`. A failure prints a shrunk counter-example; pin a real bug as a named test in `tests/aws_accuracy_tests.rs`
 
 Fixtures are organized by policy type:
 - `tests/fixtures/identity/` - Identity-based policies

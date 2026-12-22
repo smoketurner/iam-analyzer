@@ -6,7 +6,7 @@
 //! - Principal matching
 //! - Condition evaluation
 
-use super::condition_eval::{ConditionEvaluator, PolicyValue};
+use super::condition_eval::PolicyValue;
 use super::context::RequestContext;
 use super::decision::PolicyType;
 use super::principal::PrincipalArn;
@@ -15,7 +15,7 @@ use crate::error::Result;
 use crate::policy::action::ActionPattern;
 use crate::policy::{
     ActionBlock, Condition, ConditionBlock, ConditionOperator, Effect, Policy, Principal,
-    PrincipalBlock, ResourceBlock, Statement,
+    PrincipalBlock, PrincipalKind, ResourceBlock, Statement,
 };
 
 use serde::Serialize;
@@ -438,8 +438,9 @@ impl Statement {
 
         // 4. Check condition match (if present)
         if let Some(conditions) = &self.condition {
-            let (condition_match, condition_details) =
-                Self::conditions_match(conditions, context, options.variables)?;
+            let condition_details =
+                Self::evaluate_conditions(conditions, context, options.variables)?;
+            let condition_match = condition_details.iter().all(|detail| detail.matched);
             for detail in condition_details {
                 breakdown.add_condition(detail);
             }
@@ -480,7 +481,8 @@ impl Statement {
         }
         if let (PrincipalBlock::Map(map), Some(caller)) = (block, &context.principal_arn) {
             let names_caller = map.iter().any(|(t, p)| {
-                t.eq_ignore_ascii_case("AWS") && p.to_vec().iter().any(|v| *v == caller)
+                PrincipalKind::parse(t) == Some(PrincipalKind::Aws)
+                    && p.to_vec().iter().any(|v| *v == caller)
             });
             if PrincipalArn::new(caller).is_user_or_session() && names_caller {
                 return PrincipalGrant::Direct;
@@ -493,20 +495,18 @@ impl Statement {
         }
     }
 
-    /// Check if all conditions in the condition block are satisfied, returning
-    /// detailed results.
+    /// Evaluate every condition in the block. The block is satisfied if all of
+    /// them match.
     ///
     /// With `variables`, policy variables are substituted in the values of string
     /// and ARN operators. A value with a variable that has no value is null.
-    fn conditions_match(
+    fn evaluate_conditions(
         conditions: &ConditionBlock,
         context: &RequestContext,
         variables: bool,
-    ) -> Result<(bool, Vec<ConditionMatchDetail>)> {
+    ) -> Result<Vec<ConditionMatchDetail>> {
         let mut details = Vec::new();
-        let mut all_matched = true;
 
-        // All condition operators must match (AND logic)
         for (operator, condition_map) in conditions {
             let parsed = ConditionOperator::parse(operator);
             let substitute = variables && parsed.supports_variables();
@@ -536,11 +536,7 @@ impl Statement {
                 let matched = if parsed.compares_single_value() && context.is_multivalued(key) {
                     false
                 } else {
-                    ConditionEvaluator::evaluate_values(
-                        operator,
-                        context_values.as_ref(),
-                        &resolved,
-                    )?
+                    parsed.matches(context_values.as_deref(), &resolved)?
                 };
                 let resolved_values: Vec<String> =
                     resolved.iter().map(|v| v.text().to_string()).collect();
@@ -553,14 +549,10 @@ impl Statement {
                     context_values.clone(),
                     matched,
                 ));
-
-                if !matched {
-                    all_matched = false;
-                }
             }
         }
 
-        Ok((all_matched, details))
+        Ok(details)
     }
 }
 
@@ -674,8 +666,8 @@ impl PrincipalBlock {
             PrincipalBlock::Wildcard(_) => Ok(false),
             PrincipalBlock::Map(map) => {
                 // Check each principal type
-                for (principal_type, principals) in map {
-                    if principals.matches(principal_type, context, allow_account)? {
+                for (name, principals) in map {
+                    if principals.matches(PrincipalKind::parse(name), context, allow_account)? {
                         return Ok(true);
                     }
                 }
@@ -692,7 +684,8 @@ impl PrincipalBlock {
         match self {
             Self::Wildcard(text) => text == "*",
             Self::Map(map) => map.iter().any(|(kind, principals)| {
-                kind.eq_ignore_ascii_case("AWS") && principals.to_vec().contains(&"*")
+                PrincipalKind::parse(kind) == Some(PrincipalKind::Aws)
+                    && principals.to_vec().contains(&"*")
             }),
         }
     }
@@ -741,11 +734,11 @@ impl PrincipalBlock {
 }
 
 impl Principal {
-    /// Check if these principals, listed under `principal_type` (`AWS`,
-    /// `Service`, ...), match the request principal.
+    /// Check if these principals, listed under `kind`, match the
+    /// request principal. An unknown kind names nobody, except with `*`.
     fn matches(
         &self,
-        principal_type: &str,
+        kind: Option<PrincipalKind>,
         context: &RequestContext,
         allow_account: bool,
     ) -> Result<bool> {
@@ -756,8 +749,8 @@ impl Principal {
                 return Ok(true);
             }
 
-            match principal_type.to_uppercase().as_str() {
-                "AWS" => {
+            match kind {
+                Some(PrincipalKind::Aws) => {
                     // Can be account ID, ARN, or "*"
                     if let Some(principal_arn) = &context.principal_arn {
                         // Check if it matches the full ARN
@@ -798,7 +791,7 @@ impl Principal {
                         }
                     }
                 }
-                "SERVICE" => {
+                Some(PrincipalKind::Service) => {
                     // Service principals like "s3.amazonaws.com"
                     if let Some(ctx_service) =
                         context.get_condition_value("aws:principalservicename")
@@ -810,7 +803,7 @@ impl Principal {
                         }
                     }
                 }
-                "FEDERATED" => {
+                Some(PrincipalKind::Federated) => {
                     // Federated identity providers
                     if let Some(ctx_fed) = context.get_condition_value("aws:federatedprovider") {
                         for fed in &ctx_fed {
@@ -820,7 +813,7 @@ impl Principal {
                         }
                     }
                 }
-                "CANONICALUSER" => {
+                Some(PrincipalKind::CanonicalUser) => {
                     // S3 canonical user ID
                     if let Some(ctx_canonical) = context.get_context_key("aws:canonicaluser") {
                         for canonical in ctx_canonical {
@@ -830,7 +823,7 @@ impl Principal {
                         }
                     }
                 }
-                _ => {}
+                None => {}
             }
         }
 

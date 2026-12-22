@@ -33,6 +33,7 @@ pub mod session;
 pub mod signature;
 pub mod sts;
 pub mod upstream;
+mod xml;
 
 pub use authorize::{Authorizer, ConnectionFacts, Denial};
 pub use config::{IdentityConfig, ProxyConfig, ResourceConfig, RoleConfig};

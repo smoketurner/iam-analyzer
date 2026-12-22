@@ -12,6 +12,6 @@ pub mod validation;
 
 pub use ast::{
     ActionBlock, BaseOperator, Condition, ConditionBlock, ConditionOperator, Effect, Policy,
-    Principal, PrincipalBlock, ResourceBlock, Statement,
+    Principal, PrincipalBlock, PrincipalKind, ResourceBlock, SetOperator, Statement,
 };
 pub use validation::{ServiceValidator, Severity, ValidationIssue};

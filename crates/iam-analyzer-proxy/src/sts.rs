@@ -14,6 +14,7 @@ use iam_analyzer_resolve::{HttpRequest, Method, Parameters, ResolvedRequest};
 use crate::rejection::Rejection;
 use crate::role::Role;
 use crate::session::RoleSession;
+use crate::xml::XmlText;
 
 /// An STS operation the proxy answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -202,12 +203,6 @@ impl StsResponse {
     const NAMESPACE: &'static str = "https://sts.amazonaws.com/doc/2011-06-15/";
 
     /// Text made safe for an XML element.
-    fn escape(text: &str) -> String {
-        text.replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
-    }
-
     fn respond(operation: &str, result: String) -> Response<Vec<u8>> {
         let request_id = Rejection::request_id();
         let body = format!(
@@ -259,8 +254,8 @@ impl StsResponse {
                 "<AssumedRoleUser><Arn>{}</Arn><AssumedRoleId>{}</AssumedRoleId></AssumedRoleUser>\
                  <Credentials><AccessKeyId>{}</AccessKeyId><SecretAccessKey>{}</SecretAccessKey>\
                  <SessionToken>{}</SessionToken><Expiration>{expiration}</Expiration></Credentials>",
-                Self::escape(session.arn()),
-                Self::escape(session.user_id()),
+                XmlText(session.arn()),
+                XmlText(session.user_id()),
                 session.access_key_id(),
                 session.secret_access_key(),
                 session.session_token(),
@@ -285,9 +280,9 @@ impl StsResponse {
             "GetCallerIdentity",
             format!(
                 "<Arn>{}</Arn><UserId>{}</UserId><Account>{}</Account>",
-                Self::escape(arn),
-                Self::escape(user_id),
-                Self::escape(account)
+                XmlText(arn),
+                XmlText(user_id),
+                XmlText(account)
             ),
         )
     }

@@ -22,17 +22,14 @@
 #![expect(
     clippy::arithmetic_side_effects,
     clippy::unreachable,
-    clippy::unwrap_used,
     reason = "a test helper that panics fails the test"
 )]
 
-use iam_analyzer::arn::pattern::Glob;
-use iam_analyzer::eval::{
-    ConditionEvaluator, OuPolicySet, PolicyType, PolicyUsage, RequestContextBuilder,
-};
-use iam_analyzer::policy::BaseOperator;
-use iam_analyzer::policy::action::ActionPattern;
-use iam_analyzer::{
+use crate::arn::pattern::Glob;
+use crate::eval::{OuPolicySet, PolicyType, PolicyUsage, PolicyValue, RequestContextBuilder};
+use crate::policy::action::ActionPattern;
+use crate::policy::{BaseOperator, ConditionOperator};
+use crate::{
     ArnPattern, Decision, Effect, EvaluationEngine, NamedPolicy, OrganizationHierarchy, Policy,
     PolicySet, RequestContext, Statement,
 };
@@ -552,7 +549,10 @@ impl Evaluate {
 
     /// Evaluate one condition; `None` if it cannot be evaluated.
     fn condition(operator: &str, request: Option<&Vec<String>>, policy: &[String]) -> Option<bool> {
-        ConditionEvaluator::evaluate(operator, request, policy).ok()
+        let policy: Vec<_> = policy.iter().map(PolicyValue::new).collect();
+        ConditionOperator::parse(operator)
+            .matches(request.map(Vec::as_slice), &policy)
+            .ok()
     }
 }
 
@@ -736,9 +736,9 @@ proptest! {
     ) {
         // AWS's recorded decisions: a request value that is not an ARN makes both
         // forms of an ARN operator false.
-        let compares_arns = matches!(operator, BaseOperator::ArnNotEquals | BaseOperator::ArnNotLike);
-        prop_assume!(!compares_arns || iam_analyzer::Arn::parse(&request[0]).is_ok());
-        if let Some(positive) = operator.positive_counterpart() {
+        prop_assume!(!operator.compares_arns() || crate::Arn::parse(&request[0]).is_ok());
+        if operator.is_negated() {
+            let positive = BaseOperator::parse(&operator.as_str().replacen("Not", "", 1)).unwrap();
             let request = vec![request[0].clone()];
             prop_assert_eq!(
                 Evaluate::condition(operator.as_str(), Some(&request), &policy),

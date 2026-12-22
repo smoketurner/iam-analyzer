@@ -107,6 +107,46 @@ pub enum PrincipalBlock {
     Map(HashMap<String, Principal>),
 }
 
+/// The kinds of principal a [`PrincipalBlock::Map`] can name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrincipalKind {
+    Aws,
+    Service,
+    Federated,
+    CanonicalUser,
+}
+
+impl PrincipalKind {
+    const ALL: [Self; 4] = [
+        Self::Aws,
+        Self::Service,
+        Self::Federated,
+        Self::CanonicalUser,
+    ];
+
+    /// The kind that `name` names, whatever its case. `None` if there is none.
+    ///
+    /// AWS's grammar lists the names as [`as_str`](Self::as_str) writes them and
+    /// does not say whether case counts, so ignoring it is an assumption.
+    /// Validation warns about any other spelling.
+    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_grammar.html>
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|kind| kind.as_str().eq_ignore_ascii_case(name))
+    }
+
+    /// The name as AWS writes it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Aws => "AWS",
+            Self::Service => "Service",
+            Self::Federated => "Federated",
+            Self::CanonicalUser => "CanonicalUser",
+        }
+    }
+}
+
 /// A principal value - can be a single string or array.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -243,32 +283,28 @@ impl BaseOperator {
         }
     }
 
-    /// The positive counterpart of a negated operator, or `None` if this is
-    /// not a negated operator.
-    ///
-    /// Negated operators (e.g., `StringNotEquals`) use NOR semantics for
-    /// multi-value conditions: the condition matches only if the context value
-    /// is different from ALL policy values. The positive counterpart is used
-    /// to implement `ForAllValues:NegOp(C,P) = NOT(ForAnyValue:PosOp(C,P))` and
-    /// `ForAnyValue:NegOp(C,P) = NOT(ForAllValues:PosOp(C,P))`.
-    pub fn positive_counterpart(self) -> Option<Self> {
-        match self {
-            Self::StringNotEquals => Some(Self::StringEquals),
-            Self::StringNotEqualsIgnoreCase => Some(Self::StringEqualsIgnoreCase),
-            Self::StringNotLike => Some(Self::StringLike),
-            Self::NumericNotEquals => Some(Self::NumericEquals),
-            Self::DateNotEquals => Some(Self::DateEquals),
-            Self::ArnNotEquals => Some(Self::ArnEquals),
-            Self::ArnNotLike => Some(Self::ArnLike),
-            Self::NotIpAddress => Some(Self::IpAddress),
-            _ => None,
-        }
+    /// True for a negated operator, such as `StringNotEquals`. A request value
+    /// satisfies it only if it differs from every policy value.
+    pub fn is_negated(self) -> bool {
+        matches!(
+            self,
+            Self::StringNotEquals
+                | Self::StringNotEqualsIgnoreCase
+                | Self::StringNotLike
+                | Self::NumericNotEquals
+                | Self::DateNotEquals
+                | Self::ArnNotEquals
+                | Self::ArnNotLike
+                | Self::NotIpAddress
+        )
     }
 
-    /// True for a negated operator, which requires AND logic for multiple
-    /// policy values (NOR semantics).
-    pub fn is_negated(self) -> bool {
-        self.positive_counterpart().is_some()
+    /// True for an operator that compares ARNs.
+    pub fn compares_arns(self) -> bool {
+        matches!(
+            self,
+            Self::ArnEquals | Self::ArnNotEquals | Self::ArnLike | Self::ArnNotLike
+        )
     }
 
     /// True if this operator's values can contain policy variables.
@@ -300,6 +336,15 @@ impl std::fmt::Display for BaseOperator {
     }
 }
 
+/// The set operator of a condition on a multivalued key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SetOperator {
+    /// Every request value must satisfy the condition.
+    ForAllValues,
+    /// At least one request value must satisfy the condition.
+    ForAnyValue,
+}
+
 /// Parsed condition operator with modifiers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConditionOperator {
@@ -307,10 +352,8 @@ pub struct ConditionOperator {
     pub base: String,
     /// The base operator, or `None` if `base` is not a known operator.
     pub kind: Option<BaseOperator>,
-    /// ForAllValues modifier
-    pub for_all_values: bool,
-    /// ForAnyValue modifier
-    pub for_any_value: bool,
+    /// The `ForAllValues:` or `ForAnyValue:` prefix, if any.
+    pub set: Option<SetOperator>,
     /// IfExists modifier
     pub if_exists: bool,
 }
@@ -318,20 +361,14 @@ pub struct ConditionOperator {
 impl ConditionOperator {
     /// Parse a condition operator string.
     pub fn parse(s: &str) -> Self {
-        let mut remaining = s;
-        let mut for_all_values = false;
-        let mut for_any_value = false;
+        let (set, remaining) = if let Some(rest) = s.strip_prefix("ForAllValues:") {
+            (Some(SetOperator::ForAllValues), rest)
+        } else if let Some(rest) = s.strip_prefix("ForAnyValue:") {
+            (Some(SetOperator::ForAnyValue), rest)
+        } else {
+            (None, s)
+        };
 
-        // Check for set operator prefixes
-        if let Some(rest) = remaining.strip_prefix("ForAllValues:") {
-            for_all_values = true;
-            remaining = rest;
-        } else if let Some(rest) = remaining.strip_prefix("ForAnyValue:") {
-            for_any_value = true;
-            remaining = rest;
-        }
-
-        // Check for IfExists suffix
         let (base, if_exists) = match remaining.strip_suffix("IfExists") {
             Some(base) => (base, true),
             None => (remaining, false),
@@ -340,8 +377,7 @@ impl ConditionOperator {
         Self {
             base: base.to_string(),
             kind: BaseOperator::parse(base),
-            for_all_values,
-            for_any_value,
+            set,
             if_exists,
         }
     }
@@ -354,9 +390,7 @@ impl ConditionOperator {
     /// True for a known operator that compares the key's one value: it has no set
     /// operator, and it is not `Null`, which only asks whether the key exists.
     pub fn compares_single_value(&self) -> bool {
-        self.kind.is_some_and(|kind| kind != BaseOperator::Null)
-            && !self.for_all_values
-            && !self.for_any_value
+        self.kind.is_some_and(|kind| kind != BaseOperator::Null) && self.set.is_none()
     }
 
     /// True if the operator's values can contain policy variables.
@@ -545,8 +579,7 @@ mod tests {
     fn test_condition_operator_parse() {
         let op = ConditionOperator::parse("StringEquals");
         assert_eq!(op.base, "StringEquals");
-        assert!(!op.for_all_values);
-        assert!(!op.for_any_value);
+        assert_eq!(op.set, None);
         assert!(!op.if_exists);
 
         let op = ConditionOperator::parse("StringEqualsIfExists");
@@ -555,11 +588,11 @@ mod tests {
 
         let op = ConditionOperator::parse("ForAllValues:StringEquals");
         assert_eq!(op.base, "StringEquals");
-        assert!(op.for_all_values);
+        assert_eq!(op.set, Some(SetOperator::ForAllValues));
 
         let op = ConditionOperator::parse("ForAnyValue:StringLikeIfExists");
         assert_eq!(op.base, "StringLike");
-        assert!(op.for_any_value);
+        assert_eq!(op.set, Some(SetOperator::ForAnyValue));
         assert!(op.if_exists);
     }
 }

@@ -6,6 +6,8 @@ use http::header::CONTENT_TYPE;
 use http::{HeaderValue, Response, StatusCode};
 use iam_analyzer_resolve::{Catalog, HttpRequest, Protocol};
 
+use crate::xml::XmlText;
+
 /// How an error is written on the wire, which follows the request's
 /// protocol.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -230,19 +232,13 @@ impl Rejection {
         )
     }
 
-    fn xml_escape(text: &str) -> String {
-        text.replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
-    }
-
     /// The HTTP response for this rejection. Every response carries
     /// `x-iam-analyzer-proxy: rejected` so it can be told apart from an
     /// error returned by the upstream endpoint.
     pub fn into_response(self) -> Response<Vec<u8>> {
         let (code, status) = self.kind.code_and_status(self.format);
         let request_id = Self::request_id();
-        let message = Self::xml_escape(&self.message);
+        let message = XmlText(&self.message);
         let (content_type, body) = match self.format {
             ErrorFormat::S3Xml => (
                 "application/xml",

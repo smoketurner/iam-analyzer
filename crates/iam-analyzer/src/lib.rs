@@ -51,6 +51,9 @@ pub mod eval;
 pub mod policy;
 pub mod service;
 
+#[cfg(test)]
+mod property_tests;
+
 // Re-export key types for convenience
 pub use arn::{Arn, ArnPattern, Partition};
 pub use error::Error;

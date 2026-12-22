@@ -13,10 +13,11 @@ mod decision;
 mod engine;
 pub mod hierarchy;
 pub mod matchers;
+pub(crate) mod operand;
 pub mod principal;
 pub mod variables;
 
-pub use condition_eval::{ConditionEvaluator, PolicyValue};
+pub use condition_eval::PolicyValue;
 pub use context::{RequestContext, RequestContextBuilder};
 pub use context_bags::{
     ConditionValue, ContextBag, NetworkContext, PrincipalContext, RequestBag, ResourceContext,
