@@ -34,6 +34,9 @@ pub enum Target {
     Queue,
     /// `kms:DescribeKey` on a key.
     Key,
+    /// `lambda:GetFunction` on a function, whose name follows a sixth colon. There
+    /// is no such function: Lambda says so only to a caller who may ask.
+    Function,
 }
 
 /// The policies of a case, and who asks for what. The names in the policies are
@@ -130,6 +133,9 @@ impl LiveCase {
     pub const QUEUE: &str = "arn:aws:sqs:us-east-1:111122223333:conformance-queue";
     /// The key's ARN in a policy.
     pub const KEY: &str = "arn:aws:kms:us-east-1:111122223333:key/conformance-key";
+    /// The function's ARN in a policy.
+    pub const FUNCTION: &str =
+        "arn:aws:lambda:us-east-1:111122223333:function:conformance-function";
     const SESSION: &str = "arn:aws:sts::111122223333:assumed-role/caller/session";
 }
 
@@ -139,8 +145,14 @@ impl LiveQuestion {
         let (action, resource) = match self.target {
             Target::Queue => ("sqs:GetQueueAttributes", LiveCase::QUEUE),
             Target::Key => ("kms:DescribeKey", LiveCase::KEY),
+            Target::Function => ("lambda:GetFunction", LiveCase::FUNCTION),
         };
-        let builder = RequestContext::builder().action(action).resource(resource);
+        // The account must be in an organization, whatever its path.
+        let builder = RequestContext::builder()
+            .action(action)
+            .resource(resource)
+            .secure_transport(true)
+            .principal_org_paths(vec!["o-example/r-example/".to_string()]);
         let context = match self.caller {
             Caller::User => builder.principal_arn(LiveCase::USER),
             Caller::Session => builder
@@ -238,7 +250,11 @@ where
                 | "MalformedPolicyDocumentException"
                 | "InvalidAttributeValue"),
             ) => Self::Rejected(code.to_string()),
-            _ => Self::Failed(Error::Aws(DisplayErrorContext(error).to_string())),
+            Some(code) => Self::Failed(Error::Aws(format!(
+                "{code}: {}",
+                error.message().unwrap_or_default()
+            ))),
+            None => Self::Failed(Error::Aws(DisplayErrorContext(error).to_string())),
         }
     }
 }
@@ -311,12 +327,15 @@ impl LiveAccount {
                 created.key = id.clone();
                 id.unwrap_or_default()
             }
+            Target::Function => name.to_string(),
         };
         let write = |document: &Value| {
             document
                 .to_string()
                 .replace("conformance-key", &target)
                 .replace("conformance-queue", name)
+                .replace("conformance-function", name)
+                .replace("assumed-role/caller", &format!("assumed-role/{name}"))
                 .replace("conformance/caller", &format!("{}{name}", &Self::PATH[1..]))
                 .replace(Simulator::PLACEHOLDER_ACCOUNT, &self.account)
         };
@@ -387,12 +406,15 @@ impl LiveAccount {
         created: &mut Created,
         write: &impl Fn(&Value) -> String,
     ) -> Result<Credentials, Stop> {
+        // A source identity or transitive tags of the owner's own session are passed
+        // on, and the role has to allow that too.
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_control-access_monitor.html
         let trust = json!({
             "Version": "2012-10-17",
             "Statement": [{
                 "Effect": "Allow",
                 "Principal": {"AWS": self.account},
-                "Action": "sts:AssumeRole",
+                "Action": ["sts:AssumeRole", "sts:SetSourceIdentity", "sts:TagSession"],
             }],
         });
         let role = self
@@ -493,6 +515,9 @@ impl LiveAccount {
                     .await
                     .map(|_| ())
                     .map_err(Stop::from),
+                Target::Function => Err(Stop::Failed(Error::Aws(
+                    "a function that does not exist cannot have a policy".into(),
+                ))),
             };
             match result {
                 Err(Stop::Rejected(_)) if started.elapsed() < self.pace.settle => {
@@ -519,6 +544,7 @@ impl LiveAccount {
             .build();
         let sqs = aws_sdk_sqs::Client::new(&config);
         let kms = aws_sdk_kms::Client::new(&config);
+        let lambda = aws_sdk_lambda::Client::new(&config);
         let started = Instant::now();
         let mut last = None;
         let mut repeats = 0;
@@ -533,6 +559,9 @@ impl LiveAccount {
                         .await,
                 ),
                 Target::Key => Self::decision(kms.describe_key().key_id(id).send().await),
+                Target::Function => {
+                    Self::decision(lambda.get_function().function_name(id).send().await)
+                }
             };
             let Some(decision) = outcome? else {
                 continue;
@@ -574,6 +603,9 @@ impl LiveAccount {
         let code = error.code().unwrap_or_default();
         if code.contains("InvalidClientTokenId") || code.contains("UnrecognizedClient") {
             return Ok(None);
+        }
+        if code == "ResourceNotFoundException" {
+            return Ok(Some(SimulatedDecision::Allowed));
         }
         if !code.contains("AccessDenied") {
             return Err(Stop::Failed(Error::Aws(

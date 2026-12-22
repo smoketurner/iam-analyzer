@@ -1,6 +1,7 @@
 //! Record AWS's answers, and compare the engine with them.
 
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use aws_config::meta::region::RegionProviderChain;
 use aws_config::retry::RetryConfig;
@@ -9,6 +10,8 @@ use iam_analyzer_conformance::{
     Case, Comparison, Corpus, Error, Fuzzer, LiveAccount, LiveRecording, Pace, Recording,
     Simulator, Validation, Validator,
 };
+use tokio::sync::Semaphore;
+use tokio::task::JoinSet;
 
 #[derive(Debug, Parser)]
 #[command(version, about)]
@@ -72,6 +75,9 @@ struct Live {
     /// AWS profile to use.
     #[arg(long)]
     profile: Option<String>,
+    /// How many cases to ask at once.
+    #[arg(long, default_value_t = 8)]
+    jobs: usize,
     /// Only delete what an interrupted run left behind.
     #[arg(long)]
     clean_up: bool,
@@ -107,23 +113,53 @@ impl Live {
         let mut recordings = corpus.live_recordings()?;
         recordings.retain(|name, _| cases.contains_key(name));
         let run = jiff::Timestamp::now().as_second();
-        let mut failures = 0;
+        let account = Arc::new(account);
+        let slots = Arc::new(Semaphore::new(self.jobs));
+        let mut asking = JoinSet::new();
         for (index, (name, case)) in cases.iter().enumerate() {
             let wanted = self.cases.is_empty() || self.cases.contains(name);
             let current = recordings
                 .get(name)
                 .is_some_and(|recording| recording.question == case.question);
-            if wanted && !current {
-                let recording = LiveRecording {
-                    recorded_on: jiff::Timestamp::now().strftime("%Y-%m-%d").to_string(),
-                    answer: account
-                        .ask(&case.question, &format!("{run}-{index}"))
-                        .await?,
-                    question: case.question.clone(),
-                };
-                recordings.insert(name.clone(), recording);
-                corpus.save_live(&recordings)?;
+            if !wanted || current {
+                continue;
             }
+            let (account, slots) = (Arc::clone(&account), Arc::clone(&slots));
+            let (name, question) = (name.clone(), case.question.clone());
+            asking.spawn(async move {
+                let _slot = slots.acquire_owned().await;
+                println!("asking {name}");
+                let answer = account.ask(&question, &format!("{run}-{index}")).await;
+                (name, question, answer)
+            });
+        }
+        let total = asking.len();
+        println!(
+            "{total} cases to ask, {} at once; each takes about 40 seconds",
+            self.jobs
+        );
+        // A case that fails does not stop the others, which have things to delete.
+        let mut failures = 0;
+        while let Some(asked) = asking.join_next().await {
+            let (name, question, answer) = asked.map_err(|e| Error::Aws(e.to_string()))?;
+            match answer {
+                Ok(answer) => {
+                    println!("answered {name} ({} left)", asking.len());
+                    let recording = LiveRecording {
+                        recorded_on: jiff::Timestamp::now().strftime("%Y-%m-%d").to_string(),
+                        answer,
+                        question,
+                    };
+                    recordings.insert(name, recording);
+                    corpus.save_live(&recordings)?;
+                }
+                Err(error) => {
+                    failures += 1;
+                    println!("{name}: no answer: {error}");
+                }
+            }
+        }
+        for (name, case) in &cases {
             let comparison = case
                 .compare(recordings.get(name))
                 .map_err(|message| Error::Case {

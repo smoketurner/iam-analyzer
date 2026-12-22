@@ -161,6 +161,11 @@ impl<'a> PrincipalArn<'a> {
         None
     }
 
+    /// True if this principal is the account itself: its ID or its root ARN.
+    pub fn names_account(&self, account: &str) -> bool {
+        self.0 == account || self.root_account() == Some(account)
+    }
+
     /// True for an IAM user, role session or federated user session ARN.
     pub fn is_user_or_session(&self) -> bool {
         self.0.contains(":user/")

@@ -410,32 +410,30 @@ impl EvaluationEngine {
         // the IAM user ARN or the role-session ARN is "not limited by an implicit
         // deny in an identity-based policy, a permissions boundary, or session policy".
         // https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html
+        let action_lower = context.action.to_lowercase();
         let direct_grant =
             !context.is_cross_account && resource_grant == Some(PrincipalGrant::Direct);
 
-        // AWS documents that only for a policy that names the user. Its recorded
-        // decisions (the `resource-policy-names-*-boundary-does-not` cases in
-        // `crates/iam-analyzer-conformance`) are the same when the policy names the
-        // user's account or everyone. They cover IAM users only, so for roles, which
-        // are "limited by an implicit deny in a permissions boundary", nothing changes.
-        // A trust or key policy that names the account only delegates to the identity
-        // policies, which the boundary does limit.
-        let action_lower = context.action.to_lowercase();
+        // Naming the account only delegates to its identity policies, which the
+        // boundary limits. AWS: "When you specify an AWS account as a principal in a
+        // policy, you delegate authority to the account."
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html
+        let delegates = resource_grant == Some(PrincipalGrant::Account);
         let must_allow_explicitly =
             action_lower.starts_with("sts:assumerole") || action_lower.starts_with("kms:");
-        let delegates = must_allow_explicitly && resource_grant == Some(PrincipalGrant::Account);
-        let user_grant =
-            !context.is_cross_account && resource_allow && context.is_iam_user() && !delegates;
 
         // Step 5: Check permission boundaries (if present)
         // Anonymous requests bypass permission boundaries (no principal to attach boundary to)
         if !policies.permission_boundaries.is_empty()
             && !is_anonymous
             && !direct_grant
-            && !user_grant
             && !context.is_root_user()
         {
-            let (has_allow, reasoning) = Self::check_boundary(policies, context)?;
+            let (has_allow, reasoning) = NamedPolicy::check_allows(
+                &policies.permission_boundaries,
+                context,
+                PolicyType::PermissionBoundary,
+            );
             all_reasoning.extend(reasoning);
 
             if !has_allow {
@@ -550,7 +548,7 @@ impl EvaluationEngine {
                         all_reasoning,
                     ))
                 }
-            } else if identity_allow || resource_allow {
+            } else if identity_allow || (resource_allow && !delegates) {
                 Ok(EvaluationResult::allow(all_reasoning))
             } else {
                 // Neither allows - implicit deny
@@ -627,7 +625,6 @@ impl EvaluationEngine {
         let principal_has_boundary =
             has_principal && !context.is_root_user() && !policies.permission_boundaries.is_empty();
 
-        let by_field = context.with_resource_matching(ResourceMatching::Fields);
         let mut first_error = None;
         for (policy_type, applies, named_policies) in checks {
             if !applies {
@@ -636,11 +633,6 @@ impl EvaluationEngine {
             let usage = PolicyUsage {
                 policy_type,
                 principal_has_boundary,
-            };
-            // A boundary explicitly denies only what it matches field by field.
-            let context = match policy_type {
-                PolicyType::PermissionBoundary => &by_field,
-                _ => context,
             };
             match NamedPolicy::check_explicit_deny(named_policies, context, usage) {
                 Ok(Some((policy, sid, reasoning))) => {
@@ -652,50 +644,6 @@ impl EvaluationEngine {
         }
 
         first_error.map_or(Ok(None), Err)
-    }
-
-    /// Check if the permissions boundary allows the request, in either of the ways of
-    /// [`ResourceMatching`], whatever the way of `context`.
-    ///
-    /// The SCPs must allow it in the same way, although they are also checked with
-    /// the other policies.
-    fn check_boundary(
-        policies: &PolicySet,
-        context: &RequestContext,
-    ) -> Result<(bool, Vec<ReasoningStep>)> {
-        let boundaries = &policies.permission_boundaries;
-        let scps = policies
-            .scp_hierarchy
-            .as_ref()
-            .filter(|_| !context.is_management_account && !context.is_service_linked_role);
-        let mut reasoning = Vec::new();
-        for matching in [ResourceMatching::Fields, ResourceMatching::WholeText] {
-            let context = context.with_resource_matching(matching);
-            let (has_allow, steps) =
-                NamedPolicy::check_allows(boundaries, &context, PolicyType::PermissionBoundary);
-            reasoning = steps;
-            if !has_allow {
-                continue;
-            }
-            let usage = PolicyUsage {
-                policy_type: PolicyType::PermissionBoundary,
-                principal_has_boundary: true,
-            };
-            if NamedPolicy::check_explicit_deny(boundaries, &context, usage)?.is_some() {
-                continue;
-            }
-            let scps_allow = match scps {
-                Some(scps) => {
-                    let result = scps.evaluate_scps(&context)?;
-                    result.allowed && !result.explicit_deny
-                }
-                None => true,
-            };
-            if scps_allow {
-                return Ok((true, reasoning));
-            }
-        }
-        Ok((false, reasoning))
     }
 
     /// Check if identity-based policies allow the request.

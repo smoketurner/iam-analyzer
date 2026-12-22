@@ -54,11 +54,15 @@ fn validation_agrees_with_every_recorded_finding() {
 fn engine_agrees_with_every_real_answer() {
     let corpus = Corpus::default();
     let recordings = corpus.live_recordings().unwrap();
+    let mut failures = Vec::new();
     for (name, case) in corpus.live_cases().unwrap() {
         case.question.evaluate().unwrap();
         let comparison = case.compare(recordings.get(&name)).unwrap();
-        assert!(!comparison.is_failure(), "{name}: {comparison}");
+        if comparison.is_failure() {
+            failures.push(format!("{name}: {comparison}"));
+        }
     }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 /// A simulation the engine allows, with the changes a test needs.

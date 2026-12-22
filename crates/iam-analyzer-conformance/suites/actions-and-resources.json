@@ -390,7 +390,8 @@
     "requests": {
       "log-group": {
         "action": "logs:DeleteLogGroup",
-        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
@@ -468,7 +469,7 @@
     }
   },
   "incomplete-service": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
     "policies": {
       "identity": [
         {
@@ -486,12 +487,13 @@
     "requests": {
       "queue": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
   "incomplete-region": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
     "policies": {
       "identity": [
         {
@@ -509,12 +511,13 @@
     "requests": {
       "queue": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
   "incomplete-other-region": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
     "policies": {
       "identity": [
         {
@@ -537,7 +540,7 @@
     }
   },
   "incomplete-account": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
     "policies": {
       "identity": [
         {
@@ -555,12 +558,13 @@
     "requests": {
       "queue": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
   "incomplete-other-service": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
     "policies": {
       "identity": [
         {
@@ -583,7 +587,7 @@
     }
   },
   "incomplete-inner-star": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
     "policies": {
       "identity": [
         {
@@ -601,12 +605,13 @@
     "requests": {
       "queue": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
   "incomplete-partition": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
     "policies": {
       "identity": [
         {
@@ -624,12 +629,13 @@
     "requests": {
       "queue": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
   "incomplete-not-resource": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
     "policies": {
       "identity": [
         {
@@ -647,7 +653,8 @@
     "requests": {
       "queue": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       },
       "topic": {
         "action": "sns:Publish",
@@ -656,7 +663,7 @@
     }
   },
   "incomplete-in-boundary": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Not stated for boundaries. The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Not stated for boundaries.",
     "policies": {
       "identity": [
         {
@@ -684,12 +691,13 @@
     "requests": {
       "queue": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
   "incomplete-in-scp": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Not stated for SCPs. The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Not stated for SCPs.",
     "policies": {
       "identity": [
         {
@@ -738,7 +746,7 @@
     }
   },
   "incomplete-in-resource-policy": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Not stated for resource-based policies. The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Not stated for resource-based policies.",
     "policies": {
       "identity": [
         {
@@ -792,7 +800,8 @@
     "requests": {
       "queue": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
@@ -940,7 +949,8 @@
     "requests": {
       "get": {
         "action": "logs:DeleteLogGroup",
-        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
@@ -1093,7 +1103,8 @@
     "requests": {
       "get": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
@@ -1144,7 +1155,8 @@
     "requests": {
       "get": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
@@ -1195,7 +1207,8 @@
     "requests": {
       "get": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
@@ -1246,7 +1259,8 @@
     "requests": {
       "get": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
@@ -1348,7 +1362,8 @@
     "requests": {
       "get": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
@@ -1376,7 +1391,8 @@
     "requests": {
       "get": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
@@ -2329,7 +2345,8 @@
     "requests": {
       "get": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
@@ -2556,7 +2573,8 @@
     "requests": {
       "get": {
         "action": "sqs:SendMessage",
-        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
@@ -5204,7 +5222,8 @@
     "requests": {
       "get": {
         "action": "s3:GetObject",
-        "resource": "arn:aws:s3:::b/k"
+        "resource": "arn:aws:s3:::b/k",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
@@ -5260,7 +5279,8 @@
     "requests": {
       "delete": {
         "action": "logs:DeleteLogGroup",
-        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
@@ -5540,7 +5560,8 @@
     "requests": {
       "delete": {
         "action": "logs:DeleteLogGroup",
-        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+        "known_difference": "The simulator does not complete an incomplete ARN. AWS documents that it is completed, and real requests confirm it (the *-incomplete cases in live/)."
       }
     }
   },
@@ -6879,7 +6900,8 @@
     "requests": {
       "delete": {
         "action": "logs:DeleteLogGroup",
-        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+        "known_difference": "The simulator matches loose patterns in a boundary apart from the identity policies. A real request does not (the function-boundary-* cases in live/)."
       }
     }
   },
@@ -7054,7 +7076,8 @@
     "requests": {
       "delete": {
         "action": "logs:DeleteLogGroup",
-        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+        "known_difference": "The simulator matches loose patterns in a boundary apart from the identity policies. A real request does not (the function-boundary-* cases in live/)."
       }
     }
   },
@@ -7229,7 +7252,8 @@
     "requests": {
       "delete": {
         "action": "logs:DeleteLogGroup",
-        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+        "known_difference": "The simulator matches loose patterns in a boundary apart from the identity policies. A real request does not (the function-boundary-* cases in live/)."
       }
     }
   },
@@ -8154,7 +8178,8 @@
     "requests": {
       "delete": {
         "action": "logs:DeleteLogGroup",
-        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+        "known_difference": "The simulator matches loose patterns in a boundary apart from the identity policies. A real request does not (the function-boundary-* cases in live/)."
       }
     }
   },

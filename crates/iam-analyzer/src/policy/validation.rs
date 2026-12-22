@@ -11,6 +11,7 @@ use ipnet::IpNet;
 use super::ast::{BaseOperator, ConditionOperator, Policy, PrincipalBlock, Statement};
 use crate::arn::Partition;
 use crate::error::{Error, Result};
+use crate::eval::ConditionEvaluator;
 use crate::service::{ActionName, ServiceLoader};
 
 /// A validation warning or error.
@@ -231,7 +232,8 @@ impl Statement {
 ///
 /// The rules are those that IAM Access Analyzer reports as an error; see
 /// `crates/iam-analyzer-conformance/validation`. The ones IAM itself refuses
-/// (its simulator answers "has invalid content") are errors here, and the others,
+/// (the simulator answers "has invalid content", or a real request to save the policy
+/// fails with MalformedPolicyDocument) are errors here, and the others,
 /// which IAM evaluates, are warnings.
 struct StatementContent<'a> {
     statement: &'a Statement,
@@ -346,8 +348,9 @@ impl StatementContent<'_> {
                 )
             } else {
                 format!(
-                    "Incomplete ARN '{resource}' matches no resource. An ARN needs six fields \
-                     (arn:partition:service:region:account:resource)."
+                    "Incomplete ARN '{resource}'. AWS adds ':*' for each missing field in an \
+                     identity-based policy or permissions boundary, and elsewhere it matches \
+                     no resource."
                 )
             });
             return;
@@ -461,7 +464,27 @@ impl StatementContent<'_> {
                 BaseOperator::IpAddress | BaseOperator::NotIpAddress
                     if value.parse::<IpNet>().is_err() && value.parse::<IpAddr>().is_err() =>
                 {
-                    self.warn(format!("'{value}' is not an IP address or CIDR range."));
+                    self.error(format!("'{value}' is not an IP address or CIDR range."));
+                }
+                BaseOperator::NumericEquals
+                | BaseOperator::NumericNotEquals
+                | BaseOperator::NumericLessThan
+                | BaseOperator::NumericLessThanEquals
+                | BaseOperator::NumericGreaterThan
+                | BaseOperator::NumericGreaterThanEquals
+                    if value.parse::<f64>().is_err() =>
+                {
+                    self.error(format!("'{value}' is not a number."));
+                }
+                BaseOperator::DateEquals
+                | BaseOperator::DateNotEquals
+                | BaseOperator::DateLessThan
+                | BaseOperator::DateLessThanEquals
+                | BaseOperator::DateGreaterThan
+                | BaseOperator::DateGreaterThanEquals
+                    if !ConditionEvaluator::is_date(value) =>
+                {
+                    self.error(format!("'{value}' is not a date."));
                 }
                 BaseOperator::ArnEquals
                 | BaseOperator::ArnLike
@@ -997,6 +1020,9 @@ mod tests {
             condition(r#""StringMatches":{"aws:userid":"a"}"#),
             condition(r#""stringequals":{"aws:userid":"a"}"#),
             condition(r#""NullIfExists":{"aws:userid":"true"}"#),
+            condition(r#""IpAddress":{"aws:SourceIp":"10.0.0.0/99"}"#),
+            condition(r#""DateLessThan":{"aws:CurrentTime":"tomorrow"}"#),
+            condition(r#""NumericLessThan":{"s3:max-keys":"ten"}"#),
         ];
         for element in errors {
             assert!(ValidationIssue::has_errors(&issues(&element)), "{element}");
@@ -1020,7 +1046,6 @@ mod tests {
             condition(r#""StringEquals":{"team":"a"}"#),
             condition(r#""StringEquals":{"aws:nosuchkey":"a"}"#),
             condition(r#""StringEquals":{"aws:TagKeys":"a"}"#),
-            condition(r#""IpAddress":{"aws:SourceIp":"10.0.0.0/99"}"#),
             condition(r#""ArnLike":{"aws:SourceArn":"alice"}"#),
         ];
         for element in warnings {
@@ -1037,6 +1062,9 @@ mod tests {
             condition(r#""Null":{"aws:TagKeys":"true"}"#),
             condition(r#""StringEquals":{"aws:OriginIdentity/Subject":"a","s3:prefix":"b"}"#),
             condition(r#""ArnLike":{"aws:SourceArn":["*","${aws:PrincipalArn}"]}"#),
+            condition(
+                r#""DateLessThan":{"aws:CurrentTime":["2026-01-01T00:00:00Z","1767225600"]}"#,
+            ),
             condition(r#""NotIpAddress":{"aws:SourceIp":["10.0.0.1","2001:db8::/32"]}"#),
         ];
         for element in accepted {

@@ -784,7 +784,8 @@
           }
         }
       ]
-    }
+    },
+    "known_difference": "Access Analyzer reports only a warning, but IAM refuses to save the policy (condition-deny-numeric-not-a-number in live/)."
   },
   "condition-numeric-as-number": {
     "type": "identity",
@@ -820,7 +821,8 @@
           }
         }
       ]
-    }
+    },
+    "known_difference": "Access Analyzer reports only a warning, but IAM refuses to save the policy (condition-deny-date-not-a-date in live/)."
   },
   "condition-date-valid": {
     "type": "identity",

@@ -453,6 +453,11 @@ impl ConditionEvaluator {
         Ok(cmp(ctx, policy))
     }
 
+    /// True if `value` can be compared by a Date operator.
+    pub fn is_date(value: &str) -> bool {
+        Self::parse_date_to_epoch(value).is_ok()
+    }
+
     /// Parse a Date condition value to nanoseconds since the epoch.
     ///
     /// AWS: date/time values must use "one of the W3C implementations of the ISO

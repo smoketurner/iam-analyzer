@@ -948,5 +948,1041 @@
       "caller": "user",
       "target": "queue"
     }
+  },
+  "function-allow-star-over-colon": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-deny-star-over-colon": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-allow-not-star-over-colon": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "NotResource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-allow-star-segment-prefix": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:us-*:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-deny-star-segment-prefix": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:us-*:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-allow-not-star-segment-prefix": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "NotResource": "arn:aws:lambda:us-*:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-allow-inner-star": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:*111122223333:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-deny-inner-star": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:*111122223333:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-allow-not-inner-star": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "NotResource": "arn:aws:lambda:*111122223333:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-allow-question-mark": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:us-east-1?111122223333:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-deny-question-mark": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:us-east-1?111122223333:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-allow-not-question-mark": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "NotResource": "arn:aws:lambda:us-east-1?111122223333:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-allow-within-fields": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:*:*:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-deny-within-fields": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:*:*:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-allow-not-within-fields": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "NotResource": "arn:aws:lambda:*:*:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-allow-star-in-resource": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:us-east-1:111122223333:*conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-deny-star-in-resource": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:us-east-1:111122223333:*conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-allow-not-star-in-resource": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "NotResource": "arn:aws:lambda:us-east-1:111122223333:*conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-allow-and-deny-star-over-colon": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "boundary-incomplete": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Stated for identity-based policies only.",
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "arn:aws:sqs"
+          }
+        ]
+      }
+    }
+  },
+  "not-resource-incomplete": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:GetQueueAttributes",
+            "NotResource": "arn:aws:sqs"
+          }
+        ]
+      }
+    }
+  },
+  "variable-value-is-used": {
+    "source": "The simulator: a wildcard in the value of a policy variable is literal. This is the control: the value itself does match.",
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "arn:aws:sqs:*:*:${aws:PrincipalTag/none, 'conformance-queue'}"
+          }
+        ]
+      }
+    }
+  },
+  "function-boundary-deny-loose-identity-loose": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-boundary-loose-identity-deny-loose": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "function-boundary-loose": {
+    "source": "Whether a wildcard in one field of a complete ARN crosses a colon. The simulator: in an Allow, and in a Deny only against an equally loose Allow.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ]
+      }
+    }
+  },
+  "condition-for-any-value-if-exists-absent": {
+    "source": "Not covered by the AWS documentation; the simulator's answer is in suites/.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*",
+            "Condition": {
+              "ForAnyValue:StringEqualsIfExists": {
+                "aws:TagKeys": "a"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "condition-for-all-values-absent": {
+    "source": "Not covered by the AWS documentation; the simulator's answer is in suites/.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*",
+            "Condition": {
+              "ForAllValues:StringEquals": {
+                "aws:TagKeys": "a"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "condition-list-without-set-operator": {
+    "source": "Not covered by the AWS documentation; the simulator's answer is in suites/.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*",
+            "Condition": {
+              "StringLike": {
+                "aws:PrincipalOrgPaths": "*"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "condition-list-without-set-operator-negated": {
+    "source": "Not covered by the AWS documentation; the simulator's answer is in suites/.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*",
+            "Condition": {
+              "StringNotLike": {
+                "aws:PrincipalOrgPaths": "x"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "condition-list-with-set-operator": {
+    "source": "Not covered by the AWS documentation; the simulator's answer is in suites/. This is the control.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*",
+            "Condition": {
+              "ForAnyValue:StringLike": {
+                "aws:PrincipalOrgPaths": "*"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "condition-arn-not-like-not-an-arn": {
+    "source": "Not covered by the AWS documentation; the simulator's answer is in suites/.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*",
+            "Condition": {
+              "ArnNotLike": {
+                "aws:PrincipalType": "arn:aws:iam::*:user/*"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "condition-deny-date-not-a-date": {
+    "source": "Not covered by the AWS documentation; the simulator's answer is in suites/.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "lambda:GetFunction",
+            "Resource": "*",
+            "Condition": {
+              "DateLessThan": {
+                "aws:CurrentTime": "tomorrow"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "condition-deny-ip-not-an-address": {
+    "source": "Not covered by the AWS documentation; the simulator's answer is in suites/.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "lambda:GetFunction",
+            "Resource": "*",
+            "Condition": {
+              "IpAddress": {
+                "aws:SourceIp": "10.0.0.0/99"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "condition-deny-bool-not-a-bool": {
+    "source": "Not covered by the AWS documentation; the simulator's answer is in suites/.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "lambda:GetFunction",
+            "Resource": "*",
+            "Condition": {
+              "Bool": {
+                "aws:SecureTransport": "maybe"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "known_difference": "AWS skips a Deny statement whose condition has a value that does not fit its operator. The engine denies on purpose, because the statement might have been meant to apply."
+  },
+  "role-not-principal-names-role": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html The simulator denies every caller.",
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:iam::111122223333:role/conformance/caller"
+              ]
+            },
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      }
+    }
+  },
+  "role-not-principal-names-account": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html The simulator denies every caller.",
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:iam::111122223333:root"
+              ]
+            },
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      }
+    }
+  },
+  "role-not-principal-names-role-and-account": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html The simulator denies every caller.",
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:iam::111122223333:role/conformance/caller",
+                "arn:aws:iam::111122223333:root"
+              ]
+            },
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      }
+    }
+  },
+  "role-queue-names-role": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Clear for the caller's own ARN; the simulator says the same for the account and everyone.",
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:ListQueues",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:role/conformance/caller"
+            },
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      }
+    }
+  },
+  "role-queue-names-account": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Clear for the caller's own ARN; the simulator says the same for the account and everyone.",
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:ListQueues",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      }
+    }
+  },
+  "role-queue-names-everyone": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Clear for the caller's own ARN; the simulator says the same for the account and everyone.",
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:ListQueues",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      }
+    }
+  },
+  "role-not-principal-names-session-and-account": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html The simulator denies every caller.",
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:sts::111122223333:assumed-role/caller/session",
+                "arn:aws:iam::111122223333:root"
+              ]
+            },
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      }
+    }
+  },
+  "role-not-principal-names-session-role-and-account": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html The simulator denies every caller.",
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:sts::111122223333:assumed-role/caller/session",
+                "arn:aws:iam::111122223333:role/conformance/caller",
+                "arn:aws:iam::111122223333:root"
+              ]
+            },
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      }
+    }
+  },
+  "role-not-principal-names-session-and-role": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html The simulator denies every caller.",
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:sts::111122223333:assumed-role/caller/session",
+                "arn:aws:iam::111122223333:role/conformance/caller"
+              ]
+            },
+            "Action": "sqs:GetQueueAttributes",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ]
+      }
+    }
+  },
+  "condition-deny-numeric-not-a-number": {
+    "source": "Not covered by the AWS documentation; the simulator's answer is in suites/.",
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "lambda:GetFunction",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "lambda:GetFunction",
+            "Resource": "*",
+            "Condition": {
+              "NumericLessThan": {
+                "aws:EpochTime": "ten"
+              }
+            }
+          }
+        ]
+      }
+    }
   }
 }

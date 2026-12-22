@@ -3,7 +3,7 @@
 use rustc_hash::FxHashMap;
 
 use super::matchers::ResourceMatching;
-use super::principal::{PrincipalArn, PrincipalType};
+use super::principal::PrincipalArn;
 
 use super::context_bags::{
     ConditionValue, NetworkContext, PrincipalContext, RequestBag, ResourceContext, SessionContext,
@@ -294,13 +294,6 @@ impl RequestContext {
             resource_matching: matching,
             ..self.clone()
         }
-    }
-
-    /// True if the caller is an IAM user, not a role or a session.
-    pub fn is_iam_user(&self) -> bool {
-        self.principal_arn
-            .as_deref()
-            .is_some_and(|arn| PrincipalArn::new(arn).principal_type() == PrincipalType::User)
     }
 
     /// True if the caller is an account root user (`arn:...:iam::ACCOUNT:root`).

@@ -67,9 +67,11 @@ resource-based policy, one permissions boundary, and SCPs. Its `allowed`,
 decided is not compared.
 
 It is AWS's answer, but not a live request: "The policy simulator results can differ
-from your live AWS environment." If a recording contradicts the AWS documentation,
-the engine follows the documentation and the request gets a `known_difference`, unless
-a second AWS source agrees with the recording. A real request settles it.
+from your live AWS environment." Real requests (`live/`) show that it does: it does not
+complete incomplete ARNs, treats a resource policy that names the account as a grant to
+its users, ignores the special rules of key policies, and applies a `Deny` with
+`NotPrincipal` to everyone. If a recording contradicts the AWS documentation or a real
+request, the engine follows those and the request gets a `known_difference`.
 
 It cannot answer these, so they are still checked only against the documentation:
 
@@ -134,7 +136,7 @@ creates an IAM user or role, and a queue or KMS key, sends real requests until t
 answer settles, and deletes them again. It stops if the credentials are for another
 account. The names all start with `iam-analyzer-conformance-`; `--clean-up` deletes
 what an interrupted run left, except keys. A key is scheduled for deletion after 7
-days. A case takes about half a minute. Answers go to `live/recordings.json`, which the
+days. A case takes about half a minute, and eight run at once (`--jobs`). Answers go to `live/recordings.json`, which the
 tests replay.
 
 It covers what the simulator cannot answer or is suspected to get wrong: wildcards in a

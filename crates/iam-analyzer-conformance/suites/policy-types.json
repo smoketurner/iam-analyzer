@@ -739,7 +739,8 @@
     "requests": {
       "get": {
         "action": "s3:GetObject",
-        "resource": "arn:aws:s3:::b/k"
+        "resource": "arn:aws:s3:::b/k",
+        "known_difference": "The simulator treats a policy that names the account as a grant to its users. AWS documents that it only delegates to the account, and real requests confirm it (*-queue-names-account in live/)."
       }
     }
   },
@@ -785,7 +786,8 @@
     "requests": {
       "get": {
         "action": "s3:GetObject",
-        "resource": "arn:aws:s3:::b/k"
+        "resource": "arn:aws:s3:::b/k",
+        "known_difference": "The simulator treats a policy that names the account as a grant to its users. AWS documents that it only delegates to the account, and real requests confirm it (*-queue-names-account in live/)."
       }
     }
   },
@@ -821,7 +823,8 @@
     "requests": {
       "get": {
         "action": "s3:GetObject",
-        "resource": "arn:aws:s3:::b/k"
+        "resource": "arn:aws:s3:::b/k",
+        "known_difference": "The simulator treats a policy that names the account as a grant to its users. AWS documents that it only delegates to the account, and real requests confirm it (*-queue-names-account in live/)."
       }
     }
   },
@@ -867,7 +870,8 @@
     "requests": {
       "get": {
         "action": "s3:GetObject",
-        "resource": "arn:aws:s3:::b/k"
+        "resource": "arn:aws:s3:::b/k",
+        "known_difference": "The simulator treats a policy that names the account as a grant to its users. AWS documents that it only delegates to the account, and real requests confirm it (*-queue-names-account in live/)."
       }
     }
   },
@@ -1101,13 +1105,12 @@
       "named": {
         "action": "s3:GetObject",
         "resource": "arn:aws:s3:::b/k",
-        "known_difference": "The simulator applies a Deny with NotPrincipal to every caller, even one it names along with its account. AWS documents that it denies \"all principals except the principal specified\", so the engine follows the documentation."
+        "known_difference": "The simulator applies a Deny with NotPrincipal to every caller. AWS documents that one named along with its account is exempt, and real requests confirm it (not-principal-names-user-and-account in live/)."
       },
       "other": {
         "action": "s3:GetObject",
         "resource": "arn:aws:s3:::b/k",
-        "caller": "arn:aws:iam::111122223333:user/bob",
-        "known_difference": "The simulator applies a Deny with NotPrincipal to every caller, even one it names along with its account. AWS documents that it denies \"all principals except the principal specified\", so the engine follows the documentation."
+        "caller": "arn:aws:iam::111122223333:user/bob"
       }
     }
   },
@@ -1618,8 +1621,7 @@
     "requests": {
       "named": {
         "action": "s3:GetObject",
-        "resource": "arn:aws:s3:::b/k",
-        "known_difference": "The simulator applies a Deny with NotPrincipal to every caller, even one it names along with its account. AWS documents that it denies \"all principals except the principal specified\", so the engine follows the documentation."
+        "resource": "arn:aws:s3:::b/k"
       },
       "other": {
         "action": "s3:GetObject",

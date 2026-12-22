@@ -266,15 +266,14 @@ impl Target {
         "arn:aws:logs:us-east-1:111122223333:log-group?app",
     ];
 
-    /// Patterns with a wildcard that crosses a colon, or with fields missing. The
-    /// simulator refuses most of them in a resource-based policy.
-    const IRREGULAR_RESOURCES: &[&str] = &[
+    /// Patterns with a wildcard that crosses a colon. Incomplete ARNs are left out:
+    /// the simulator is known not to complete them.
+    const LOOSE_RESOURCES: &[&str] = &[
         "arn:aws:logs:*:log-group:app",
-        "arn:aws:sqs:*:q",
-        "arn:aws:sqs:us-*",
-        "arn:aws:sqs",
-        "arn:aws:s3*k",
-        "arn:*:app",
+        "arn:aws:logs:us-*:log-group:app",
+        "arn:aws:lo*-1:111122223333:log-group:app",
+        "arn:aws:logs:us-east-1?111122223333:log-group:app",
+        "arn:aws:logs:*:log-group:other",
     ];
 
     const fn new(
@@ -293,8 +292,10 @@ impl Target {
 /// What a generated policy is attached as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Attachment {
-    /// An identity-based policy or a permissions boundary.
     Principal,
+    /// The simulator is known to evaluate loose patterns in a boundary apart from
+    /// the other policies, so it gets none.
+    Boundary,
     Resource,
     Organization,
 }
@@ -326,23 +327,23 @@ impl Policies {
         })
     }
 
-    /// A statement. `NotPrincipal` is left out: the simulator is known not to
-    /// follow the documentation there.
+    /// A statement. `NotPrincipal` and the caller's own account as the principal are
+    /// left out: the simulator is known not to follow the documentation there.
     fn statement(attachment: Attachment) -> impl Strategy<Value = Value> {
         let resources = match attachment {
             Attachment::Principal | Attachment::Organization => prop_oneof![
                 1 => Self::one_or_many(Target::RESOURCES),
-                1 => Self::one_or_many(Target::IRREGULAR_RESOURCES)
+                1 => Self::one_or_many(Target::LOOSE_RESOURCES)
             ]
             .boxed(),
-            Attachment::Resource => Self::one_or_many(Target::RESOURCES).boxed(),
+            Attachment::Boundary | Attachment::Resource => {
+                Self::one_or_many(Target::RESOURCES).boxed()
+            }
         };
         let principals = select(vec![
             json!({"AWS": Self::USER}),
             json!("*"),
             json!({"AWS": "*"}),
-            json!({"AWS": "arn:aws:iam::111122223333:root"}),
-            json!({"AWS": "111122223333"}),
             json!({"AWS": "arn:aws:iam::111122223333:user/bob"}),
             json!({"AWS": "444455556666"}),
             json!({"Service": "sns.amazonaws.com"}),
@@ -413,7 +414,7 @@ impl Simulation {
             context,
             vec(Policies::policy(Attachment::Principal), 1..=2),
             option::weighted(0.5, Policies::policy(Attachment::Resource)),
-            option::weighted(0.3, Policies::policy(Attachment::Principal)),
+            option::weighted(0.3, Policies::policy(Attachment::Boundary)),
             prop_oneof![
                 2 => Just(Vec::new()),
                 1 => vec(vec(Policies::policy(Attachment::Organization), 1..=2), 1..=2)
