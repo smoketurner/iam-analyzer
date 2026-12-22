@@ -1,0 +1,98 @@
+# prek / pre-commit hook configuration: https://github.com/j178/prek
+#   Install shims:  prek install               (pre-commit + pre-push shims)
+#   Run everything: prek run --all-files
+#   Update:         prek auto-update --cooldown-days 7
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+
+# The generated catalog and AWS's recorded answers stay byte for byte as the
+# tools wrote them.
+exclude: |
+  (?x)^(
+    crates/iam-analyzer-resolve/data/catalog\.json|
+    crates/iam-analyzer-conformance/(recordings|live|validation)/.*
+  )$
+
+repos:
+  # Generic file hygiene and private-key detection (external, SHA-pinned).
+  # Some hooks auto-fix files.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: check-yaml
+      - id: check-toml
+      - id: detect-private-key
+      - id: mixed-line-ending
+        args: [--fix=lf]
+
+  # Local system hooks call installed binaries; no third-party hook code.
+  - repo: local
+    hooks:
+      # --- fast: every commit ---
+      - id: cargo-fmt
+        name: cargo fmt --all --check
+        entry: cargo fmt --all --check
+        language: system
+        types: [rust]
+        pass_filenames: false
+
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck
+        language: system
+        types: [shell]
+
+      - id: shfmt
+        name: shfmt (diff)
+        entry: shfmt -i 2 -d
+        language: system
+        types: [shell]
+
+      # Workflow lint and security, only when a workflow file is staged.
+      - id: actionlint
+        name: actionlint
+        entry: actionlint
+        language: system
+        files: ^\.github/workflows/.*\.ya?ml$
+
+      - id: zizmor
+        name: zizmor
+        entry: zizmor
+        language: system
+        files: ^\.github/workflows/.*\.ya?ml$
+
+      # --- slow: git push only ---
+      # No `types: [rust]` filter: Cargo.toml, .clippy.toml, the catalog, the
+      # recordings and the fixtures can all fail these without a Rust change.
+      - id: cargo-clippy
+        name: cargo clippy -D warnings
+        entry: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+
+      - id: cargo-test
+        name: cargo test
+        entry: cargo test --locked --workspace --all-features
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+
+      # Runs on every push: a new advisory can fail it without a file changing.
+      # The version is pinned here because older releases read deny.toml
+      # differently.
+      - id: cargo-deny
+        name: cargo deny check
+        entry: cargo deny check advisories bans licenses sources
+        language: rust
+        additional_dependencies: ["cli:cargo-deny:0.22.3"]
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

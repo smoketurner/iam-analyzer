@@ -40,7 +40,7 @@ impl<'a> PolicyFiles<'a> {
     /// failed load can say what was wrong.
     fn with_loader<T>(
         &self,
-        load: impl FnOnce(&PolicyLoader<'_>) -> iam_analyzer::error::Result<T>,
+        load: impl FnOnce(&PolicyLoader<'_>) -> Result<T, iam_analyzer::Error>,
     ) -> Result<T, ProxyError> {
         let issues = RefCell::new(Vec::new());
         let loader = PolicyLoader::new().with_observer(|event| {

@@ -21,6 +21,11 @@ pub enum ResolveError {
     /// source.
     #[error("unsupported request: {0}")]
     Unsupported(String),
+
+    /// The catalog built into this crate cannot be read, which is a defect in
+    /// the build rather than in the request.
+    #[error("the built-in catalog cannot be read: {0}")]
+    Catalog(String),
 }
 
 impl ResolveError {

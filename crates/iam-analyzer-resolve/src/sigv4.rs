@@ -26,11 +26,11 @@ use crate::request::HttpRequest;
 /// ```
 /// use iam_analyzer_resolve::{CredentialScope, HttpRequest, Method};
 ///
-/// let request = HttpRequest::new(Method::GET, "s3.us-east-1.amazonaws.com", "/").with_header(
+/// let request = HttpRequest::new(Method::GET, "s3.us-east-1.amazonaws.com", "/").unwrap().with_header(
 ///     "Authorization",
 ///     "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20130524/us-east-1/s3/aws4_request, \
 ///      SignedHeaders=host;x-amz-date, Signature=abc",
-/// );
+/// ).unwrap();
 /// let scope = CredentialScope::from_request(&request).unwrap();
 /// assert_eq!(scope.access_key_id(), "AKIAIOSFODNN7EXAMPLE");
 /// assert_eq!(scope.region(), "us-east-1");
@@ -144,7 +144,10 @@ mod tests {
     use crate::request::Method;
 
     fn with_auth(value: &str) -> HttpRequest {
-        HttpRequest::new(Method::GET, "example", "/").with_header("Authorization", value)
+        HttpRequest::new(Method::GET, "example", "/")
+            .unwrap()
+            .with_header("Authorization", value)
+            .unwrap()
     }
 
     #[test]
@@ -164,14 +167,14 @@ mod tests {
             Method::GET,
             "example",
             "/b/k?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKID%2F20260101%2Fus-west-2%2Fs3%2Faws4_request&X-Amz-Signature=00",
-        );
+        ).unwrap();
         let scope = CredentialScope::from_request(&request).unwrap();
         assert_eq!(scope.region(), "us-west-2");
     }
 
     #[test]
     fn rejects_what_it_cannot_read() {
-        let no_auth = HttpRequest::new(Method::GET, "example", "/");
+        let no_auth = HttpRequest::new(Method::GET, "example", "/").unwrap();
         assert_eq!(
             CredentialScope::from_request(&no_auth),
             Err(ResolveError::MissingCredential)

@@ -1,12 +1,15 @@
 [package]
 name = "iam-analyzer-conformance"
 description = "Records what AWS decides for a set of policies and requests, and checks that iam-analyzer decides the same"
-publish = false
+publish.workspace = true
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[lints]
+workspace = true
 
 [dependencies]
 aws-config = { workspace = true, features = ["credentials-process", "default-https-client", "rt-tokio", "sso"] }

@@ -44,17 +44,15 @@ impl ActionPattern {
         }
 
         // Must contain exactly one colon
-        let colon_count = s.chars().filter(|&c| c == ':').count();
-        if colon_count != 1 {
+        let Some((service, action)) = s
+            .split_once(':')
+            .filter(|(_, action)| !action.contains(':'))
+        else {
             return Err(Error::InvalidAction(
                 s.to_string(),
                 "action must be in format 'service:action' or '*'".to_string(),
             ));
-        }
-
-        let parts: Vec<&str> = s.splitn(2, ':').collect();
-        let service = parts[0];
-        let action = parts[1];
+        };
 
         // Validate service pattern
         if service.is_empty() {

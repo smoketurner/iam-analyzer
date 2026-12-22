@@ -3,19 +3,19 @@
 use aws_sdk_s3::config::{BehaviorVersion, Credentials, Region};
 
 /// The access key every test identity uses.
-pub const ACCESS_KEY: &str = "AKIAIOSFODNN7EXAMPLE";
+pub(crate) const ACCESS_KEY: &str = "AKIAIOSFODNN7EXAMPLE";
 /// Its secret access key.
-pub const SECRET_KEY: &str = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
+pub(crate) const SECRET_KEY: &str = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
 
 /// Builds SDK clients that send their requests to one endpoint.
 #[derive(Debug, Clone)]
-pub struct SdkClients {
+pub(crate) struct SdkClients {
     endpoint: String,
 }
 
 impl SdkClients {
     /// Clients for the proxy at `endpoint`.
-    pub fn new(endpoint: &str) -> Self {
+    pub(crate) fn new(endpoint: &str) -> Self {
         Self {
             endpoint: endpoint.to_string(),
         }
@@ -30,7 +30,7 @@ impl SdkClients {
     }
 
     /// An S3 client signing with the given key pair.
-    pub fn s3_as(&self, access_key: &str, secret: &str) -> aws_sdk_s3::Client {
+    pub(crate) fn s3_as(&self, access_key: &str, secret: &str) -> aws_sdk_s3::Client {
         let config = aws_sdk_s3::Config::builder()
             .behavior_version(BehaviorVersion::latest())
             .region(Region::new("us-east-1"))
@@ -42,7 +42,7 @@ impl SdkClients {
     }
 
     /// An S3 client signing with a role session's temporary credentials.
-    pub fn s3_with_session(
+    pub(crate) fn s3_with_session(
         &self,
         access_key: &str,
         secret: &str,
@@ -59,12 +59,12 @@ impl SdkClients {
     }
 
     /// An STS client signing with the test identity's keys.
-    pub fn sts(&self) -> aws_sdk_sts::Client {
+    pub(crate) fn sts(&self) -> aws_sdk_sts::Client {
         self.sts_from(Self::credentials(ACCESS_KEY, SECRET_KEY))
     }
 
     /// An STS client signing with a role session's temporary credentials.
-    pub fn sts_with_session(
+    pub(crate) fn sts_with_session(
         &self,
         access_key: &str,
         secret: &str,
@@ -84,12 +84,12 @@ impl SdkClients {
     }
 
     /// An S3 client signing with the test identity's keys.
-    pub fn s3(&self) -> aws_sdk_s3::Client {
+    pub(crate) fn s3(&self) -> aws_sdk_s3::Client {
         self.s3_as(ACCESS_KEY, SECRET_KEY)
     }
 
     /// A DynamoDB client signing with the test identity's keys.
-    pub fn dynamodb(&self) -> aws_sdk_dynamodb::Client {
+    pub(crate) fn dynamodb(&self) -> aws_sdk_dynamodb::Client {
         let config = aws_sdk_dynamodb::Config::builder()
             .behavior_version(BehaviorVersion::latest())
             .region(Region::new("us-east-1"))
@@ -100,7 +100,7 @@ impl SdkClients {
     }
 
     /// A KMS client signing with the test identity's keys.
-    pub fn kms(&self) -> aws_sdk_kms::Client {
+    pub(crate) fn kms(&self) -> aws_sdk_kms::Client {
         let config = aws_sdk_kms::Config::builder()
             .behavior_version(BehaviorVersion::latest())
             .region(Region::new("us-east-1"))
@@ -111,7 +111,7 @@ impl SdkClients {
     }
 
     /// A Lambda client signing with the test identity's keys.
-    pub fn lambda(&self) -> aws_sdk_lambda::Client {
+    pub(crate) fn lambda(&self) -> aws_sdk_lambda::Client {
         let config = aws_sdk_lambda::Config::builder()
             .behavior_version(BehaviorVersion::latest())
             .region(Region::new("us-east-1"))
@@ -122,7 +122,7 @@ impl SdkClients {
     }
 
     /// An SQS client signing with the test identity's keys.
-    pub fn sqs(&self) -> aws_sdk_sqs::Client {
+    pub(crate) fn sqs(&self) -> aws_sdk_sqs::Client {
         let config = aws_sdk_sqs::Config::builder()
             .behavior_version(BehaviorVersion::latest())
             .region(Region::new("us-east-1"))

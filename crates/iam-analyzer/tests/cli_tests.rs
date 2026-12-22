@@ -1,5 +1,10 @@
 //! Runs the command and checks its exit codes, which scripts rely on.
 
+#![expect(
+    clippy::unwrap_used,
+    reason = "a test helper that panics fails the test"
+)]
+
 use std::process::{Command, Output};
 
 struct Cli;

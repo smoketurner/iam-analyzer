@@ -4,11 +4,15 @@ description = "AWS IAM policy evaluation CLI tool"
 keywords = ["aws", "iam", "policy", "security"]
 categories = ["command-line-utilities", "authentication"]
 readme = "README.md"
+publish.workspace = true
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[lints]
+workspace = true
 
 [dependencies]
 anstyle = { workspace = true }

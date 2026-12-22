@@ -7,6 +7,7 @@
 //! arn:partition:service:region:account:resource-type:resource-id
 //! ```
 
+use super::Partition;
 use crate::error::{Error, Result};
 use std::fmt;
 
@@ -46,21 +47,20 @@ impl Arn {
     pub fn parse(s: &str) -> Result<Self> {
         let parts: Vec<&str> = s.splitn(6, ':').collect();
 
-        if parts.len() < 6 {
+        let &[prefix, partition, service, region, account, resource] = parts.as_slice() else {
             return Err(Error::InvalidArn(
                 s.to_string(),
                 format!("expected 6 colon-separated parts, found {}", parts.len()),
             ));
-        }
+        };
 
-        if parts[0] != "arn" {
+        if prefix != "arn" {
             return Err(Error::InvalidArn(
                 s.to_string(),
-                format!("must start with 'arn:', found '{}'", parts[0]),
+                format!("must start with 'arn:', found '{prefix}'"),
             ));
         }
 
-        let partition = parts[1];
         if partition.is_empty() {
             return Err(Error::InvalidArn(
                 s.to_string(),
@@ -68,7 +68,6 @@ impl Arn {
             ));
         }
 
-        let service = parts[2];
         if service.is_empty() {
             return Err(Error::InvalidArn(
                 s.to_string(),
@@ -79,15 +78,15 @@ impl Arn {
         Ok(Self {
             partition: partition.to_string(),
             service: service.to_string(),
-            region: parts[3].to_string(),
-            account: parts[4].to_string(),
-            resource: parts[5].to_string(),
+            region: region.to_string(),
+            account: account.to_string(),
+            resource: resource.to_string(),
         })
     }
 
     /// The partition, if it is a known one.
-    pub fn known_partition(&self) -> Option<super::Partition> {
-        super::Partition::parse(&self.partition)
+    pub fn known_partition(&self) -> Option<Partition> {
+        Partition::parse(&self.partition)
     }
 
     /// Get the account ID if present.
@@ -114,14 +113,7 @@ impl Arn {
     /// For `instance/i-12345`, returns `Some("instance")`.
     /// For `my-bucket`, returns `None`.
     pub fn resource_type(&self) -> Option<&str> {
-        // Resource can be separated by / or :
-        if let Some(idx) = self.resource.find('/') {
-            Some(&self.resource[..idx])
-        } else if let Some(idx) = self.resource.find(':') {
-            Some(&self.resource[..idx])
-        } else {
-            None
-        }
+        self.split_resource().map(|(kind, _)| kind)
     }
 
     /// Extract the resource ID from the resource portion.
@@ -130,14 +122,14 @@ impl Arn {
     /// For `instance/i-12345`, returns `"i-12345"`.
     /// For `my-bucket`, returns `"my-bucket"`.
     pub fn resource_id(&self) -> &str {
-        // Resource can be separated by / or :
-        if let Some(idx) = self.resource.find('/') {
-            &self.resource[idx + 1..]
-        } else if let Some(idx) = self.resource.find(':') {
-            &self.resource[idx + 1..]
-        } else {
-            &self.resource
-        }
+        self.split_resource().map_or(&self.resource, |(_, id)| id)
+    }
+
+    /// Split the resource portion into type and ID, which `/` or `:` separates.
+    fn split_resource(&self) -> Option<(&str, &str)> {
+        self.resource
+            .split_once('/')
+            .or_else(|| self.resource.split_once(':'))
     }
 }
 
@@ -268,7 +260,7 @@ mod tests {
     fn test_parse_eusc_partition() {
         let arn = Arn::parse("arn:aws-eusc:s3:::my-bucket").unwrap();
         assert_eq!(arn.partition, "aws-eusc");
-        assert_eq!(arn.known_partition(), Some(crate::arn::Partition::AwsEusc));
+        assert_eq!(arn.known_partition(), Some(Partition::AwsEusc));
     }
 
     #[test]

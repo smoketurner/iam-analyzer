@@ -100,6 +100,10 @@ impl ServiceLoader {
                 Ok(service) => {
                     // Cache the fetched service
                     if let Some(cache) = &self.cache {
+                        #[expect(
+                            clippy::let_underscore_must_use,
+                            reason = "the service was fetched; failing to cache it only costs a refetch"
+                        )]
                         let _ = cache.save(&service);
                     }
                     return Ok(Some(service));
@@ -126,6 +130,10 @@ impl ServiceLoader {
             match fetcher.fetch_service(service_name) {
                 Ok(service) => {
                     if let Some(cache) = &self.cache {
+                        #[expect(
+                            clippy::let_underscore_must_use,
+                            reason = "the service was fetched; failing to cache it only costs a refetch"
+                        )]
                         let _ = cache.save(&service);
                     }
                     return Ok(Some(service));
@@ -139,10 +147,7 @@ impl ServiceLoader {
 
     /// Check if a service is cached.
     pub fn is_cached(&self, service_name: &str) -> bool {
-        self.cache
-            .as_ref()
-            .map(|c| c.has(service_name))
-            .unwrap_or(false)
+        self.cache.as_ref().is_some_and(|c| c.has(service_name))
     }
 
     /// List all cached services.
@@ -161,11 +166,11 @@ impl ServiceLoader {
         }
 
         let cached = self.list_cached()?;
-        let mut refreshed = 0;
+        let mut refreshed = 0_usize;
 
         for service_name in cached {
             if self.refresh(&service_name)?.is_some() {
-                refreshed += 1;
+                refreshed = refreshed.saturating_add(1);
             }
         }
 

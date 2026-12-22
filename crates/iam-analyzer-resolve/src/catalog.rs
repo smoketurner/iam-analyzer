@@ -18,6 +18,7 @@ use std::sync::OnceLock;
 
 use serde::Deserialize;
 
+use crate::error::ResolveError;
 use crate::request::Parameters;
 use crate::service::Protocol;
 use crate::sigv4::CredentialScope;
@@ -350,32 +351,39 @@ impl Route {
             return None;
         }
         let mut matched = RouteMatch::default();
+        let (mut literal_segments, mut query_literals) = (0_usize, 0_usize);
         let mut rest = path;
-        for (index, segment) in self.segments.iter().enumerate() {
-            let after = self.segments.len() - index - 1;
+        let mut segments = self.segments.as_slice();
+        while let [segment, later @ ..] = segments {
+            segments = later;
             match segment {
                 Segment::Literal(literal) => {
-                    if rest.first() != Some(&literal.as_str()) {
+                    let (first, after) = rest.split_first()?;
+                    if first != literal {
                         return None;
                     }
-                    matched.specificity.0 += 1;
-                    rest = &rest[1..];
+                    literal_segments = literal_segments.saturating_add(1);
+                    rest = after;
                 }
                 Segment::Label(name) => {
-                    let value = rest.first().filter(|value| !value.is_empty())?;
+                    let (value, after) = rest.split_first()?;
+                    if value.is_empty() {
+                        return None;
+                    }
                     matched.labels.insert(name.clone(), value.to_string());
-                    rest = &rest[1..];
+                    rest = after;
                 }
                 Segment::Greedy(name) => {
                     // Everything but the segments the rest of the route
                     // still needs.
-                    let take = rest.len().checked_sub(after).filter(|take| *take > 0)?;
-                    let value = rest[..take].join("/");
+                    let take = rest.len().checked_sub(later.len())?;
+                    let (taken, after) = rest.split_at_checked(take)?;
+                    let value = taken.join("/");
                     if value.is_empty() {
                         return None;
                     }
                     matched.labels.insert(name.clone(), value);
-                    rest = &rest[take..];
+                    rest = after;
                 }
             }
         }
@@ -390,14 +398,19 @@ impl Route {
                 (None, Some(_)) if name == "x-id" => continue,
                 _ => return None,
             }
-            matched.specificity.1 += 1;
+            query_literals = query_literals.saturating_add(1);
         }
         let required = self.required_query.iter().all(|name| query.contains(name))
             && self.required_headers.iter().all(|name| has_header(name));
         if !required {
             return None;
         }
-        matched.specificity.1 += self.required_query.len() + self.required_headers.len();
+        matched.specificity = (
+            literal_segments,
+            query_literals
+                .saturating_add(self.required_query.len())
+                .saturating_add(self.required_headers.len()),
+        );
         Some(matched)
     }
 
@@ -519,12 +532,12 @@ pub struct Catalog {
 
 impl Catalog {
     /// The catalog built into this crate. Parsed on first use.
-    pub fn builtin() -> &'static Catalog {
-        static CATALOG: OnceLock<Catalog> = OnceLock::new();
-        CATALOG.get_or_init(|| {
-            Self::from_json(include_str!("../data/catalog.json"))
-                .expect("data/catalog.json is generated and valid")
-        })
+    pub fn builtin() -> Result<&'static Catalog, ResolveError> {
+        static CATALOG: OnceLock<Result<Catalog, serde_json::Error>> = OnceLock::new();
+        CATALOG
+            .get_or_init(|| Self::from_json(include_str!("../data/catalog.json")))
+            .as_ref()
+            .map_err(|error| ResolveError::Catalog(error.to_string()))
     }
 
     /// Parse a catalog, as the generator writes it.

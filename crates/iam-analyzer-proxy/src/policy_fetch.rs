@@ -145,15 +145,20 @@ impl Reply {
         serde_json::from_slice(self.response.body()).unwrap_or_default()
     }
 
+    /// The string at a JSON pointer in the response body.
+    fn json_text(&self, pointer: &str) -> Option<String> {
+        Some(self.json().pointer(pointer)?.as_str()?.to_string())
+    }
+
     /// The error code of an Amazon S3 error response, the text of the
     /// `Code` element.
     ///
     /// <https://docs.aws.amazon.com/AmazonS3/latest/API/ErrorResponses.html>
     fn s3_error_code(&self) -> Option<String> {
         let text = self.text();
-        let start = text.find("<Code>")? + "<Code>".len();
-        let end = start + text[start..].find("</Code>")?;
-        Some(text[start..end].to_string())
+        let (_, after) = text.split_once("<Code>")?;
+        let (code, _) = after.split_once("</Code>")?;
+        Some(code.to_string())
     }
 
     /// The error code of an AWS JSON protocol error: the part of `__type`
@@ -170,7 +175,7 @@ impl Reply {
         FetchError::Unexpected {
             operation: self.operation,
             status: self.response.status(),
-            detail: code.map(|code| format!(" ({code})")).unwrap_or_default(),
+            detail: code.map_or_default(|code| format!(" ({code})")),
         }
     }
 }
@@ -317,7 +322,7 @@ impl<'a> PolicyFetcher<'a> {
                 code => Err(located.unexpected(code)),
             };
         }
-        let Some(queue_url) = located.json()["QueueUrl"].as_str().map(str::to_string) else {
+        let Some(queue_url) = located.json_text("/QueueUrl") else {
             return Err(located.unexpected(Some("no QueueUrl".to_string())));
         };
 
@@ -336,9 +341,7 @@ impl<'a> PolicyFetcher<'a> {
                 code => Err(attributes.unexpected(code)),
             };
         }
-        Ok(attributes.json()["Attributes"]["Policy"]
-            .as_str()
-            .map(str::to_string))
+        Ok(attributes.json_text("/Attributes/Policy"))
     }
 
     /// `GetResourcePolicy`.
@@ -368,7 +371,7 @@ impl<'a> PolicyFetcher<'a> {
             )
             .await?;
         if reply.is_success() {
-            return Ok(reply.json()["Policy"].as_str().map(str::to_string));
+            return Ok(reply.json_text("/Policy"));
         }
         match reply.json_error_code() {
             Some(code)
@@ -404,7 +407,7 @@ impl<'a> PolicyFetcher<'a> {
             )
             .await?;
         if reply.is_success() {
-            return Ok(reply.json()["Policy"].as_str().map(str::to_string));
+            return Ok(reply.json_text("/Policy"));
         }
         match reply.json_error_code() {
             Some(code) if code == "NotFoundException" => Ok(None),

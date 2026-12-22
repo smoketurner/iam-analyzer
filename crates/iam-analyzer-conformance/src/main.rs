@@ -1,5 +1,11 @@
 //! Record AWS's answers, and compare the engine with them.
 
+#![expect(
+    clippy::print_stdout,
+    clippy::print_stderr,
+    reason = "the command's output"
+)]
+
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -139,7 +145,7 @@ impl Live {
             self.jobs
         );
         // A case that fails does not stop the others, which have things to delete.
-        let mut failures = 0;
+        let mut failures = 0_usize;
         while let Some(asked) = asking.join_next().await {
             let (name, question, answer) = asked.map_err(|e| Error::Aws(e.to_string()))?;
             match answer {
@@ -154,7 +160,7 @@ impl Live {
                     corpus.save_live(&recordings)?;
                 }
                 Err(error) => {
-                    failures += 1;
+                    failures = failures.saturating_add(1);
                     println!("{name}: no answer: {error}");
                 }
             }
@@ -166,7 +172,7 @@ impl Live {
                     case: name.clone(),
                     message,
                 })?;
-            failures += usize::from(comparison.is_failure());
+            failures = failures.saturating_add(usize::from(comparison.is_failure()));
             println!("{name}: {comparison}");
         }
         println!("{failures} to look at");
@@ -196,10 +202,10 @@ impl Validate {
         }
         let corpus = Corpus::default();
         let validations = corpus.validations()?;
-        let mut failures = 0;
+        let mut failures = 0_usize;
         for (name, case) in corpus.policies()? {
             let comparison = case.compare(validations.get(&name));
-            failures += usize::from(comparison.is_failure());
+            failures = failures.saturating_add(usize::from(comparison.is_failure()));
             println!("{name}: {comparison}");
         }
         println!("{failures} to look at");
@@ -300,7 +306,8 @@ struct Record {
 impl Command {
     fn compare() -> Result<ExitCode, Error> {
         let corpus = Corpus::default();
-        let (mut total, mut agree, mut unrecorded, mut failures) = (0, 0, 0, 0);
+        let (mut total, mut agree, mut unrecorded, mut failures) =
+            (0_usize, 0_usize, 0_usize, 0_usize);
         for suite in corpus.suites()? {
             let recordings = corpus.recordings(&suite)?;
             for (name, (simulation, request)) in suite.simulations()? {
@@ -309,10 +316,11 @@ impl Command {
                         case: name.clone(),
                         message,
                     })?;
-                total += 1;
-                agree += usize::from(comparison == Comparison::Same);
-                unrecorded += usize::from(comparison == Comparison::NotRecorded);
-                failures += usize::from(comparison.is_failure());
+                total = total.saturating_add(1);
+                agree = agree.saturating_add(usize::from(comparison == Comparison::Same));
+                unrecorded =
+                    unrecorded.saturating_add(usize::from(comparison == Comparison::NotRecorded));
+                failures = failures.saturating_add(usize::from(comparison.is_failure()));
                 println!("{}: {name}: {comparison}", suite.name);
             }
         }

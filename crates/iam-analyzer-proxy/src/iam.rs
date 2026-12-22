@@ -73,8 +73,7 @@ impl IamReply {
             status: self.status,
             detail: self
                 .text("Code")
-                .map(|code| format!(" ({code})"))
-                .unwrap_or_default(),
+                .map_or_default(|code| format!(" ({code})")),
         }
     }
 }

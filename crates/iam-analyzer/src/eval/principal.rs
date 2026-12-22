@@ -58,12 +58,9 @@ impl PrincipalType {
         }
 
         let parts: Vec<&str> = principal.split(':').collect();
-        if parts.len() < 6 {
+        let &[_, _, service, _, _, resource, ..] = parts.as_slice() else {
             return PrincipalType::Anonymous;
-        }
-
-        let service = parts[2];
-        let resource = parts[5];
+        };
 
         match service {
             "iam" => {
@@ -122,12 +119,9 @@ impl<'a> PrincipalArn<'a> {
         }
 
         let parts: Vec<&str> = self.0.split(':').collect();
-        if parts.len() < 6 {
+        let &[_, _, service, _, _, resource, ..] = parts.as_slice() else {
             return false;
-        }
-
-        let service = parts[2];
-        let resource = parts[5];
+        };
 
         // Service-linked roles are IAM roles with path /aws-service-role/
         // (arn:aws:iam::*:role/aws-service-role/SERVICE-NAME.amazonaws.com/...,
@@ -152,13 +146,10 @@ impl<'a> PrincipalArn<'a> {
         // ARN parts: arn:partition:service:region:account:resource
         // For IAM root: arn:aws:iam::ACCOUNT:root (6 parts, region is empty)
         let parts: Vec<&str> = self.0.split(':').collect();
-        if parts.len() == 6 && parts[0] == "arn" && parts[2] == "iam" && parts[5] == "root" {
-            let account = parts[4];
-            if !account.is_empty() {
-                return Some(account);
-            }
+        match parts.as_slice() {
+            ["arn", _, "iam", _, account, "root"] if !account.is_empty() => Some(account),
+            _ => None,
         }
-        None
     }
 
     /// True if this principal is the account itself: its ID or its root ARN.
@@ -192,12 +183,12 @@ impl<'a> PrincipalArn<'a> {
     /// Split an assumed-role session ARN into (partition, account, role name).
     fn session_parts(&self) -> Option<(&'a str, &'a str, &'a str)> {
         let parts: Vec<&str> = self.0.splitn(6, ':').collect();
-        if parts.len() != 6 || parts[0] != "arn" || parts[2] != "sts" {
+        let &["arn", partition, "sts", _, account, resource] = parts.as_slice() else {
             return None;
-        }
-        let rest = parts[5].strip_prefix("assumed-role/")?;
+        };
+        let rest = resource.strip_prefix("assumed-role/")?;
         let role = rest.split('/').next()?;
-        Some((parts[1], parts[4], role))
+        Some((partition, account, role))
     }
 
     /// The IAM role ARN for an assumed-role session ARN
@@ -219,13 +210,13 @@ impl<'a> PrincipalArn<'a> {
             return false;
         };
         let parts: Vec<&str> = role_arn.splitn(6, ':').collect();
-        parts.len() == 6
-            && parts[0] == "arn"
-            && parts[1] == partition
-            && parts[2] == "iam"
-            && parts[4] == account
-            && parts[5].starts_with("role/")
-            && parts[5].rsplit('/').next() == Some(role)
+        let &["arn", role_partition, "iam", _, role_account, resource] = parts.as_slice() else {
+            return false;
+        };
+        role_partition == partition
+            && role_account == account
+            && resource.starts_with("role/")
+            && resource.rsplit('/').next() == Some(role)
     }
 }
 

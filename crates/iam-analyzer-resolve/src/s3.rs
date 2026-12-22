@@ -77,7 +77,9 @@ impl S3Endpoint {
                 self.host
             )));
         };
-        let bucket = path[1..].split('/').next().unwrap_or_default();
+        // A `CONNECT` request has no path at all.
+        let bucket = path.strip_prefix('/').unwrap_or(&path);
+        let bucket = bucket.split('/').next().unwrap_or_default();
         if !bucket.is_empty() {
             Self::check_bucket(&Parameters::decode(bucket)?)?;
         }

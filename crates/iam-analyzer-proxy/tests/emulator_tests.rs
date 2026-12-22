@@ -19,6 +19,14 @@
 //! The emulator's account ID is always `000000000000`, so the test identity
 //! is a user in that account.
 
+#![expect(
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a test helper that panics fails the test"
+)]
+
 mod support;
 
 use std::path::{Path, PathBuf};

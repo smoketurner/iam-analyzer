@@ -1,5 +1,7 @@
 //! Request context for policy evaluation.
 
+use crate::arn::Arn;
+use crate::error::{Error, Result};
 use rustc_hash::FxHashMap;
 
 use super::matchers::ResourceMatching;
@@ -264,13 +266,8 @@ impl RequestContext {
 
     /// Strip a prefix case-insensitively, returning the remainder with original case.
     fn strip_prefix_case_insensitive<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
-        let lower_s = s.to_lowercase();
-        let lower_prefix = prefix.to_lowercase();
-        if lower_s.starts_with(&lower_prefix) {
-            Some(&s[prefix.len()..])
-        } else {
-            None
-        }
+        let (start, rest) = s.split_at_checked(prefix.len())?;
+        start.eq_ignore_ascii_case(prefix).then_some(rest)
     }
 
     /// Normalize a context key for storage.
@@ -620,7 +617,7 @@ impl RequestContextBuilder {
         self.mfa_auth_age = Some(age_seconds);
         self.session_ctx.set(
             "aws:multifactorauthage",
-            ConditionValue::Integer(age_seconds as i64),
+            ConditionValue::Integer(age_seconds.cast_signed()),
         );
         self
     }
@@ -976,19 +973,23 @@ impl RequestContextBuilder {
 
     /// Build the RequestContext.
     #[must_use = "building may fail, check the Result"]
-    pub fn build(self) -> crate::error::Result<RequestContext> {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one flat list of the defaults derived for each field"
+    )]
+    pub fn build(self) -> Result<RequestContext> {
         let action = self
             .action
-            .ok_or_else(|| crate::error::Error::MissingField("action".to_string()))?;
+            .ok_or_else(|| Error::MissingField("action".to_string()))?;
         let resource = self
             .resource
-            .ok_or_else(|| crate::error::Error::MissingField("resource".to_string()))?;
+            .ok_or_else(|| Error::MissingField("resource".to_string()))?;
 
         // Auto-detect principal account from principal ARN if not explicitly set
         let principal_account = self.principal_account.or_else(|| {
             self.principal_arn.as_ref().and_then(|arn| {
                 if arn.starts_with("arn:") {
-                    crate::arn::Arn::parse(arn)
+                    Arn::parse(arn)
                         .ok()
                         .and_then(|parsed| parsed.account_id().map(|s| s.to_string()))
                 } else {
@@ -1004,7 +1005,7 @@ impl RequestContextBuilder {
                 // Only a 12-digit account ID counts. AWS-owned resources carry
                 // "aws" in the account field (e.g. arn:aws:iam::aws:contextProvider/...,
                 // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_identifiers.html).
-                crate::arn::Arn::parse(&resource)
+                Arn::parse(&resource)
                     .ok()
                     .and_then(|arn| arn.account_id().map(|s| s.to_string()))
                     .filter(|a| a.len() == 12 && a.bytes().all(|b| b.is_ascii_digit()))
@@ -1020,7 +1021,7 @@ impl RequestContextBuilder {
         // when it matters.
         let requested_region = self.requested_region.or_else(|| {
             if resource.starts_with("arn:") {
-                crate::arn::Arn::parse(&resource).ok().and_then(|arn| {
+                Arn::parse(&resource).ok().and_then(|arn| {
                     if arn.region.is_empty() || arn.region.contains(['*', '?']) {
                         None
                     } else {
@@ -1036,7 +1037,7 @@ impl RequestContextBuilder {
         let source_account = self.source_account.or_else(|| {
             self.source_arn.as_ref().and_then(|arn| {
                 if arn.starts_with("arn:") {
-                    crate::arn::Arn::parse(arn)
+                    Arn::parse(arn)
                         .ok()
                         .and_then(|parsed| parsed.account_id().map(|s| s.to_string()))
                 } else {

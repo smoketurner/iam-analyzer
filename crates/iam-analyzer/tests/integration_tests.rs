@@ -3,6 +3,12 @@
 //! These tests verify the IAM policy evaluation logic using
 //! real-world policy examples from AWS documentation.
 
+#![expect(
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a test helper that panics fails the test"
+)]
+
 use iam_analyzer::{
     Decision, EvaluationEngine, NamedPolicy, OrganizationHierarchy, Policy, PolicySet,
     RequestContext,

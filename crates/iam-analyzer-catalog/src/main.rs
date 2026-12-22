@@ -16,6 +16,12 @@
 //! `overrides.json`, next to the catalog, is merged in: the facts AWS
 //! documents only in prose. Each entry there quotes its AWS source.
 
+#![expect(
+    clippy::print_stdout,
+    clippy::print_stderr,
+    reason = "the command's output"
+)]
+
 mod catalog;
 mod error;
 mod overrides;

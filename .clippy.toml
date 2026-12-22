@@ -1,0 +1,54 @@
+# Lint levels are in [workspace.lints] in Cargo.toml.
+too-many-lines-threshold = 150
+
+# A test that panics is a test that fails.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-print-in-tests = true
+
+# Any path of more than two segments rooted at a crate is reported, unless the
+# crate is listed here. Add new external dependencies.
+absolute-paths-max-segments = 2
+absolute-paths-allowed-crates = [
+    "std",
+    "core",
+    "alloc",
+    "anstyle",
+    "aws_config",
+    "aws_credential_types",
+    "aws_sdk_accessanalyzer",
+    "aws_sdk_dynamodb",
+    "aws_sdk_iam",
+    "aws_sdk_kms",
+    "aws_sdk_lambda",
+    "aws_sdk_s3",
+    "aws_sdk_sqs",
+    "aws_sdk_sts",
+    "aws_sigv4",
+    "clap",
+    "clap_complete",
+    "directories",
+    "getrandom",
+    "http",
+    "http_body_util",
+    "hyper",
+    "hyper_util",
+    "indexmap",
+    "ipnet",
+    "jiff",
+    "percent_encoding",
+    "proptest",
+    "reqwest",
+    "roxmltree",
+    "rustc_hash",
+    "secrecy",
+    "serde",
+    "serde_json",
+    "serde_saphyr",
+    "thiserror",
+    "tokio",
+    "url",
+    "zeroize",
+]

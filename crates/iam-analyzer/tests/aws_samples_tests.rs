@@ -4,6 +4,12 @@
 //! from official AWS sample repositories (data-perimeter-policy-examples,
 //! service-control-policy-examples, resource-control-policy-examples).
 
+#![expect(
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a test helper that panics fails the test"
+)]
+
 use iam_analyzer::{
     Decision, EvaluationEngine, NamedPolicy, OrganizationHierarchy, Policy, PolicySet,
     RequestContext,

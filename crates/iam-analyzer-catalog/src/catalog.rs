@@ -10,7 +10,6 @@
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::path::Path;
 use std::process::Command;
 
@@ -27,7 +26,7 @@ use crate::smithy::{IamAction, Member, Route, Service, Shape};
 /// One resource type of an action: its name, the members that may fill
 /// each ARN variable, and the members that may carry a whole ARN.
 #[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct Binding(
+pub(crate) struct Binding(
     pub String,
     pub IndexMap<String, Vec<String>>,
     pub Vec<String>,
@@ -126,7 +125,7 @@ struct ServiceEntry {
 
 /// How many services and operations ended up in each state.
 #[derive(Debug, Default, Serialize)]
-pub struct Counts {
+pub(crate) struct Counts {
     services: usize,
     services_skipped: usize,
     operations: usize,
@@ -139,7 +138,7 @@ pub struct Counts {
 
 /// The catalog being built.
 #[derive(Debug)]
-pub struct CatalogBuilder {
+pub(crate) struct CatalogBuilder {
     reference: ReferenceSet,
     overrides: Overrides,
     /// ARN formats by IAM prefix and resource type, for the types in use.
@@ -153,7 +152,7 @@ impl CatalogBuilder {
     const REFERENCE_INDEX: &str = "https://servicereference.us-east-1.amazonaws.com/";
 
     /// Start a catalog from the Service Reference and the overrides.
-    pub fn new(reference: ReferenceSet, overrides: Overrides) -> Self {
+    pub(crate) fn new(reference: ReferenceSet, overrides: Overrides) -> Self {
         Self {
             reference,
             overrides,
@@ -164,7 +163,7 @@ impl CatalogBuilder {
     }
 
     /// Add every model under `<models>/models`, in directory order.
-    pub fn add_models(&mut self, models: &Path) -> Result<(), GenerateError> {
+    pub(crate) fn add_models(&mut self, models: &Path) -> Result<(), GenerateError> {
         for directory in Service::sorted_entries(&models.join("models"))? {
             self.add_service(&Service::load(&directory)?)?;
         }
@@ -172,7 +171,7 @@ impl CatalogBuilder {
     }
 
     /// How many services and operations ended up in each state.
-    pub fn counts(&self) -> &Counts {
+    pub(crate) fn counts(&self) -> &Counts {
         &self.counts
     }
 
@@ -182,10 +181,10 @@ impl CatalogBuilder {
             .clone()
             .filter(|_| !service.protocols.is_empty())
         else {
-            self.counts.services_skipped += 1;
+            self.counts.services_skipped = self.counts.services_skipped.saturating_add(1);
             return Ok(());
         };
-        self.counts.services += 1;
+        self.counts.services = self.counts.services.saturating_add(1);
         let operations = service
             .operations()
             .map(|(name, shape)| self.operation(service, name, shape))
@@ -228,7 +227,7 @@ impl CatalogBuilder {
         name: &str,
         shape: &Shape,
     ) -> Result<OperationEntry, GenerateError> {
-        self.counts.operations += 1;
+        self.counts.operations = self.counts.operations.saturating_add(1);
         let overridden = self.overrides.operation(&service.id, name);
         let mut entry = OperationEntry {
             name: name.to_string(),
@@ -303,15 +302,15 @@ impl CatalogBuilder {
                 .insert(resource_type, known);
         }
         match &entry.resources {
-            None => self.counts.without_action += 1,
+            None => self.counts.without_action = self.counts.without_action.saturating_add(1),
             Some(resources) => {
-                self.counts.with_action += 1;
+                self.counts.with_action = self.counts.with_action.saturating_add(1);
                 if resources.is_empty() {
-                    self.counts.resource_any += 1;
+                    self.counts.resource_any = self.counts.resource_any.saturating_add(1);
                 } else if resources.iter().any(Binding::is_bindable) {
-                    self.counts.resource_bindable += 1;
+                    self.counts.resource_bindable = self.counts.resource_bindable.saturating_add(1);
                 } else {
-                    self.counts.resource_unbound += 1;
+                    self.counts.resource_unbound = self.counts.resource_unbound.saturating_add(1);
                 }
             }
         }
@@ -354,13 +353,12 @@ impl CatalogBuilder {
             .args(["rev-parse", "HEAD"])
             .output()
             .ok()
-            .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
-            .unwrap_or_default()
+            .map_or_default(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
     }
 
     /// The catalog as JSON, one resource prefix and one service to a line
     /// so a regenerated file diffs by service.
-    pub fn to_json(&self, models: &Path) -> Result<String, GenerateError> {
+    pub(crate) fn to_json(&self, models: &Path) -> Result<String, GenerateError> {
         let line = |value: Result<String, serde_json::Error>| {
             value.map_err(GenerateError::json("catalog.json"))
         };
@@ -380,17 +378,15 @@ impl CatalogBuilder {
             .iter()
             .map(|service| line(serde_json::to_string(service)))
             .collect::<Result<Vec<_>, _>>()?;
-        let mut json = String::new();
-        let _ = writeln!(json, "{{");
-        let _ = writeln!(
-            json,
-            "\"sources\": {{\"smithy\": \"https://github.com/aws/api-models-aws/tree/{}\", \"service_reference\": \"{}\"}},",
+        Ok(format!(
+            "{{\n\"sources\": {{\"smithy\": \"https://github.com/aws/api-models-aws/tree/{}\", \"service_reference\": \"{}\"}},\n\
+             \"resources\": {{\n{}\n}},\n\
+             \"services\": [\n{}\n]\n}}\n",
             Self::models_commit(models),
-            Self::REFERENCE_INDEX
-        );
-        let _ = writeln!(json, "\"resources\": {{\n{}\n}},", resources.join(",\n"));
-        let _ = writeln!(json, "\"services\": [\n{}\n]\n}}", services.join(",\n"));
-        Ok(json)
+            Self::REFERENCE_INDEX,
+            resources.join(",\n"),
+            services.join(",\n")
+        ))
     }
 }
 

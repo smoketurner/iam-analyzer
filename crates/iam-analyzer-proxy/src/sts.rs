@@ -7,10 +7,12 @@
 
 use std::time::SystemTime;
 
-use http::{Response, StatusCode};
+use http::header::CONTENT_TYPE;
+use http::{HeaderValue, Response};
 use iam_analyzer_resolve::{HttpRequest, Method, Parameters, ResolvedRequest};
 
 use crate::rejection::Rejection;
+use crate::role::Role;
 use crate::session::RoleSession;
 
 /// An STS operation the proxy answers.
@@ -174,7 +176,7 @@ impl AssumeRoleRequest {
     /// role session.
     pub fn duration(&self, role_maximum: u64, chained: bool) -> Result<u64, AssumeRoleError> {
         let Some(requested) = self.duration_seconds else {
-            return Ok(crate::role::Role::DEFAULT_SESSION_DURATION.min(role_maximum));
+            return Ok(Role::DEFAULT_SESSION_DURATION.min(role_maximum));
         };
         let maximum = match chained {
             true => role_maximum.min(Self::MAX_CHAINED_DURATION),
@@ -214,13 +216,14 @@ impl StsResponse {
              </{operation}Response>",
             Self::NAMESPACE
         );
-        Response::builder()
-            .status(StatusCode::OK)
-            .header("content-type", "text/xml")
-            .header("x-amzn-requestid", request_id)
-            .header("x-iam-analyzer-proxy", "answered")
-            .body(body.into_bytes())
-            .expect("static headers and status are valid")
+        let mut response = Response::new(body.into_bytes());
+        let headers = response.headers_mut();
+        headers.insert(CONTENT_TYPE, HeaderValue::from_static("text/xml"));
+        if let Ok(request_id) = HeaderValue::try_from(request_id) {
+            headers.insert("x-amzn-requestid", request_id);
+        }
+        headers.insert("x-iam-analyzer-proxy", HeaderValue::from_static("answered"));
+        response
     }
 
     /// The response to `AssumeRole`, shaped like the API reference's
@@ -249,8 +252,7 @@ impl StsResponse {
             .ok()
             .and_then(|since| i64::try_from(since.as_secs()).ok())
             .and_then(|seconds| jiff::Timestamp::from_second(seconds).ok())
-            .map(|timestamp| timestamp.strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
-            .unwrap_or_default();
+            .map_or_default(|timestamp| timestamp.strftime("%Y-%m-%dT%H:%M:%SZ").to_string());
         Self::respond(
             "AssumeRole",
             format!(
@@ -296,7 +298,9 @@ mod tests {
     use super::*;
 
     fn request(body: &str) -> HttpRequest {
-        HttpRequest::new(Method::POST, "sts.amazonaws.com", "/").with_body(body)
+        HttpRequest::new(Method::POST, "sts.amazonaws.com", "/")
+            .unwrap()
+            .with_body(body)
     }
 
     #[test]

@@ -2,7 +2,8 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use http::{Response, StatusCode};
+use http::header::CONTENT_TYPE;
+use http::{HeaderValue, Response, StatusCode};
 use iam_analyzer_resolve::{Catalog, HttpRequest, Protocol};
 
 /// How an error is written on the wire, which follows the request's
@@ -59,8 +60,8 @@ impl ErrorFormat {
     /// the catalog does not know gets JSON if the request has
     /// `X-Amz-Target` and S3-style XML otherwise.
     pub fn for_request(request: &HttpRequest, signing_name: Option<&str>) -> Self {
-        let protocol =
-            signing_name.and_then(|name| Protocol::of_request(Catalog::builtin(), request, name));
+        let protocol = signing_name
+            .and_then(|name| Protocol::of_request(Catalog::builtin().ok()?, request, name));
         match protocol {
             Some(Protocol::AwsJson1_0 | Protocol::AwsJson1_1) => Self::AwsJson,
             Some(Protocol::RpcV2Cbor) => Self::RpcV2Cbor,
@@ -80,13 +81,17 @@ impl ErrorFormat {
     fn cbor_map(entries: &[(&str, &str)]) -> Vec<u8> {
         let head = |major: u8, length: usize| -> Vec<u8> {
             let major = major << 5;
-            match length {
-                0..=23 => vec![major | length as u8],
-                24..=0xff => vec![major | 24, length as u8],
-                0x100..=0xffff => {
-                    [vec![major | 25], (length as u16).to_be_bytes().to_vec()].concat()
+            if let Ok(length) = u8::try_from(length) {
+                match length {
+                    0..=23 => vec![major | length],
+                    24..=u8::MAX => vec![major | 24, length],
                 }
-                _ => [vec![major | 26], (length as u32).to_be_bytes().to_vec()].concat(),
+            } else if let Ok(length) = u16::try_from(length) {
+                [&[major | 25], length.to_be_bytes().as_slice()].concat()
+            } else {
+                // Text of 4 GiB does not occur; it would be cut short here.
+                let length = u32::try_from(length).unwrap_or(u32::MAX);
+                [&[major | 26], length.to_be_bytes().as_slice()].concat()
             }
         };
         let mut bytes = head(5, entries.len());
@@ -279,21 +284,22 @@ impl Rejection {
                 ]),
             ),
         };
-        let mut response = Response::builder();
+        let mut response = Response::new(body);
+        *response.status_mut() = status;
+        let headers = response.headers_mut();
         if self.format == ErrorFormat::RpcV2Cbor {
-            response = response.header("smithy-protocol", "rpc-v2-cbor");
+            headers.insert("smithy-protocol", HeaderValue::from_static("rpc-v2-cbor"));
         }
         if self.format == ErrorFormat::RestJson {
-            response = response.header("x-amzn-errortype", code);
+            headers.insert("x-amzn-errortype", HeaderValue::from_static(code));
         }
+        headers.insert(CONTENT_TYPE, HeaderValue::from_static(content_type));
+        if let Ok(request_id) = HeaderValue::try_from(request_id) {
+            headers.insert("x-amzn-requestid", request_id.clone());
+            headers.insert("x-amz-request-id", request_id);
+        }
+        headers.insert("x-iam-analyzer-proxy", HeaderValue::from_static("rejected"));
         response
-            .status(status)
-            .header(http::header::CONTENT_TYPE, content_type)
-            .header("x-amzn-requestid", &request_id)
-            .header("x-amz-request-id", &request_id)
-            .header("x-iam-analyzer-proxy", "rejected")
-            .body(body)
-            .expect("static header names and a generated request ID are valid")
     }
 }
 

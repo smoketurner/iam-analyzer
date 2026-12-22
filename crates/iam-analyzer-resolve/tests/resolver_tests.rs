@@ -2,6 +2,13 @@
 //! Every service goes through the same catalog; the S3, DynamoDB and SQS
 //! cases also exercise the entries of `data/overrides.json`.
 
+#![expect(
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_used,
+    reason = "a test helper that panics fails the test"
+)]
+
 use iam_analyzer::Partition;
 use iam_analyzer_resolve::{
     Caller, Catalog, HttpRequest, Method, ResolveError, ResolvedRequest, Resolver,
@@ -15,7 +22,7 @@ fn signed_for(request: HttpRequest, service: &str) -> HttpRequest {
         format!(
             "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20261221/us-east-1/{service}/aws4_request, SignedHeaders=host, Signature=0"
         ),
-    )
+    ).unwrap()
 }
 
 fn signed(method: Method, service: &str, target: &str) -> HttpRequest {
@@ -24,7 +31,8 @@ fn signed(method: Method, service: &str, target: &str) -> HttpRequest {
             method,
             &format!("{service}.us-east-1.amazonaws.com"),
             target,
-        ),
+        )
+        .unwrap(),
         service,
     )
 }
@@ -32,12 +40,14 @@ fn signed(method: Method, service: &str, target: &str) -> HttpRequest {
 fn json(service: &str, target: &str, body: &str) -> HttpRequest {
     signed(Method::POST, service, "/")
         .with_header("X-Amz-Target", target)
+        .unwrap()
         .with_body(body)
 }
 
 fn form(service: &str, path: &str, body: &str) -> HttpRequest {
     signed(Method::POST, service, path)
         .with_header("Content-Type", "application/x-www-form-urlencoded")
+        .unwrap()
         .with_body(body)
 }
 
@@ -94,7 +104,7 @@ fn refused(request: &HttpRequest) -> String {
 
 #[test]
 fn the_catalog_covers_every_model() {
-    let catalog = Catalog::builtin();
+    let catalog = Catalog::builtin().unwrap();
     assert!(catalog.services().len() > 400);
     let operations: usize = catalog
         .services()
@@ -216,20 +226,32 @@ fn s3_list_parameters_become_condition_keys() {
 #[test]
 fn s3_put_object_headers_add_actions() {
     let arn = "arn:aws:s3:::my-bucket/k";
-    let acl = resolve(&s3(Method::PUT, "/my-bucket/k").with_header("x-amz-acl", "public-read"));
+    let acl = resolve(
+        &s3(Method::PUT, "/my-bucket/k")
+            .with_header("x-amz-acl", "public-read")
+            .unwrap(),
+    );
     assert_eq!(
         permissions(&acl),
         [("s3:PutObject", arn), ("s3:PutObjectAcl", arn)]
     );
     assert_eq!(acl.context_key("s3:x-amz-acl"), Some("public-read"));
 
-    let grant = resolve(&s3(Method::PUT, "/my-bucket/k").with_header("x-amz-grant-read", "id=abc"));
+    let grant = resolve(
+        &s3(Method::PUT, "/my-bucket/k")
+            .with_header("x-amz-grant-read", "id=abc")
+            .unwrap(),
+    );
     assert_eq!(
         permissions(&grant),
         [("s3:PutObject", arn), ("s3:PutObjectAcl", arn)]
     );
 
-    let tagging = resolve(&s3(Method::PUT, "/my-bucket/k").with_header("x-amz-tagging", "a=b"));
+    let tagging = resolve(
+        &s3(Method::PUT, "/my-bucket/k")
+            .with_header("x-amz-tagging", "a=b")
+            .unwrap(),
+    );
     assert_eq!(
         permissions(&tagging),
         [("s3:PutObject", arn), ("s3:PutObjectTagging", arn)]
@@ -239,12 +261,18 @@ fn s3_put_object_headers_add_actions() {
     expect(
         &s3(Method::PUT, "/my-bucket/k")
             .with_header("x-amz-meta-owner", "me")
-            .with_header("x-amz-server-side-encryption", "AES256"),
+            .unwrap()
+            .with_header("x-amz-server-side-encryption", "AES256")
+            .unwrap(),
         "PutObject",
         "s3:PutObject",
         arn,
     );
-    refused(&s3(Method::PUT, "/my-bucket/k").with_header("x-amz-object-lock-mode", "GOVERNANCE"));
+    refused(
+        &s3(Method::PUT, "/my-bucket/k")
+            .with_header("x-amz-object-lock-mode", "GOVERNANCE")
+            .unwrap(),
+    );
 }
 
 #[test]
@@ -262,19 +290,27 @@ fn s3_create_bucket_headers_add_actions() {
     };
     let put = || s3(Method::PUT, "/my-bucket");
     assert_eq!(
-        actions(&put().with_header("x-amz-acl", "private")),
+        actions(&put().with_header("x-amz-acl", "private").unwrap()),
         ["s3:CreateBucket"]
     );
     assert_eq!(
-        actions(&put().with_header("x-amz-acl", "public-read")),
+        actions(&put().with_header("x-amz-acl", "public-read").unwrap()),
         ["s3:CreateBucket", "s3:PutBucketAcl"]
     );
     assert_eq!(
-        actions(&put().with_header("x-amz-grant-full-control", "id=abc")),
+        actions(
+            &put()
+                .with_header("x-amz-grant-full-control", "id=abc")
+                .unwrap()
+        ),
         ["s3:CreateBucket", "s3:PutBucketAcl"]
     );
     assert_eq!(
-        actions(&put().with_header("x-amz-bucket-object-lock-enabled", "True")),
+        actions(
+            &put()
+                .with_header("x-amz-bucket-object-lock-enabled", "True")
+                .unwrap()
+        ),
         [
             "s3:CreateBucket",
             "s3:PutBucketObjectLockConfiguration",
@@ -282,11 +318,19 @@ fn s3_create_bucket_headers_add_actions() {
         ]
     );
     assert_eq!(
-        actions(&put().with_header("x-amz-bucket-object-lock-enabled", "false")),
+        actions(
+            &put()
+                .with_header("x-amz-bucket-object-lock-enabled", "false")
+                .unwrap()
+        ),
         ["s3:CreateBucket"]
     );
     assert_eq!(
-        actions(&put().with_header("x-amz-object-ownership", "BucketOwnerEnforced")),
+        actions(
+            &put()
+                .with_header("x-amz-object-ownership", "BucketOwnerEnforced")
+                .unwrap()
+        ),
         ["s3:CreateBucket", "s3:PutBucketOwnershipControls"]
     );
 }
@@ -296,7 +340,8 @@ fn s3_delete_object_bypass_governance() {
     let arn = "arn:aws:s3:::my-bucket/k";
     let bypass = resolve(
         &s3(Method::DELETE, "/my-bucket/k")
-            .with_header("x-amz-bypass-governance-retention", "true"),
+            .with_header("x-amz-bypass-governance-retention", "true")
+            .unwrap(),
     );
     assert_eq!(
         permissions(&bypass),
@@ -307,7 +352,8 @@ fn s3_delete_object_bypass_governance() {
     );
     expect(
         &s3(Method::DELETE, "/my-bucket/k")
-            .with_header("x-amz-bypass-governance-retention", "false"),
+            .with_header("x-amz-bypass-governance-retention", "false")
+            .unwrap(),
         "DeleteObject",
         "s3:DeleteObject",
         arn,
@@ -318,7 +364,9 @@ fn s3_delete_object_bypass_governance() {
 fn s3_a_repeated_acl_header_is_malformed() {
     let request = s3(Method::PUT, "/my-bucket/k")
         .with_header("x-amz-acl", "private")
-        .with_header("x-amz-acl", "public-read");
+        .unwrap()
+        .with_header("x-amz-acl", "public-read")
+        .unwrap();
     assert!(matches!(
         try_resolve(&request),
         Err(ResolveError::Malformed(_))
@@ -348,25 +396,38 @@ fn s3_subresources_are_their_own_operations() {
     );
 }
 
+/// The target of a `CONNECT` request is a host and port, with no path.
+#[test]
+fn s3_request_without_a_path_is_refused() {
+    let request = s3(Method::CONNECT, "s3.us-east-1.amazonaws.com:443");
+    assert_eq!(request.path(), "");
+    refused(&request);
+}
+
 #[test]
 fn s3_requests_that_cannot_be_placed_are_refused() {
     // Not a parameter of any operation on this path.
     refused(&s3(Method::GET, "/my-bucket?bogus=1"));
     refused(&s3(Method::GET, "/my-bucket?list-type=1"));
     // CopyObject: AWS's data names no single action for it.
-    refused(&s3(Method::PUT, "/my-bucket/k").with_header("x-amz-copy-source", "/other/k"));
+    refused(
+        &s3(Method::PUT, "/my-bucket/k")
+            .with_header("x-amz-copy-source", "/other/k")
+            .unwrap(),
+    );
     // The Service Reference lists s3:GetObjectAcl for these requests
     // without saying when it applies.
     refused(
         &s3(Method::GET, "/my-bucket?list-type=2")
-            .with_header("x-amz-optional-object-attributes", "RestoreStatus"),
+            .with_header("x-amz-optional-object-attributes", "RestoreStatus")
+            .unwrap(),
     );
 }
 
 #[test]
 fn s3_virtual_hosted_and_custom_endpoints() {
     let virtual_hosted = signed_for(
-        HttpRequest::new(Method::GET, "my-bucket.s3.us-east-1.amazonaws.com", "/a/b"),
+        HttpRequest::new(Method::GET, "my-bucket.s3.us-east-1.amazonaws.com", "/a/b").unwrap(),
         "s3",
     );
     expect(
@@ -376,13 +437,16 @@ fn s3_virtual_hosted_and_custom_endpoints() {
         "arn:aws:s3:::my-bucket/a/b",
     );
 
-    let other_host = signed_for(HttpRequest::new(Method::GET, "example.com", "/b/k"), "s3");
+    let other_host = signed_for(
+        HttpRequest::new(Method::GET, "example.com", "/b/k").unwrap(),
+        "s3",
+    );
     refused(&other_host);
 
     let caller = Caller::new(Partition::Aws, ACCOUNT);
     let emulator = Resolver::new().with_s3_endpoint_host("localhost:9000");
     let path_style = signed_for(
-        HttpRequest::new(Method::GET, "localhost:9000", "/my-bucket/k"),
+        HttpRequest::new(Method::GET, "localhost:9000", "/my-bucket/k").unwrap(),
         "s3",
     );
     let resolved = emulator.resolve(&path_style, &caller).unwrap();
@@ -391,7 +455,7 @@ fn s3_virtual_hosted_and_custom_endpoints() {
         [("s3:GetObject", "arn:aws:s3:::my-bucket/k")]
     );
     let hosted = signed_for(
-        HttpRequest::new(Method::GET, "my-bucket.localhost:9000", "/k"),
+        HttpRequest::new(Method::GET, "my-bucket.localhost:9000", "/k").unwrap(),
         "s3",
     );
     let resolved = emulator.resolve(&hosted, &caller).unwrap();
