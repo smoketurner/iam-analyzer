@@ -249,10 +249,7 @@ impl EvaluationEngine {
             }
             // See `ResourceMatching` for why there is a second evaluation. An error
             // in the first one is final: a Deny statement might have applied.
-            let as_text = RequestContext {
-                resource_matching: ResourceMatching::WholeText,
-                ..context.clone()
-            };
+            let as_text = context.with_resource_matching(ResourceMatching::WholeText);
             let second = self.evaluate_impl(&as_text, policies)?;
             Ok(match second.decision {
                 Decision::Allow => second,
@@ -438,11 +435,7 @@ impl EvaluationEngine {
             && !user_grant
             && !context.is_root_user()
         {
-            let (has_allow, reasoning) = NamedPolicy::check_allows(
-                &policies.permission_boundaries,
-                context,
-                PolicyType::PermissionBoundary,
-            );
+            let (has_allow, reasoning) = Self::check_boundary(policies, context)?;
             all_reasoning.extend(reasoning);
 
             if !has_allow {
@@ -634,6 +627,7 @@ impl EvaluationEngine {
         let principal_has_boundary =
             has_principal && !context.is_root_user() && !policies.permission_boundaries.is_empty();
 
+        let by_field = context.with_resource_matching(ResourceMatching::Fields);
         let mut first_error = None;
         for (policy_type, applies, named_policies) in checks {
             if !applies {
@@ -642,6 +636,11 @@ impl EvaluationEngine {
             let usage = PolicyUsage {
                 policy_type,
                 principal_has_boundary,
+            };
+            // A boundary explicitly denies only what it matches field by field.
+            let context = match policy_type {
+                PolicyType::PermissionBoundary => &by_field,
+                _ => context,
             };
             match NamedPolicy::check_explicit_deny(named_policies, context, usage) {
                 Ok(Some((policy, sid, reasoning))) => {
@@ -653,6 +652,50 @@ impl EvaluationEngine {
         }
 
         first_error.map_or(Ok(None), Err)
+    }
+
+    /// Check if the permissions boundary allows the request, in either of the ways of
+    /// [`ResourceMatching`], whatever the way of `context`.
+    ///
+    /// The SCPs must allow it in the same way, although they are also checked with
+    /// the other policies.
+    fn check_boundary(
+        policies: &PolicySet,
+        context: &RequestContext,
+    ) -> Result<(bool, Vec<ReasoningStep>)> {
+        let boundaries = &policies.permission_boundaries;
+        let scps = policies
+            .scp_hierarchy
+            .as_ref()
+            .filter(|_| !context.is_management_account && !context.is_service_linked_role);
+        let mut reasoning = Vec::new();
+        for matching in [ResourceMatching::Fields, ResourceMatching::WholeText] {
+            let context = context.with_resource_matching(matching);
+            let (has_allow, steps) =
+                NamedPolicy::check_allows(boundaries, &context, PolicyType::PermissionBoundary);
+            reasoning = steps;
+            if !has_allow {
+                continue;
+            }
+            let usage = PolicyUsage {
+                policy_type: PolicyType::PermissionBoundary,
+                principal_has_boundary: true,
+            };
+            if NamedPolicy::check_explicit_deny(boundaries, &context, usage)?.is_some() {
+                continue;
+            }
+            let scps_allow = match scps {
+                Some(scps) => {
+                    let result = scps.evaluate_scps(&context)?;
+                    result.allowed && !result.explicit_deny
+                }
+                None => true,
+            };
+            if scps_allow {
+                return Ok((true, reasoning));
+            }
+        }
+        Ok((false, reasoning))
     }
 
     /// Check if identity-based policies allow the request.

@@ -2,6 +2,7 @@
 
 use rustc_hash::FxHashMap;
 
+use super::matchers::ResourceMatching;
 use super::principal::{PrincipalArn, PrincipalType};
 
 use super::context_bags::{
@@ -48,7 +49,7 @@ use super::context_bags::{
 #[derive(Debug, Clone)]
 pub struct RequestContext {
     /// How resource patterns are compared with `resource`; the engine tries both ways.
-    pub(crate) resource_matching: super::matchers::ResourceMatching,
+    pub(crate) resource_matching: ResourceMatching,
     /// The IAM action being requested (e.g., "s3:GetObject")
     pub action: String,
     /// The resource ARN being accessed
@@ -285,6 +286,14 @@ impl RequestContext {
             }
         }
         key.to_lowercase()
+    }
+
+    /// The same request, with resource patterns compared in this way.
+    pub(crate) fn with_resource_matching(&self, matching: ResourceMatching) -> Self {
+        Self {
+            resource_matching: matching,
+            ..self.clone()
+        }
     }
 
     /// True if the caller is an IAM user, not a role or a session.
@@ -1140,7 +1149,7 @@ impl RequestContextBuilder {
         }
 
         Ok(RequestContext {
-            resource_matching: super::matchers::ResourceMatching::default(),
+            resource_matching: ResourceMatching::default(),
             action,
             resource,
             principal_arn: self.principal_arn,

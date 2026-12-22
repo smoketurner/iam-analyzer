@@ -594,6 +594,10 @@ impl ActionBlock {
 /// 2. Otherwise evaluate it again with [`ResourceMatching::WholeText`]. If that
 ///    allows it, it is allowed.
 ///
+/// A permissions boundary goes through both steps with the SCPs, apart from the
+/// other policies, which also do so with the SCPs (the `boundary-*` cases). Session, VPC endpoint and resource control
+/// policies cannot be simulated; that they do not is an assumption.
+///
 /// So `arn:aws:logs:*:log-group:app` allows access to that log group in an `Allow`
 /// statement. In a `Deny` statement it takes away only what an equally loose pattern
 /// allows, and not what `*` does.

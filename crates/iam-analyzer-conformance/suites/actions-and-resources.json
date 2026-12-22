@@ -6264,5 +6264,2205 @@
         "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
       }
     }
+  },
+  "boundary-all-identity-all": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-scp-all": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-identity-all": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-scp-all": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-but-loose-identity-all": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-but-loose-scp-all": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-and-denied-identity-all": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-and-denied-scp-all": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-not-loose-identity-all": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "NotResource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-not-loose-scp-all": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "NotResource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-identity-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-scp-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-identity-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-scp-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-but-loose-identity-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-but-loose-scp-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-and-denied-identity-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-and-denied-scp-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-not-loose-identity-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "NotResource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-not-loose-scp-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "NotResource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-identity-all-but-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-scp-all-but-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-identity-all-but-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-scp-all-but-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-but-loose-identity-all-but-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-but-loose-scp-all-but-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-and-denied-identity-all-but-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-and-denied-scp-all-but-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-not-loose-identity-all-but-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "NotResource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-not-loose-scp-all-but-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "NotResource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-identity-loose-and-denied": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-scp-loose-and-denied": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-identity-loose-and-denied": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-scp-loose-and-denied": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-but-loose-identity-loose-and-denied": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-but-loose-scp-loose-and-denied": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-and-denied-identity-loose-and-denied": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-and-denied-scp-loose-and-denied": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-not-loose-identity-loose-and-denied": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "NotResource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-not-loose-scp-loose-and-denied": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "NotResource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-identity-not-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "NotResource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-scp-not-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-identity-not-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "NotResource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-scp-not-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-but-loose-identity-not-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "NotResource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-all-but-loose-scp-not-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-and-denied-identity-not-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "NotResource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-loose-and-denied-scp-not-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-not-loose-identity-not-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "NotResource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "NotResource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "boundary-not-loose-scp-not-loose": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "NotResource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "NotResource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "delete": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
   }
 }
