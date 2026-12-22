@@ -66,7 +66,8 @@ decided is not compared.
 
 It is AWS's answer, but not a live request: "The policy simulator results can differ
 from your live AWS environment." If a recording contradicts the AWS documentation,
-check with a real request before changing the engine.
+the engine follows the documentation and the request gets a `known_difference`, unless
+a second AWS source agrees with the recording. A real request settles it.
 
 It cannot answer these, so they are still checked only against the documentation:
 

@@ -348,6 +348,14 @@ impl ConditionOperator {
         self.kind.is_some_and(BaseOperator::is_negated)
     }
 
+    /// True for a known operator that compares the key's one value: it has no set
+    /// operator, and it is not `Null`, which only asks whether the key exists.
+    pub fn compares_single_value(&self) -> bool {
+        self.kind.is_some_and(|kind| kind != BaseOperator::Null)
+            && !self.for_all_values
+            && !self.for_any_value
+    }
+
     /// True if the operator's values can contain policy variables.
     pub fn supports_variables(&self) -> bool {
         self.kind.is_some_and(BaseOperator::supports_variables)

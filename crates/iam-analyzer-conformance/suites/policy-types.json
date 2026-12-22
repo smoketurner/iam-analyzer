@@ -1100,12 +1100,14 @@
     "requests": {
       "named": {
         "action": "s3:GetObject",
-        "resource": "arn:aws:s3:::b/k"
+        "resource": "arn:aws:s3:::b/k",
+        "known_difference": "The simulator applies a Deny with NotPrincipal to every caller, even one it names along with its account. AWS documents that it denies \"all principals except the principal specified\", so the engine follows the documentation."
       },
       "other": {
         "action": "s3:GetObject",
         "resource": "arn:aws:s3:::b/k",
-        "caller": "arn:aws:iam::111122223333:user/bob"
+        "caller": "arn:aws:iam::111122223333:user/bob",
+        "known_difference": "The simulator applies a Deny with NotPrincipal to every caller, even one it names along with its account. AWS documents that it denies \"all principals except the principal specified\", so the engine follows the documentation."
       }
     }
   },
@@ -1506,7 +1508,8 @@
     "requests": {
       "decrypt": {
         "action": "kms:Decrypt",
-        "resource": "arn:aws:kms:us-east-1:111122223333:key/k"
+        "resource": "arn:aws:kms:us-east-1:111122223333:key/k",
+        "known_difference": "The simulator treats a key policy like any resource-based policy. AWS documents that KMS key policies \"must explicitly allow access for principals\", so the engine follows the documentation."
       }
     }
   },
@@ -1542,7 +1545,8 @@
     "requests": {
       "decrypt": {
         "action": "kms:Decrypt",
-        "resource": "arn:aws:kms:us-east-1:111122223333:key/k"
+        "resource": "arn:aws:kms:us-east-1:111122223333:key/k",
+        "known_difference": "The simulator treats a key policy like any resource-based policy. AWS documents that KMS key policies \"must explicitly allow access for principals\", so the engine follows the documentation."
       }
     }
   },
@@ -1614,7 +1618,8 @@
     "requests": {
       "named": {
         "action": "s3:GetObject",
-        "resource": "arn:aws:s3:::b/k"
+        "resource": "arn:aws:s3:::b/k",
+        "known_difference": "The simulator applies a Deny with NotPrincipal to every caller, even one it names along with its account. AWS documents that it denies \"all principals except the principal specified\", so the engine follows the documentation."
       },
       "other": {
         "action": "s3:GetObject",

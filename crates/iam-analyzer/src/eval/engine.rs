@@ -397,11 +397,26 @@ impl EvaluationEngine {
         let direct_grant =
             !context.is_cross_account && resource_grant == Some(PrincipalGrant::Direct);
 
+        // AWS documents that only for a policy that names the user. Its recorded
+        // decisions (the `resource-policy-names-*-boundary-does-not` cases in
+        // `crates/iam-analyzer-conformance`) are the same when the policy names the
+        // user's account or everyone. They cover IAM users only, so for roles, which
+        // are "limited by an implicit deny in a permissions boundary", nothing changes.
+        // A trust or key policy that names the account only delegates to the identity
+        // policies, which the boundary does limit.
+        let action_lower = context.action.to_lowercase();
+        let must_allow_explicitly =
+            action_lower.starts_with("sts:assumerole") || action_lower.starts_with("kms:");
+        let delegates = must_allow_explicitly && resource_grant == Some(PrincipalGrant::Account);
+        let user_grant =
+            !context.is_cross_account && resource_allow && context.is_iam_user() && !delegates;
+
         // Step 5: Check permission boundaries (if present)
         // Anonymous requests bypass permission boundaries (no principal to attach boundary to)
         if !policies.permission_boundaries.is_empty()
             && !is_anonymous
             && !direct_grant
+            && !user_grant
             && !context.is_root_user()
         {
             let (has_allow, reasoning) = NamedPolicy::check_allows(
@@ -448,7 +463,6 @@ impl EvaluationEngine {
             || context.is_root_user();
         all_reasoning.extend(resource_reasoning);
 
-        let action_lower = context.action.to_lowercase();
         if context.is_cross_account {
             // Special case: federated sts:AssumeRoleWith* actions - trust policy alone
             // grants access. Plain sts:AssumeRole is a standard cross-account action that
@@ -498,8 +512,7 @@ impl EvaluationEngine {
                         all_reasoning,
                     ))
                 }
-            } else if action_lower.starts_with("sts:assumerole") || action_lower.starts_with("kms:")
-            {
+            } else if must_allow_explicitly {
                 // AWS: "IAM role trust policies and KMS key policies are exceptions
                 // to this logic, because they must explicitly allow access for
                 // principals." (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html)

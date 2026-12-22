@@ -31,7 +31,8 @@
         "resource": "arn:aws:s3:::b",
         "context": {
           "s3:max-keys": 5
-        }
+        },
+        "known_difference": "AWS skips a Deny statement whose condition has a value that does not fit its operator. The engine denies on purpose, because the statement might have been meant to apply."
       }
     }
   },
@@ -170,7 +171,8 @@
         "resource": "arn:aws:s3:::b",
         "context": {
           "s3:max-keys": "ten"
-        }
+        },
+        "known_difference": "AWS skips a Deny statement whose condition has a value that does not fit its operator. The engine denies on purpose, because the statement might have been meant to apply."
       }
     }
   },
@@ -208,7 +210,8 @@
           "aws:CurrentTime": {
             "date": "2026-01-01T00:00:00Z"
           }
-        }
+        },
+        "known_difference": "AWS skips a Deny statement whose condition has a value that does not fit its operator. The engine denies on purpose, because the statement might have been meant to apply."
       }
     }
   },
@@ -246,7 +249,8 @@
           "aws:SourceIp": {
             "ip": "10.0.0.1"
           }
-        }
+        },
+        "known_difference": "AWS skips a Deny statement whose condition has a value that does not fit its operator. The engine denies on purpose, because the statement might have been meant to apply."
       }
     }
   },
@@ -282,7 +286,8 @@
         "resource": "arn:aws:s3:::b/k",
         "context": {
           "aws:SecureTransport": true
-        }
+        },
+        "known_difference": "AWS skips a Deny statement whose condition has a value that does not fit its operator. The engine denies on purpose, because the statement might have been meant to apply."
       }
     }
   },

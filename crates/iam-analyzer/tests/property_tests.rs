@@ -725,6 +725,10 @@ proptest! {
     fn negated_operator_is_the_negation_of_its_positive_form(
         (operator, _, policy, request) in Gen::comparison(),
     ) {
+        // AWS's recorded decisions: a request value that is not an ARN makes both
+        // forms of an ARN operator false.
+        let compares_arns = matches!(operator, BaseOperator::ArnNotEquals | BaseOperator::ArnNotLike);
+        prop_assume!(!compares_arns || iam_analyzer::Arn::parse(&request[0]).is_ok());
         if let Some(positive) = operator.positive_counterpart() {
             let request = vec![request[0].clone()];
             prop_assert_eq!(
@@ -748,7 +752,11 @@ proptest! {
             Evaluate::condition(&if_exists, Some(&request), &policy),
             Evaluate::condition(&base, Some(&request), &policy)
         );
-        prop_assert_eq!(Evaluate::condition(&if_exists, None, &policy), Some(true));
+        // AWS's recorded decisions: ForAnyValue is false without the key all the same.
+        prop_assert_eq!(
+            Evaluate::condition(&if_exists, None, &policy),
+            Some(prefix != "ForAnyValue:")
+        );
     }
 
     /// AWS: "The ArnEquals and ArnLike condition operators behave identically",
@@ -794,7 +802,6 @@ proptest! {
         arn in "arn:[aA]:[ab]:[ab]?:[12]?:[aA/:]{0,3}",
     ) {
         prop_assert_eq!(ArnPattern::parse(&pattern).unwrap().matches_str(&arn), pattern == arn);
-        prop_assert_eq!(Glob::new(&pattern).matches_resource_arn(&arn), pattern == arn);
         prop_assert!(ArnPattern::parse(&arn).unwrap().matches_str(&arn));
         prop_assert!(ArnPattern::parse("*").unwrap().matches_str(&arn));
     }
@@ -810,28 +817,18 @@ proptest! {
         );
     }
 
-    /// AWS: "If the * wildcard is the last character of a resource ARN segment, it
-    /// can expand to match beyond the colon boundaries."
-    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html>
+    /// Matching field by field agrees with [`ArnPattern`] on a complete pattern, and
+    /// never matches more than matching the ARN as plain text.
     #[test]
-    fn resource_glob_agrees_with_the_reference_matcher(
-        pattern in "arn(:[ab*?]{0,2}){4}:[ab:*?]{0,4}",
+    fn matching_arn_fields_is_stricter_than_matching_text(
+        pattern in "arn(:[ab*?]{0,2}){0,4}:[ab:*?]{0,4}",
         arn in "arn(:[ab]{1,2}){4}:[ab:]{0,4}",
     ) {
-        let (p, t): (Vec<char>, Vec<char>) = (pattern.chars().collect(), arn.chars().collect());
-        // The resource portion starts after the fifth colon of the pattern.
-        let resource_len = pattern.splitn(6, ':').last().unwrap().chars().count();
-        let crosses = |rest: &[char]| {
-            rest.len() <= resource_len || matches!(rest, ['*', ':', ..])
-        };
         let glob = Glob::new(&pattern);
-        prop_assert_eq!(
-            glob.matches_resource_arn(&arn),
-            ReferenceGlob::matches(&p, &t, &crosses)
-        );
-        // Expanding past colons only ever adds matches.
-        if ArnPattern::parse(&pattern).unwrap().matches_str(&arn) {
-            prop_assert!(glob.matches_resource_arn(&arn));
+        let by_field = glob.matches_arn_fields(&arn);
+        prop_assert!(!by_field || glob.matches(&arn));
+        if let Ok(complete) = ArnPattern::parse(&pattern) {
+            prop_assert_eq!(by_field, complete.matches_str(&arn));
         }
     }
 

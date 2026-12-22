@@ -89,6 +89,8 @@ impl PolicyValue {
 pub struct ConditionEvaluator;
 
 impl ConditionEvaluator {
+    const NANOS_PER_SECOND: i128 = 1_000_000_000;
+
     /// Evaluate a single condition.
     ///
     /// # Arguments
@@ -128,9 +130,15 @@ impl ConditionEvaluator {
             return Self::evaluate_null(context_values, policy_values);
         }
 
-        // Handle IfExists modifier
-        if parsed.if_exists && context_values.is_none() {
-            return Ok(true); // Condition is satisfied if key doesn't exist with IfExists
+        // AWS: "If the key is not present, evaluate the condition element as true."
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html
+        // ForAnyValue is an exception, so it falls through to the next rule. AWS
+        // documents "if the context key is not present in the request, the policy
+        // evaluates as No match" for it, but not for the two combined. That is AWS's
+        // recorded decisions: the `ForAnyValue-*IfExists*` cases in
+        // `crates/iam-analyzer-conformance`.
+        if parsed.if_exists && !parsed.for_any_value && context_values.is_none() {
+            return Ok(true);
         }
 
         // Key absent, no IfExists. AWS: "If the policy condition requires that
@@ -152,6 +160,25 @@ impl ConditionEvaluator {
                 });
             }
         };
+
+        // Not covered by the AWS documentation: a request value that is not an ARN.
+        // AWS's recorded decisions (the `*-not-an-arn` cases in
+        // `crates/iam-analyzer-conformance`) are that one such value makes an ARN
+        // condition false, negated or not, whatever the set operator.
+        if matches!(
+            parsed.kind,
+            Some(
+                BaseOperator::ArnEquals
+                    | BaseOperator::ArnLike
+                    | BaseOperator::ArnNotEquals
+                    | BaseOperator::ArnNotLike
+            )
+        ) && context_values
+            .iter()
+            .any(|value| crate::arn::Arn::parse(value).is_err())
+        {
+            return Ok(false);
+        }
 
         // Handle set operators
         if parsed.for_all_values {
@@ -398,7 +425,7 @@ impl ConditionEvaluator {
             }
             Op::ArnNotEquals | Op::ArnNotLike => match crate::arn::Arn::parse(context_val) {
                 Ok(arn) => Ok(policy.glob().matches_arn(&arn).is_none_or(|m| !m)),
-                Err(_) => Ok(true),
+                Err(_) => Ok(false),
             },
 
             // Handled by `evaluate_null` before any comparison.
@@ -426,15 +453,15 @@ impl ConditionEvaluator {
         Ok(cmp(ctx, policy))
     }
 
-    /// Parse a Date condition value to epoch seconds.
+    /// Parse a Date condition value to nanoseconds since the epoch.
     ///
     /// AWS: date/time values must use "one of the W3C implementations of the ISO
     /// 8601 date formats" or epoch (UNIX) time. An integer is read as epoch
     /// seconds; anything else must be exactly one of the W3C profile's forms (see
     /// [`Self::parse_w3c_datetime`]).
-    fn parse_date_to_epoch(s: &str) -> Result<i64> {
+    fn parse_date_to_epoch(s: &str) -> Result<i128> {
         if let Ok(epoch) = s.parse::<i64>() {
-            return Ok(epoch);
+            return Ok(i128::from(epoch) * Self::NANOS_PER_SECOND);
         }
         Self::parse_w3c_datetime(s).ok_or_else(|| Error::InvalidConditionValue {
             operator: "Date".to_string(),
@@ -447,7 +474,7 @@ impl ConditionEvaluator {
     }
 
     /// Parse a date in the W3C profile of ISO 8601
-    /// (<https://www.w3.org/TR/NOTE-datetime>) to epoch seconds.
+    /// (<https://www.w3.org/TR/NOTE-datetime>) to nanoseconds since the epoch.
     ///
     /// The profile allows exactly these forms, with exactly this punctuation:
     ///
@@ -465,9 +492,11 @@ impl ConditionEvaluator {
     /// start of that period in UTC. A bare `YYYY` never reaches this function,
     /// since [`Self::parse_date_to_epoch`] reads integers as epoch seconds first.
     ///
-    /// Comparisons are to the second: a fraction of a second is dropped, which
-    /// rounds toward the earlier second.
-    fn parse_w3c_datetime(s: &str) -> Option<i64> {
+    /// A fraction of a second counts. AWS does not document this; it is AWS's
+    /// recorded decisions, the `Date-fraction*` cases in
+    /// `crates/iam-analyzer-conformance`. Digits past the ninth are dropped, which
+    /// is an assumption.
+    fn parse_w3c_datetime(s: &str) -> Option<i128> {
         let b = s.as_bytes();
         let digits = |start: usize, len: usize| -> Option<i64> {
             let field = b.get(start..start + len)?;
@@ -505,7 +534,7 @@ impl ConditionEvaluator {
         let midnight = i64::from(days) * 86_400;
         // YYYY, YYYY-MM and YYYY-MM-DD end here; anything longer has a time
         if matches!(b.len(), 4 | 7 | 10) {
-            return Some(midnight);
+            return Some(i128::from(midnight) * Self::NANOS_PER_SECOND);
         }
 
         expect(10, b'T')?;
@@ -514,6 +543,7 @@ impl ConditionEvaluator {
         let minute = digits(14, 2)?;
         let mut at = 16;
         let mut second = 0;
+        let mut nanos = 0;
         if b.get(at) == Some(&b':') {
             second = digits(17, 2)?;
             at = 19;
@@ -525,6 +555,8 @@ impl ConditionEvaluator {
                 if fraction == 0 {
                     return None;
                 }
+                let kept = fraction.min(9);
+                nanos = digits(at + 1, kept)? * 10_i64.pow(9 - u32::try_from(kept).ok()?);
                 at += 1 + fraction;
             }
         }
@@ -545,13 +577,14 @@ impl ConditionEvaluator {
             _ => return None,
         };
 
-        Some(midnight + hour * 3_600 + minute * 60 + second - offset)
+        let seconds = midnight + hour * 3_600 + minute * 60 + second - offset;
+        Some(i128::from(seconds) * Self::NANOS_PER_SECOND + i128::from(nanos))
     }
 
     /// Compare two date values.
     fn compare_date<F>(context_val: &str, policy_val: &str, cmp: F) -> Result<bool>
     where
-        F: Fn(i64, i64) -> bool,
+        F: Fn(i128, i128) -> bool,
     {
         let ctx = Self::parse_date_to_epoch(context_val)?;
         let policy = Self::parse_date_to_epoch(policy_val)?;
@@ -751,17 +784,17 @@ mod tests {
 
     #[test]
     fn test_date_with_fractional_seconds() {
-        // Fractional seconds should be truncated
         let ctx = vec!["2024-01-15T10:30:00.123Z".to_string()];
         let policy = vec!["2024-01-15T10:30:00Z".to_string()];
-        assert!(ConditionEvaluator::evaluate("DateEquals", Some(&ctx), &policy).unwrap());
+        assert!(!ConditionEvaluator::evaluate("DateEquals", Some(&ctx), &policy).unwrap());
+        assert!(ConditionEvaluator::evaluate("DateGreaterThan", Some(&ctx), &policy).unwrap());
     }
 
     #[test]
     fn test_date_with_fractional_seconds_and_timezone() {
         // Both fractional seconds and timezone offset
         let ctx = vec!["2024-01-15T15:30:00.999+05:00".to_string()];
-        let policy = vec!["2024-01-15T10:30:00Z".to_string()];
+        let policy = vec!["2024-01-15T10:30:00.999Z".to_string()];
         assert!(ConditionEvaluator::evaluate("DateEquals", Some(&ctx), &policy).unwrap());
     }
 
@@ -963,9 +996,9 @@ mod tests {
     fn test_for_any_value_with_if_exists() {
         // Combined modifiers
         let policy = vec!["a".to_string()];
-        // Missing key with IfExists should return true
+        // A missing key does not match ForAnyValue, even with IfExists
         assert!(
-            ConditionEvaluator::evaluate("ForAnyValue:StringEqualsIfExists", None, &policy)
+            !ConditionEvaluator::evaluate("ForAnyValue:StringEqualsIfExists", None, &policy)
                 .unwrap()
         );
     }
@@ -1530,10 +1563,11 @@ mod tests {
             "StringNotEquals",
             "StringNotLike",
             "StringNotEqualsIgnoreCase",
-            "ArnNotEquals",
-            "ArnNotLike",
         ] {
             assert!(eval(op, &["${aws:PrincipalTag/team}"], only_null), "{op}");
+        }
+        for op in ["ArnNotEquals", "ArnNotLike"] {
+            assert!(eval(op, &["arn:aws:s3:::b"], only_null), "{op}");
         }
 
         // Alongside other values, a null value is just one that never matches
@@ -1578,7 +1612,7 @@ mod tests {
             ("2024-01-15T10:30:00-00:00", Some(1_705_314_600)),
             ("2024-01-15T10:30:00+23:59", Some(1_705_228_260)),
             ("9999-12-31T23:59:59Z", Some(253_402_300_799)),
-            // YYYY-MM-DDThh:mm:ss.sTZD: the fraction rounds to the earlier second
+            // YYYY-MM-DDThh:mm:ss.sTZD
             ("2024-01-15T10:30:00.5Z", Some(1_705_314_600)),
             ("2024-01-15T10:30:00.9999999999Z", Some(1_705_314_600)),
             ("1997-07-16T19:20:30.45+01:00", Some(869_077_230)),
@@ -1619,10 +1653,30 @@ mod tests {
             ("", None),
         ];
         for (input, expected) in cases {
+            // The table lists whole seconds; fractions are checked below.
             assert_eq!(
-                ConditionEvaluator::parse_date_to_epoch(input).ok(),
-                *expected,
+                ConditionEvaluator::parse_date_to_epoch(input)
+                    .ok()
+                    .map(|nanos| nanos.div_euclid(ConditionEvaluator::NANOS_PER_SECOND)),
+                expected.map(i128::from),
                 "{input:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_date_fraction_counts() {
+        for (input, nanos) in [
+            ("1970-01-01T00:00:01.5Z", 1_500_000_000),
+            ("1970-01-01T00:00:01.500Z", 1_500_000_000),
+            ("1970-01-01T00:00:01.0000000019Z", 1_000_000_001),
+            ("1969-12-31T23:59:59.5Z", -500_000_000),
+            ("1", 1_000_000_000),
+        ] {
+            assert_eq!(
+                ConditionEvaluator::parse_date_to_epoch(input).unwrap(),
+                nanos,
+                "{input}"
             );
         }
     }

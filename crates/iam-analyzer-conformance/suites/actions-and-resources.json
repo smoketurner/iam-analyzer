@@ -468,7 +468,7 @@
     }
   },
   "incomplete-service": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
     "policies": {
       "identity": [
         {
@@ -491,7 +491,7 @@
     }
   },
   "incomplete-region": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
     "policies": {
       "identity": [
         {
@@ -514,7 +514,7 @@
     }
   },
   "incomplete-other-region": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
     "policies": {
       "identity": [
         {
@@ -537,7 +537,7 @@
     }
   },
   "incomplete-account": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
     "policies": {
       "identity": [
         {
@@ -560,7 +560,7 @@
     }
   },
   "incomplete-other-service": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
     "policies": {
       "identity": [
         {
@@ -583,7 +583,7 @@
     }
   },
   "incomplete-inner-star": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
     "policies": {
       "identity": [
         {
@@ -606,7 +606,7 @@
     }
   },
   "incomplete-partition": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
     "policies": {
       "identity": [
         {
@@ -629,7 +629,7 @@
     }
   },
   "incomplete-not-resource": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
     "policies": {
       "identity": [
         {
@@ -656,7 +656,7 @@
     }
   },
   "incomplete-in-boundary": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Not stated for boundaries.",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Not stated for boundaries. The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
     "policies": {
       "identity": [
         {
@@ -689,7 +689,7 @@
     }
   },
   "incomplete-in-scp": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Not stated for SCPs.",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Not stated for SCPs. The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
     "policies": {
       "identity": [
         {
@@ -738,7 +738,7 @@
     }
   },
   "incomplete-in-resource-policy": {
-    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Not stated for resource-based policies.",
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Not stated for resource-based policies. The recordings and IAM Access Analyzer (MISSING_ARN_FIELD) contradict this, and the engine follows them.",
     "policies": {
       "identity": [
         {
@@ -768,6 +768,1793 @@
     },
     "requests": {
       "queue": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "question-mark-past-colon": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated for ?.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-east-1?111122223333:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "queue": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "star-without-arn-prefix": {
+    "source": "Not covered by the AWS documentation: a pattern that is not an ARN.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "a*:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "queue": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-segment-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-segment-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-not-last-character-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*3:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-not-last-character-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*3:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-partition-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:*:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-partition-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:*:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-two-stars-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:*:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-two-stars-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:*:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-segment-prefix-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:us-*:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-segment-prefix-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:logs:us-*:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-question-mark-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-east-1?111122223333:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-question-mark-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-east-1?111122223333:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-five-fields-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:*3:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-five-fields-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:*3:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-five-fields-star-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:*:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-five-fields-star-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:*:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-inner-star-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:*q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-inner-star-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:*q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-trailing-star-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-trailing-star-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-incomplete-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-incomplete-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:sqs"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-within-segments-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-*-1:*:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-within-segments-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-*-1:*:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-object-key-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3:::b/*/test/*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/1:2/test/3"
+      }
+    }
+  },
+  "colon-object-key-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:s3:::b/*/test/*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/1:2/test/3"
+      }
+    }
+  },
+  "colon-no-arn-prefix-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "a*:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-no-arn-prefix-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "a*:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-question-mark-in-resource-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:us-east-1:111122223333:log-group?app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-question-mark-in-resource-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:logs:us-east-1:111122223333:log-group?app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-exact-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-exact-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-east-1:111122223333:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-not-resource-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "NotResource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-not-resource-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "NotResource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-not-resource-allow-not-last-character": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "NotResource": "arn:aws:logs:*3:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-not-resource-deny-not-last-character": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "NotResource": "arn:aws:logs:*3:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-not-resource-deny-within-segments": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "NotResource": "arn:aws:logs:*:*:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-boundary-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-boundary-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:logs:*:log-group:app"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-scp-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-scp-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              },
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "arn:aws:logs:*:log-group:app"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "colon-resource-policy-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:sqs:*3:q*:*",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            }
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q:x"
+      }
+    }
+  },
+  "colon-resource-policy-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "Action": "*",
+            "Resource": "arn:aws:sqs:*:q:*",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            }
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q:x"
+      }
+    }
+  },
+  "colon-arn-star-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-arn-star-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-service-star-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:s*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-service-star-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-partition-star-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-partition-star-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-account-star-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-east-1:1111*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-account-star-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-east-1:1111*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-region-star-empty-rest-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-east-1*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-region-star-empty-rest-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-east-1*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-star-star-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:*:*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-star-star-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:*:*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-trailing-star-then-question-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-*?"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-trailing-star-then-question-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-*?"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-a-star-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "a*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-a-star-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "a*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-double-star-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "**"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-double-star-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "**"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-trailing-question-marks-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-east-1:?"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-trailing-question-marks-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-east-1:?"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-star-colon-q-star-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:*:q*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "colon-star-colon-q-star-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\" Not stated: whether that differs between Allow and Deny.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:*:q*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
         "action": "sqs:SendMessage",
         "resource": "arn:aws:sqs:us-east-1:111122223333:q"
       }

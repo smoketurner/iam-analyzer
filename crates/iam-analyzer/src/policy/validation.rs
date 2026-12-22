@@ -187,6 +187,27 @@ impl Statement {
             });
         }
 
+        // Warn about an incomplete ARN, which matches as written and so matches
+        // nothing. One with a wildcard or a variable can still match. IAM Access
+        // Analyzer reports MISSING_ARN_FIELD: "Resource ARNs must include at least 6
+        // fields".
+        let resources = [&self.resource, &self.not_resource];
+        for arn in resources.into_iter().flatten().flat_map(|r| r.to_vec()) {
+            if arn.starts_with("arn:")
+                && arn.split(':').count() < 6
+                && !arn.contains(['*', '?', '$'])
+            {
+                issues.push(ValidationIssue {
+                    severity: Severity::Warning,
+                    location: location.to_string(),
+                    message: format!(
+                        "Incomplete ARN '{arn}' matches no resource. An ARN needs six fields \
+                         (arn:partition:service:region:account:resource)."
+                    ),
+                });
+            }
+        }
+
         // Warn about NotPrincipal usage
         if self.not_principal.is_some() {
             issues.push(ValidationIssue {

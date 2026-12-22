@@ -27,6 +27,18 @@ pub enum ContextType {
 }
 
 impl ContextType {
+    /// True for a type that holds a list of values.
+    pub fn is_list(self) -> bool {
+        match self {
+            Self::StringList
+            | Self::NumericList
+            | Self::BooleanList
+            | Self::IpList
+            | Self::DateList => true,
+            Self::String | Self::Numeric | Self::Boolean | Self::Ip | Self::Date => false,
+        }
+    }
+
     /// The name in the API.
     pub fn as_str(self) -> &'static str {
         match self {
@@ -218,7 +230,7 @@ impl Simulation {
         if let Some(owner) = &self.resource_owner {
             builder = builder.resource_account(owner);
         }
-        for ContextEntry { key, values, .. } in &self.context {
+        for ContextEntry { key, kind, values } in &self.context {
             // Tags have their own builder methods, which record the tag's name.
             let tag = key.split_once('/').zip(values.first());
             builder = match tag.map(|((p, name), value)| (p.to_lowercase(), name, value)) {
@@ -229,7 +241,10 @@ impl Simulation {
                     builder.resource_tag(name, value)
                 }
                 Some((p, name, value)) if p == "aws:requesttag" => builder.request_tag(name, value),
-                _ => builder.context_key_multi(key, values.clone()),
+                _ if kind.is_list() => builder.context_key_multi(key, values.clone()),
+                _ => values
+                    .iter()
+                    .fold(builder, |builder, value| builder.context_key(key, value)),
             };
         }
         builder.build().map_err(|e| e.to_string())

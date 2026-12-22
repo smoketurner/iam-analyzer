@@ -47,9 +47,15 @@ enum Segment<'a> {
 /// What a segment resolves to.
 enum Resolved<'a> {
     /// Policy text: `*` and `?` keep their wildcard meaning.
-    Pattern(std::borrow::Cow<'a, str>),
-    /// A special character from `${*}`, `${?}` or `${$}`: never a wildcard.
-    Literal(&'static str),
+    Pattern(&'a str),
+    /// The value of a variable, its default, or a special character from `${*}`,
+    /// `${?}` or `${$}`: never a wildcard.
+    ///
+    /// AWS documents this only for the special characters. For the others it is
+    /// AWS's recorded decisions: the `variable-value-has-wildcard*` and
+    /// `variable-default-has-wildcard` cases in `crates/iam-analyzer-conformance`.
+    /// Otherwise a principal tagged `team=*` would match every team's resources.
+    Literal(std::borrow::Cow<'a, str>),
     /// A variable with no value and no default, kept as written.
     Unresolved(&'a str),
 }
@@ -123,15 +129,15 @@ impl<'a> Resolved<'a> {
         Segment::parse(input)
             .into_iter()
             .map(|segment| match segment {
-                Segment::Text(text) => Resolved::Pattern(text.into()),
+                Segment::Text(text) => Resolved::Pattern(text),
                 Segment::Variable { name, default, raw } => match name {
-                    "*" => Resolved::Literal("*"),
-                    "?" => Resolved::Literal("?"),
-                    "$" => Resolved::Literal("$"),
+                    "*" => Resolved::Literal("*".into()),
+                    "?" => Resolved::Literal("?".into()),
+                    "$" => Resolved::Literal("$".into()),
                     _ => match context.variable_value(name) {
-                        Some(value) => Resolved::Pattern(value.into()),
+                        Some(value) => Resolved::Literal(value.into()),
                         None => match default {
-                            Some(default) => Resolved::Pattern(default.into()),
+                            Some(default) => Resolved::Literal(default.into()),
                             None => Resolved::Unresolved(raw),
                         },
                     },
@@ -149,7 +155,7 @@ impl RequestContext {
     /// are otherwise kept as written.
     ///
     /// This is for display. To evaluate a policy string, use
-    /// [`PolicyValue::resolve`], which keeps `${*}` and `${?}` literal in
+    /// [`PolicyValue::resolve`], which keeps substituted values literal in
     /// patterns and reports variables with no value.
     ///
     /// # Examples
@@ -174,8 +180,8 @@ impl RequestContext {
         let mut result = String::with_capacity(input.len());
         for resolved in Resolved::segments(input, self) {
             match resolved {
-                Resolved::Pattern(text) => result.push_str(&text),
-                Resolved::Literal(text) | Resolved::Unresolved(text) => result.push_str(text),
+                Resolved::Literal(text) => result.push_str(&text),
+                Resolved::Pattern(text) | Resolved::Unresolved(text) => result.push_str(text),
             }
         }
         result
@@ -227,7 +233,8 @@ impl PolicyValue {
     ///
     /// Otherwise returns the value as text, for exact comparisons and display, and
     /// as a [`Glob`] for patterns (`Resource`, `StringLike`, `ArnLike`), in which
-    /// `${*}` and `${?}` match only a literal `*` and `?`.
+    /// a `*` or `?` from `${*}`, `${?}` or the value of a variable matches only
+    /// itself.
     ///
     /// # Examples
     ///
@@ -254,12 +261,12 @@ impl PolicyValue {
         for resolved in Resolved::segments(input, context) {
             match resolved {
                 Resolved::Pattern(value) => {
-                    text.push_str(&value);
-                    glob.push_pattern(&value);
+                    text.push_str(value);
+                    glob.push_pattern(value);
                 }
                 Resolved::Literal(value) => {
-                    text.push_str(value);
-                    glob.push_literal(value);
+                    text.push_str(&value);
+                    glob.push_literal(&value);
                 }
                 Resolved::Unresolved(_) => return None,
             }
@@ -570,9 +577,11 @@ mod tests {
     }
 
     #[test]
-    fn test_default_wildcards_are_patterns() {
+    fn test_default_wildcards_are_literal() {
         let ctx = make_context();
-        assert!(pattern_of("${aws:PrincipalTag/team, 'team-*'}", &ctx).matches("team-anything"));
+        let pattern = pattern_of("${aws:PrincipalTag/team, 'team-*'}", &ctx);
+        assert!(pattern.matches("team-*"));
+        assert!(!pattern.matches("team-anything"));
     }
 
     #[test]

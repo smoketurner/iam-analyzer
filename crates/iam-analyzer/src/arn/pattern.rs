@@ -279,49 +279,12 @@ impl Glob {
         }))
     }
 
-    /// Complete an incomplete ARN from a `Resource` or `NotResource` element of
-    /// an identity-based policy. Anything else is left as it is.
+    /// Match this pattern against an ARN field by field, so that wildcards in the
+    /// first five fields do not match a colon. A `*` that ends the pattern also
+    /// stands for any fields missing after it. The resource field is the rest of the
+    /// ARN, colons included.
     ///
-    /// AWS: "When you specify an incomplete ARN (one with fewer than the standard
-    /// six fields) in an identity-based policy, AWS automatically completes the
-    /// ARN by adding wildcard characters (*) to all missing fields. For example,
-    /// specifying arn:aws:sqs is equivalent to arn:aws:sqs:*:*:*".
-    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html>
-    ///
-    /// AWS documents this for identity-based policies only.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use iam_analyzer::arn::pattern::Glob;
-    ///
-    /// let mut glob = Glob::new("arn:aws:sqs");
-    /// glob.complete_arn();
-    /// assert_eq!(glob, Glob::new("arn:aws:sqs:*:*:*"));
-    /// ```
-    pub fn complete_arn(&mut self) {
-        if !self.tokens.starts_with(Glob::new("arn:").tokens()) {
-            return;
-        }
-        for _ in self.splitn_colon(6).len()..6 {
-            self.push_pattern(":*");
-        }
-    }
-
-    /// Match this pattern, taken from a `Resource` or `NotResource` element,
-    /// against an ARN.
-    ///
-    /// AWS: "You can use wildcard characters (`*` and `?`) within the individual
-    /// segments of an ARN (the parts separated by colons)" and "If the `*`
-    /// wildcard is the last character of a resource ARN segment, it can expand to
-    /// match beyond the colon boundaries."
-    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html>
-    ///
-    /// So in the first five segments `?` and a `*` inside a segment stay within
-    /// it, and a `*` that ends the segment can also match colons. The resource
-    /// portion is everything after the fifth colon, and may contain colons, which
-    /// its wildcards match. This differs from [`Glob::matches_arn`], for the ARN
-    /// condition operators, where each component "is checked separately".
+    /// If `arn` does not have six fields, it is compared as plain text.
     ///
     /// # Examples
     ///
@@ -329,54 +292,25 @@ impl Glob {
     /// use iam_analyzer::arn::pattern::Glob;
     ///
     /// let arn = "arn:aws:logs:us-east-1:111122223333:log-group:app";
-    /// assert!(Glob::new("arn:aws:logs:*:log-group:app").matches_resource_arn(arn));
-    /// assert!(!Glob::new("arn:aws:logs:*1:log-group:app").matches_resource_arn(arn));
+    /// assert!(Glob::new("arn:aws:logs:*:*:log-group:app").matches_arn_fields(arn));
+    /// assert!(Glob::new("arn:aws:logs:us-*").matches_arn_fields(arn));
+    /// assert!(!Glob::new("arn:aws:logs:*:log-group:app").matches_arn_fields(arn));
+    /// assert!(!Glob::new("arn:aws:logs").matches_arn_fields(arn));
     /// ```
-    pub fn matches_resource_arn(&self, arn: &str) -> bool {
-        let tokens = &self.tokens;
-        // Whether the wildcard at each position can match a colon.
-        let mut colons = 0;
-        let crosses_colon: Vec<bool> = tokens
-            .iter()
-            .enumerate()
-            .map(|(i, token)| {
-                if *token == GlobToken::Char(':') {
-                    colons += 1;
-                }
-                let ends_segment = matches!(tokens.get(i + 1), None | Some(GlobToken::Char(':')));
-                colons >= 5 || (*token == GlobToken::AnyMany && ends_segment)
+    pub fn matches_arn_fields(&self, arn: &str) -> bool {
+        let fields: Vec<&str> = arn.splitn(6, ':').collect();
+        if fields.len() < 6 {
+            return self.matches(arn);
+        }
+        let mut parts = self.splitn_colon(6);
+        if self.tokens.last() == Some(&GlobToken::AnyMany) {
+            parts.resize(6, &[GlobToken::AnyMany]);
+        }
+        parts.len() == 6
+            && parts.iter().zip(fields).all(|(pattern, field)| {
+                let text: Vec<char> = field.chars().collect();
+                Self::match_tokens(pattern, &text)
             })
-            .collect();
-
-        // `reachable[i]`: the text read so far can match the first `i` tokens.
-        // Backtracking to the last `*` only, as `match_tokens` does, is not enough
-        // here, because that `*` may be one that cannot cross a colon.
-        let mut reachable = vec![false; tokens.len() + 1];
-        reachable[0] = true;
-        Self::skip_stars(tokens, &mut reachable);
-        for c in arn.chars() {
-            let mut next = vec![false; tokens.len() + 1];
-            for (i, token) in tokens.iter().enumerate().filter(|(i, _)| reachable[*i]) {
-                let wildcard_matches = c != ':' || crosses_colon[i];
-                match token {
-                    GlobToken::Char(expected) => next[i + 1] |= *expected == c,
-                    GlobToken::AnyOne => next[i + 1] |= wildcard_matches,
-                    GlobToken::AnyMany => next[i] |= wildcard_matches,
-                }
-            }
-            Self::skip_stars(tokens, &mut next);
-            reachable = next;
-        }
-        reachable[tokens.len()]
-    }
-
-    /// Let every reachable `*` match nothing, for [`Glob::matches_resource_arn`].
-    fn skip_stars(tokens: &[GlobToken], reachable: &mut [bool]) {
-        for (i, token) in tokens.iter().enumerate() {
-            if reachable[i] && *token == GlobToken::AnyMany {
-                reachable[i + 1] = true;
-            }
-        }
     }
 
     /// Iterative two-pointer glob matcher.

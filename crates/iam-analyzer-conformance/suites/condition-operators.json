@@ -1222,7 +1222,7 @@
     }
   },
   "Date-fraction": {
-    "source": "Unclear in the AWS documentation: whether a fraction of a second counts. The engine drops it.",
+    "source": "Unclear in the AWS documentation: whether a fraction of a second counts.",
     "policies": {
       "identity": [
         {
@@ -2858,6 +2858,693 @@
           "aws:TagKeys": [
             "y",
             "z"
+          ]
+        }
+      }
+    }
+  },
+  "Date-fraction-DateGreaterThan": {
+    "source": "Unclear in the AWS documentation: whether a fraction of a second counts.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "DateGreaterThan": {
+                  "aws:CurrentTime": "2026-01-01T00:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "half-second": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:00.5Z"
+          }
+        }
+      }
+    }
+  },
+  "Date-fraction-DateLessThan": {
+    "source": "Unclear in the AWS documentation: whether a fraction of a second counts.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "DateLessThan": {
+                  "aws:CurrentTime": "2026-01-01T00:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "half-second": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:00.5Z"
+          }
+        }
+      }
+    }
+  },
+  "Date-fraction-DateNotEquals": {
+    "source": "Unclear in the AWS documentation: whether a fraction of a second counts.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "DateNotEquals": {
+                  "aws:CurrentTime": "2026-01-01T00:00:00Z"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "half-second": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:00.5Z"
+          }
+        }
+      }
+    }
+  },
+  "Date-fraction-in-policy": {
+    "source": "Unclear in the AWS documentation: whether a fraction of a second counts.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "DateEquals": {
+                  "aws:CurrentTime": "2026-01-01T00:00:00.5Z"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "half-second": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:00.5Z"
+          }
+        }
+      },
+      "half-second-more-digits": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:00.500Z"
+          }
+        }
+      },
+      "whole-second": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:00Z"
+          }
+        }
+      }
+    }
+  },
+  "ForAnyValue-StringNotEqualsIfExists-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"If the key is not present, evaluate the condition element as true.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAnyValue:StringNotEqualsIfExists": {
+                  "aws:TagKeys": "a"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      },
+      "match": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      },
+      "other": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "b"
+          ]
+        }
+      }
+    }
+  },
+  "ForAllValues-StringEqualsIfExists-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"If the key is not present, evaluate the condition element as true.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAllValues:StringEqualsIfExists": {
+                  "aws:TagKeys": "a"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      },
+      "match": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      },
+      "other": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "b"
+          ]
+        }
+      }
+    }
+  },
+  "ForAnyValue-StringEqualsIfExists-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html \"If the key is not present, evaluate the condition element as true.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAnyValue:StringEqualsIfExists": {
+                  "aws:TagKeys": "a"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      },
+      "match": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      },
+      "other": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "b"
+          ]
+        }
+      }
+    }
+  },
+  "list-without-set-operator-StringEqualsIfExists": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html \"Multivalued context keys require a condition set operator.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringEqualsIfExists": {
+                  "aws:TagKeys": "a"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      },
+      "subset": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      }
+    }
+  },
+  "list-without-set-operator-StringLike": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html \"Multivalued context keys require a condition set operator.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringLike": {
+                  "aws:TagKeys": "a"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "absent": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1"
+      },
+      "subset": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      }
+    }
+  },
+  "list-without-set-operator-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html \"Multivalued context keys require a condition set operator.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:TagKeys": "a"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "subset": {
+        "action": "ec2:CreateTags",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+        "context": {
+          "aws:TagKeys": [
+            "a"
+          ]
+        }
+      }
+    }
+  },
+  "ArnNotLike-policy-value-not-an-arn": {
+    "source": "Not covered by the AWS documentation: an ARN operator and a value that is not an ARN.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ArnNotLike": {
+                  "aws:SourceArn": "topic-a"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "arn": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:us-east-1:111122223333:topic-a"
+        }
+      },
+      "not-an-arn": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "topic-b"
+        }
+      }
+    }
+  },
+  "ArnNotLike-second-policy-value-not-an-arn": {
+    "source": "Not covered by the AWS documentation: an ARN operator and a value that is not an ARN.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ArnNotLike": {
+                  "aws:SourceArn": [
+                    "arn:aws:sns:us-east-1:111122223333:topic-z",
+                    "topic-a"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "arn": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "arn:aws:sns:us-east-1:111122223333:topic-a"
+        }
+      }
+    }
+  },
+  "ArnNotLike-deny-not-an-arn": {
+    "source": "Not covered by the AWS documentation: an ARN operator and a value that is not an ARN.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ArnNotLike": {
+                  "aws:SourceArn": "arn:aws:sns:*:*:*"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "not-an-arn": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": "topic-a"
+        }
+      }
+    }
+  },
+  "ForAllValues-ArnNotLike-not-an-arn": {
+    "source": "Not covered by the AWS documentation: an ARN operator and a value that is not an ARN.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAllValues:ArnNotLike": {
+                  "aws:SourceArn": "arn:aws:sns:*:*:*"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "not-an-arn": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": [
+            "topic-a"
+          ]
+        }
+      },
+      "mixed": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": [
+            "topic-a",
+            "arn:aws:sqs:us-east-1:111122223333:q"
+          ]
+        }
+      }
+    }
+  },
+  "ForAnyValue-ArnNotLike-not-an-arn": {
+    "source": "Not covered by the AWS documentation: an ARN operator and a value that is not an ARN.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAnyValue:ArnNotLike": {
+                  "aws:SourceArn": "arn:aws:sns:*:*:*"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "not-an-arn": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": [
+            "topic-a"
+          ]
+        }
+      },
+      "mixed": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": [
+            "topic-a",
+            "arn:aws:sqs:us-east-1:111122223333:q"
+          ]
+        }
+      }
+    }
+  },
+  "ForAllValues-ArnLike-not-an-arn": {
+    "source": "Not covered by the AWS documentation: an ARN operator and a value that is not an ARN.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAllValues:ArnLike": {
+                  "aws:SourceArn": "arn:aws:sqs:*:*:*"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "mixed": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": [
+            "topic-a",
+            "arn:aws:sqs:us-east-1:111122223333:q"
+          ]
+        }
+      },
+      "mixed-arn-first": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": [
+            "arn:aws:sqs:us-east-1:111122223333:q",
+            "topic-a"
+          ]
+        }
+      }
+    }
+  },
+  "ForAnyValue-ArnLike-not-an-arn": {
+    "source": "Not covered by the AWS documentation: an ARN operator and a value that is not an ARN.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForAnyValue:ArnLike": {
+                  "aws:SourceArn": "arn:aws:sqs:*:*:*"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "mixed": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": [
+            "topic-a",
+            "arn:aws:sqs:us-east-1:111122223333:q"
+          ]
+        }
+      },
+      "mixed-arn-first": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "aws:SourceArn": [
+            "arn:aws:sqs:us-east-1:111122223333:q",
+            "topic-a"
           ]
         }
       }
