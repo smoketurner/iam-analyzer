@@ -87,7 +87,19 @@ impl<'a> PolicyLoader<'a> {
 
     /// Load a policy from a JSON file. The policy is named after the file.
     pub fn load(&self, path: impl AsRef<Path>) -> Result<NamedPolicy> {
-        let path = path.as_ref();
+        let (name, json) = Self::read(path.as_ref())?;
+        self.parse(name, &json)
+    }
+
+    /// Load a session policy from a JSON file; see
+    /// [`Policy::validate_session_policy`] for the extra rule it must meet.
+    pub fn load_session_policy(&self, path: impl AsRef<Path>) -> Result<NamedPolicy> {
+        let (name, json) = Self::read(path.as_ref())?;
+        self.parse_session_policy(name, &json)
+    }
+
+    /// Read a policy file: the policy's name and its JSON.
+    fn read(path: &Path) -> Result<(String, String)> {
         let content = fs::read_to_string(path).map_err(|e| Error::FileRead {
             path: path.display().to_string(),
             source: e,
@@ -97,20 +109,33 @@ impl<'a> PolicyLoader<'a> {
             .file_name()
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_else(|| path.display().to_string());
-        self.parse(name, &content)
+        Ok((name, content))
     }
 
     /// Parse and validate policy JSON that did not come from a file, such
     /// as a policy read from a service. `name` identifies it in results.
     pub fn parse(&self, name: impl Into<String>, json: &str) -> Result<NamedPolicy> {
-        let name = name.into();
+        self.parse_with(name.into(), json, Policy::validate)
+    }
+
+    /// Like [`parse`](Self::parse), for a session policy.
+    pub fn parse_session_policy(&self, name: impl Into<String>, json: &str) -> Result<NamedPolicy> {
+        self.parse_with(name.into(), json, Policy::validate_session_policy)
+    }
+
+    fn parse_with(
+        &self,
+        name: String,
+        json: &str,
+        validate: impl FnOnce(&Policy) -> Vec<ValidationIssue>,
+    ) -> Result<NamedPolicy> {
         let policy: Policy = serde_json::from_str(json)?;
         self.emit(LoadEvent::Parsed {
             name: &name,
             statements: policy.statement.len(),
         });
 
-        let issues = policy.validate();
+        let issues = validate(&policy);
         for issue in &issues {
             self.emit(LoadEvent::Issue {
                 policy: &name,

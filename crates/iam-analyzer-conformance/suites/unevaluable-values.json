@@ -1,0 +1,327 @@
+{
+  "numeric-policy-value-in-deny": {
+    "source": "Not covered by the AWS documentation: a condition value that does not fit its operator. The engine fails closed. ",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:max-keys": "ten"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "list": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5
+        }
+      }
+    }
+  },
+  "numeric-policy-value-in-allow": {
+    "source": "Not covered by the AWS documentation: a condition value that does not fit its operator. The engine fails closed. ",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:max-keys": "ten"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "list": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5
+        }
+      }
+    }
+  },
+  "numeric-policy-value-beside-allow": {
+    "source": "Not covered by the AWS documentation: a condition value that does not fit its operator. The engine fails closed. ",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:max-keys": "ten"
+                }
+              }
+            },
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "list": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5
+        }
+      }
+    }
+  },
+  "numeric-policy-value-beside-deny": {
+    "source": "Not covered by the AWS documentation: a condition value that does not fit its operator. The engine fails closed. ",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:max-keys": "ten"
+                }
+              }
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "list": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": 5
+        }
+      }
+    }
+  },
+  "numeric-request-value": {
+    "source": "Not covered by the AWS documentation: a condition value that does not fit its operator. The engine fails closed. ",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:max-keys": "10"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "list": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:max-keys": "ten"
+        }
+      }
+    }
+  },
+  "date-policy-value": {
+    "source": "Not covered by the AWS documentation: a condition value that does not fit its operator. The engine fails closed. ",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "DateLessThan": {
+                  "aws:CurrentTime": "tomorrow"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "context": {
+          "aws:CurrentTime": {
+            "date": "2026-01-01T00:00:00Z"
+          }
+        }
+      }
+    }
+  },
+  "ip-policy-value": {
+    "source": "Not covered by the AWS documentation: a condition value that does not fit its operator. The engine fails closed. ",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "IpAddress": {
+                  "aws:SourceIp": "10.0.0.0/99"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "context": {
+          "aws:SourceIp": {
+            "ip": "10.0.0.1"
+          }
+        }
+      }
+    }
+  },
+  "bool-policy-value": {
+    "source": "Not covered by the AWS documentation: a condition value that does not fit its operator. The engine fails closed. ",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "maybe"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "context": {
+          "aws:SecureTransport": true
+        }
+      }
+    }
+  },
+  "unknown-operator": {
+    "source": "Not covered by the AWS documentation: a condition value that does not fit its operator. The engine fails closed. ",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            },
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringMatches": {
+                  "aws:SourceIp": "x"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "context": {
+          "aws:SourceIp": {
+            "ip": "10.0.0.1"
+          }
+        }
+      }
+    }
+  }
+}

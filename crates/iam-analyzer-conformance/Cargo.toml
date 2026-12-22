@@ -1,0 +1,20 @@
+[package]
+name = "iam-analyzer-conformance"
+description = "Records what AWS decides for a set of policies and requests, and checks that iam-analyzer decides the same"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+aws-config = { workspace = true, features = ["credentials-process", "default-https-client", "rt-tokio", "sso"] }
+aws-sdk-iam = { workspace = true, features = ["default-https-client", "rt-tokio"] }
+clap = { workspace = true, features = ["std", "derive", "help", "usage", "error-context"] }
+iam-analyzer = { workspace = true }
+jiff = { workspace = true, features = ["std"] }
+serde = { workspace = true, features = ["std", "derive"] }
+serde_json = { workspace = true, features = ["std"] }
+thiserror = { workspace = true, features = ["std"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

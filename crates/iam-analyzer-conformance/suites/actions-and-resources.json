@@ -1,0 +1,776 @@
+{
+  "action-lower-case": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_action.html \"The prefix and the action name are case insensitive.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "S3:getobject",
+              "Resource": "*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "action-star": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_action.html \"The prefix and the action name are case insensitive.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:Get*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "action-question-mark": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_action.html \"The prefix and the action name are case insensitive.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:?etObject",
+              "Resource": "*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "action-other": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_action.html \"The prefix and the action name are case insensitive.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:PutObject",
+              "Resource": "*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "action-list": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_action.html \"The prefix and the action name are case insensitive.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": [
+                "sqs:*",
+                "s3:GetObject"
+              ],
+              "Resource": "*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "not-action": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notaction.html",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "NotAction": "s3:Put*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "listed": {
+        "action": "s3:PutObject",
+        "resource": "arn:aws:s3:::b/k"
+      },
+      "not-listed": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "not-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notresource.html",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "NotResource": "arn:aws:s3:::b/*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "listed": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      },
+      "not-listed": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::other/k"
+      }
+    }
+  },
+  "case-sensitive": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3:::b/K"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "other-case": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      },
+      "same": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/K"
+      }
+    }
+  },
+  "star-inside-segment": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"You can use wildcard characters (* and ?) within the individual segments of an ARN\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-*-1:111122223333:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "match": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "other-region": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:eu-west-1:111122223333:q"
+      }
+    }
+  },
+  "star-in-object-key": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"You can use wildcard characters (* and ?) within the individual segments of an ARN\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3:::b/*/test/*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "nested": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/1/2/test/3"
+      },
+      "colons": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/1:2/test/3"
+      },
+      "other": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/1/tests/3"
+      }
+    }
+  },
+  "question-mark-and-colon": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"You can use wildcard characters (* and ?) within the individual segments of an ARN\". Unclear: whether ? matches a colon inside the resource part.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:us-east-1:111122223333:log-group?app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "colon": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "star-past-colon-segment": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "log-group": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "star-past-colon-segment-prefix": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:us-*:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "log-group": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "star-past-colon-not-last-character": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*3:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "log-group": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "star-past-colon-other-name": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-group:other"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "log-group": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "star-past-colon-partition": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:*:log-group:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "log-group": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "star-past-colon-two-stars": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:*:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "log-group": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "star-past-colon-star-then-inner-star": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:logs:*:log-*p:app"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "log-group": {
+        "action": "logs:DeleteLogGroup",
+        "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+      }
+    }
+  },
+  "star-past-colon-overlong-arn": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html \"If the * wildcard is the last character of a resource ARN segment, it can expand to match beyond the colon boundaries.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:*:111122223333:q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "normal": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "extra-field": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:9:111122223333:q"
+      }
+    }
+  },
+  "incomplete-service": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "queue": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "incomplete-region": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:us-east-1"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "queue": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "incomplete-other-region": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:eu-west-1"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "queue": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "incomplete-account": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:*:111122223333"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "queue": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "incomplete-other-service": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sns"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "queue": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "incomplete-inner-star": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:sqs:*q"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "queue": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "incomplete-partition": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "queue": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "incomplete-not-resource": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "NotResource": "arn:aws:sqs"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "queue": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      },
+      "topic": {
+        "action": "sns:Publish",
+        "resource": "arn:aws:sns:us-east-1:111122223333:t"
+      }
+    }
+  },
+  "incomplete-in-boundary": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Not stated for boundaries.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:sqs"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "queue": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "incomplete-in-scp": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Not stated for SCPs.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "arn:aws:sqs"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "queue": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  },
+  "incomplete-in-resource-policy": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html \"When you specify an incomplete ARN (one with fewer than the standard six fields) in an identity-based policy, AWS automatically completes the ARN by adding wildcard characters (*) to all missing fields.\" Not stated for resource-based policies.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "s3:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "arn:aws:sqs",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            }
+          }
+        ]
+      }
+    },
+    "requests": {
+      "queue": {
+        "action": "sqs:SendMessage",
+        "resource": "arn:aws:sqs:us-east-1:111122223333:q"
+      }
+    }
+  }
+}

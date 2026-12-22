@@ -8,14 +8,15 @@
 
 use super::condition_eval::{ConditionEvaluator, PolicyValue};
 use super::context::RequestContext;
+use super::decision::PolicyType;
 use super::principal::PrincipalArn;
 use crate::arn::Arn;
 use crate::arn::pattern::Glob;
 use crate::error::Result;
 use crate::policy::action::ActionPattern;
 use crate::policy::{
-    ActionBlock, Condition, ConditionOperator, Policy, Principal, PrincipalBlock, ResourceBlock,
-    Statement,
+    ActionBlock, Condition, ConditionOperator, Effect, Policy, Principal, PrincipalBlock,
+    ResourceBlock, Statement,
 };
 
 use serde::Serialize;
@@ -223,14 +224,58 @@ impl Policy {
     /// Check if `statement` of this policy matches the request.
     ///
     /// Policy variables in the statement are substituted only if the policy's
-    /// `Version` is `2012-10-17`, as IAM does.
+    /// `Version` is `2012-10-17`, as IAM does. `usage` says what the policy is
+    /// attached as and to whom it applies; a [`PolicyType`] alone means a
+    /// principal without a permissions boundary.
     pub fn statement_matches(
         &self,
         statement: &Statement,
         context: &RequestContext,
+        usage: impl Into<PolicyUsage>,
     ) -> Result<MatchResult> {
-        statement.matches_with(context, self.supports_variables())
+        let usage = usage.into();
+        statement.matches_with(
+            context,
+            MatchOptions {
+                variables: self.supports_variables(),
+                complete_arns: usage.policy_type == PolicyType::IdentityBased,
+                principal_has_boundary: usage.principal_has_boundary,
+            },
+        )
     }
+}
+
+/// How a policy is used in an evaluation, as far as it changes which requests
+/// its statements match.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PolicyUsage {
+    /// What the policy is attached as. Incomplete ARNs are completed only in
+    /// identity-based policies.
+    pub policy_type: PolicyType,
+    /// The calling IAM user or role has a permissions boundary. A `Deny`
+    /// statement then ignores its `NotPrincipal` element.
+    pub principal_has_boundary: bool,
+}
+
+impl From<PolicyType> for PolicyUsage {
+    fn from(policy_type: PolicyType) -> Self {
+        Self {
+            policy_type,
+            principal_has_boundary: false,
+        }
+    }
+}
+
+/// How to read the text of a statement, which depends on its policy.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct MatchOptions {
+    /// Substitute policy variables.
+    variables: bool,
+    /// Complete incomplete ARNs in `Resource` and `NotResource`; see
+    /// [`Glob::complete_arn`].
+    complete_arns: bool,
+    /// See [`PolicyUsage::principal_has_boundary`].
+    principal_has_boundary: bool,
 }
 
 /// How a resource-based policy statement's `Principal` grants to the caller.
@@ -248,15 +293,22 @@ pub enum PrincipalGrant {
 impl Statement {
     /// Check if this statement matches the request.
     ///
-    /// Policy variables are always substituted. Use
-    /// [`Policy::statement_matches`] to honor the policy's `Version` as IAM does.
+    /// Policy variables are always substituted and incomplete ARNs are never
+    /// completed. Use [`Policy::statement_matches`] to honor the policy's
+    /// `Version` and type as IAM does.
     pub fn matches(&self, context: &RequestContext) -> Result<MatchResult> {
-        self.matches_with(context, true)
+        self.matches_with(
+            context,
+            MatchOptions {
+                variables: true,
+                complete_arns: false,
+                principal_has_boundary: false,
+            },
+        )
     }
 
-    /// Check if this statement matches the request; `variables` says whether
-    /// policy variables are substituted.
-    fn matches_with(&self, context: &RequestContext, variables: bool) -> Result<MatchResult> {
+    /// Check if this statement matches the request.
+    fn matches_with(&self, context: &RequestContext, options: MatchOptions) -> Result<MatchResult> {
         let mut breakdown = MatchBreakdown::new();
 
         // 1. Check action match
@@ -298,7 +350,7 @@ impl Statement {
         let (resource_match, resource_detail) = match (&self.resource, &self.not_resource) {
             (Some(resource), None) => {
                 let patterns = resource.to_vec().join(", ");
-                let matched = resource.matches(context, variables)?;
+                let matched = resource.matches(context, options)?;
                 (
                     matched,
                     format!("Resource '{}' vs pattern [{}]", context.resource, patterns),
@@ -306,7 +358,7 @@ impl Statement {
             }
             (None, Some(not_resource)) => {
                 let patterns = not_resource.to_vec().join(", ");
-                let matched = !not_resource.matches(context, variables)?;
+                let matched = !not_resource.matches(context, options)?;
                 (
                     matched,
                     format!(
@@ -355,11 +407,22 @@ impl Statement {
             }
         }
         if let Some(not_principal) = &self.not_principal {
-            let principal_match = not_principal.matches(context, true)?;
+            // AWS: "The NotPrincipal element with a Deny effect will always deny
+            // any IAM principal that has a permissions boundary policy attached,
+            // regardless of the values specified in the NotPrincipal element."
+            // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html
+            // The statement's other elements must still match.
+            let ignored = self.effect == Effect::Deny && options.principal_has_boundary;
+            let principal_match = !ignored && not_principal.matches(context, true)?;
             let principal_detail = format!(
-                "Principal {:?} vs NotPrincipal {:?}",
+                "Principal {:?} vs NotPrincipal {:?}{}",
                 context.principal_arn.as_deref().unwrap_or("(none)"),
-                not_principal
+                not_principal,
+                if ignored {
+                    " (ignored: the principal has a permissions boundary)"
+                } else {
+                    ""
+                }
             );
             // For NotPrincipal, if it matches, we should NOT match the statement
             breakdown = breakdown.with_principal(!principal_match, principal_detail);
@@ -374,7 +437,7 @@ impl Statement {
         // 4. Check condition match (if present)
         if let Some(conditions) = &self.condition {
             let (condition_match, condition_details) =
-                Self::conditions_match(conditions, context, variables)?;
+                Self::conditions_match(conditions, context, options.variables)?;
             for detail in condition_details {
                 breakdown.add_condition(detail);
             }
@@ -518,17 +581,17 @@ impl ActionBlock {
 impl ResourceBlock {
     /// Check if this resource block matches the request resource.
     ///
-    /// With `variables`, policy variables in each pattern are substituted. A
+    /// With `options.variables`, policy variables in each pattern are substituted. A
     /// pattern with a variable that has no value matches no resource (AWS: "the
     /// resource that includes a policy variable with no value will not match any
     /// resource").
-    pub(crate) fn matches(&self, context: &RequestContext, variables: bool) -> Result<bool> {
+    pub(crate) fn matches(&self, context: &RequestContext, options: MatchOptions) -> Result<bool> {
         let patterns = self.to_vec();
 
         for pattern_str in patterns {
             // Resolve any policy variables in the pattern. `${*}` and `${?}`
             // resolve to a literal `*` and `?`, not wildcards.
-            let value = if variables {
+            let value = if options.variables {
                 match PolicyValue::resolve(pattern_str, context) {
                     Some(value) => value,
                     None => continue,
@@ -536,21 +599,22 @@ impl ResourceBlock {
             } else {
                 PolicyValue::new(pattern_str)
             };
-            let resolved = value.glob();
+            let mut resolved = value.glob().clone();
+            if options.complete_arns {
+                resolved.complete_arn();
+            }
 
             // Handle "*" wildcard
             if resolved.is_match_all() {
                 return Ok(true);
             }
 
-            // Match segment by segment as an ARN pattern (a request resource that
-            // isn't an ARN never matches one); if the pattern isn't an ARN pattern,
-            // fall back to a simple glob match.
+            // Match as a Resource ARN pattern (a request resource that isn't an
+            // ARN never matches one); if the pattern isn't an ARN pattern, fall
+            // back to a simple glob match.
             let matched = if resolved.is_arn_pattern() {
-                Arn::parse(&context.resource)
-                    .ok()
-                    .and_then(|arn| resolved.matches_arn(&arn))
-                    .unwrap_or(false)
+                Arn::parse(&context.resource).is_ok()
+                    && resolved.matches_resource_arn(&context.resource)
             } else {
                 resolved.matches(&context.resource)
             };
@@ -712,6 +776,12 @@ impl Condition {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const VARIABLES_ONLY: MatchOptions = MatchOptions {
+        variables: true,
+        complete_arns: false,
+        principal_has_boundary: false,
+    };
     use crate::policy::Policy;
 
     fn parse_policy(json: &str) -> Policy {
@@ -790,30 +860,30 @@ mod tests {
     fn test_resource_exact_match() {
         let resource_block = ResourceBlock::Single("arn:aws:s3:::my-bucket".to_string());
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket");
-        assert!(resource_block.matches(&ctx, true).unwrap());
+        assert!(resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::other-bucket");
-        assert!(!resource_block.matches(&ctx, true).unwrap());
+        assert!(!resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
     }
 
     #[test]
     fn test_resource_wildcard_all() {
         let resource_block = ResourceBlock::Single("*".to_string());
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket/file.txt");
-        assert!(resource_block.matches(&ctx, true).unwrap());
+        assert!(resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
     }
 
     #[test]
     fn test_resource_wildcard_suffix() {
         let resource_block = ResourceBlock::Single("arn:aws:s3:::my-bucket/*".to_string());
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket/file.txt");
-        assert!(resource_block.matches(&ctx, true).unwrap());
+        assert!(resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket/path/to/file.txt");
-        assert!(resource_block.matches(&ctx, true).unwrap());
+        assert!(resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::other-bucket/file.txt");
-        assert!(!resource_block.matches(&ctx, true).unwrap());
+        assert!(!resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
     }
 
     #[test]
@@ -826,7 +896,7 @@ mod tests {
             .principal_account("123456789012")
             .build()
             .unwrap();
-        assert!(resource_block.matches(&ctx, true).unwrap());
+        assert!(resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
 
         let ctx = RequestContext::builder()
             .action("s3:GetObject")
@@ -834,7 +904,7 @@ mod tests {
             .principal_account("123456789012")
             .build()
             .unwrap();
-        assert!(!resource_block.matches(&ctx, true).unwrap());
+        assert!(!resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
     }
 
     // ===================
@@ -1438,7 +1508,7 @@ mod tests {
             .build()
             .unwrap();
         let result = policy
-            .statement_matches(&policy.statement[0], &ctx)
+            .statement_matches(&policy.statement[0], &ctx, PolicyType::IdentityBased)
             .unwrap();
         assert!(result.matches);
     }
@@ -1462,7 +1532,7 @@ mod tests {
             .build()
             .unwrap();
         let result = policy
-            .statement_matches(&policy.statement[0], &ctx)
+            .statement_matches(&policy.statement[0], &ctx, PolicyType::IdentityBased)
             .unwrap();
         assert!(result.matches);
     }

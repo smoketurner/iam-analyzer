@@ -4,7 +4,7 @@
 
 use super::context::RequestContext;
 use super::decision::{EvaluationResult, PolicyType, ReasoningStep};
-use super::matchers::PrincipalGrant;
+use super::matchers::{PolicyUsage, PrincipalGrant};
 use crate::error::Result;
 use crate::policy::{Effect, Policy};
 
@@ -374,7 +374,7 @@ impl EvaluationEngine {
                 &policies.vpc_endpoint_policies,
                 context,
                 PolicyType::VpcEndpoint,
-            )?;
+            );
             all_reasoning.extend(reasoning);
 
             if !has_allow {
@@ -388,8 +388,7 @@ impl EvaluationEngine {
         // Resource-based policies are evaluated here because how they name the
         // caller decides whether boundaries and session policies can limit them.
         let mut resource_reasoning = Vec::new();
-        let resource_grant =
-            self.check_resource_allows(context, policies, &mut resource_reasoning)?;
+        let resource_grant = self.check_resource_allows(context, policies, &mut resource_reasoning);
         let resource_allow = resource_grant.is_some();
         // AWS: within the same account, a resource-based policy that grants to
         // the IAM user ARN or the role-session ARN is "not limited by an implicit
@@ -409,7 +408,7 @@ impl EvaluationEngine {
                 &policies.permission_boundaries,
                 context,
                 PolicyType::PermissionBoundary,
-            )?;
+            );
             all_reasoning.extend(reasoning);
 
             if !has_allow {
@@ -427,7 +426,7 @@ impl EvaluationEngine {
                 &policies.session_policies,
                 context,
                 PolicyType::SessionPolicy,
-            )?;
+            );
             all_reasoning.extend(reasoning);
 
             if !has_allow {
@@ -445,7 +444,7 @@ impl EvaluationEngine {
         // resources in the account" (https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-user.html);
         // "SCPs affect all users and roles in attached accounts, including the
         // root user" (https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html).
-        let identity_allow = self.check_identity_allows(context, policies, &mut all_reasoning)?
+        let identity_allow = self.check_identity_allows(context, policies, &mut all_reasoning)
             || context.is_root_user();
         all_reasoning.extend(resource_reasoning);
 
@@ -540,112 +539,88 @@ impl EvaluationEngine {
 
     /// Check for explicit deny across all policy types.
     /// For anonymous requests, only checks resource policies (and RCPs/VPC endpoint).
+    ///
+    /// A Deny statement that cannot be evaluated does not hide one that matches,
+    /// in the same policy type or another (see
+    /// [`NamedPolicy::check_explicit_deny`]). The error is returned only if no
+    /// Deny matches, and the request is then denied, because the statement might
+    /// have applied.
     fn check_all_explicit_denies(
         &self,
         context: &RequestContext,
         policies: &PolicySet,
         is_anonymous: bool,
     ) -> DenyCheckResult {
-        // Check SCP hierarchy for denies (skip for anonymous - no principal in org)
         // AWS: "SCPs don't affect users or roles in the management account" and
         // "SCPs do not affect any service-linked role".
         // https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html
-        let scp_exempt =
-            is_anonymous || context.is_management_account || context.is_service_linked_role;
-        if !scp_exempt && let Some(hierarchy) = &policies.scp_hierarchy {
-            let all_scps: Vec<_> = hierarchy
-                .root_policies
-                .iter()
-                .chain(hierarchy.ou_policies.iter().flat_map(|ou| &ou.policies))
-                .chain(&hierarchy.account_policies)
-                .cloned()
-                .collect();
-
-            if let Some((policy, sid, reasoning)) =
-                NamedPolicy::check_explicit_deny(&all_scps, context, PolicyType::Scp)?
-            {
-                return Ok(Some((PolicyType::Scp, policy, sid, reasoning)));
-            }
-        }
-
-        // Check RCP hierarchy for denies (RCPs still apply to anonymous - they protect resources)
+        // Anonymous requests skip them too: no principal in the organization.
+        let scps_apply =
+            !is_anonymous && !context.is_management_account && !context.is_service_linked_role;
+        // RCPs still apply to anonymous requests, because they protect resources.
         // AWS: "RCPs do not apply to calls made by service-linked roles."
         // https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html
-        if !context.is_service_linked_role
-            && let Some(hierarchy) = &policies.rcp_hierarchy
-        {
-            let all_rcps: Vec<_> = hierarchy
-                .root_policies
-                .iter()
-                .chain(hierarchy.ou_policies.iter().flat_map(|ou| &ou.policies))
-                .chain(&hierarchy.account_policies)
-                .cloned()
-                .collect();
+        let rcps_apply = !context.is_service_linked_role;
+        // An anonymous caller has no identity policies, boundary or session.
+        let has_principal = !is_anonymous;
 
-            if let Some((policy, sid, reasoning)) =
-                NamedPolicy::check_explicit_deny(&all_rcps, context, PolicyType::Rcp)?
-            {
-                return Ok(Some((PolicyType::Rcp, policy, sid, reasoning)));
+        let scps = policies.scp_hierarchy.iter().flat_map(|h| h.policies());
+        let rcps = policies.rcp_hierarchy.iter().flat_map(|h| h.policies());
+        let checks: [(PolicyType, bool, Vec<&NamedPolicy>); 7] = [
+            (PolicyType::Scp, scps_apply, scps.collect()),
+            (PolicyType::Rcp, rcps_apply, rcps.collect()),
+            (
+                PolicyType::VpcEndpoint,
+                true,
+                policies.vpc_endpoint_policies.iter().collect(),
+            ),
+            (
+                PolicyType::IdentityBased,
+                has_principal,
+                policies.identity_policies.iter().collect(),
+            ),
+            (
+                PolicyType::ResourceBased,
+                true,
+                policies.resource_policies.iter().collect(),
+            ),
+            (
+                PolicyType::PermissionBoundary,
+                has_principal,
+                policies.permission_boundaries.iter().collect(),
+            ),
+            (
+                PolicyType::SessionPolicy,
+                has_principal,
+                policies.session_policies.iter().collect(),
+            ),
+        ];
+
+        // AWS supports "permissions boundaries for IAM entities (users or roles)", so
+        // not for the root user.
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html
+        let principal_has_boundary =
+            has_principal && !context.is_root_user() && !policies.permission_boundaries.is_empty();
+
+        let mut first_error = None;
+        for (policy_type, applies, named_policies) in checks {
+            if !applies {
+                continue;
+            }
+            let usage = PolicyUsage {
+                policy_type,
+                principal_has_boundary,
+            };
+            match NamedPolicy::check_explicit_deny(named_policies, context, usage) {
+                Ok(Some((policy, sid, reasoning))) => {
+                    return Ok(Some((policy_type, policy, sid, reasoning)));
+                }
+                Ok(None) => {}
+                Err(error) => first_error = first_error.or(Some(error)),
             }
         }
 
-        // Check VPC endpoint policies (still apply to anonymous - network level)
-        if let Some((policy, sid, reasoning)) = NamedPolicy::check_explicit_deny(
-            &policies.vpc_endpoint_policies,
-            context,
-            PolicyType::VpcEndpoint,
-        )? {
-            return Ok(Some((PolicyType::VpcEndpoint, policy, sid, reasoning)));
-        }
-
-        // Check identity policies (skip for anonymous - no identity)
-        if !is_anonymous
-            && let Some((policy, sid, reasoning)) = NamedPolicy::check_explicit_deny(
-                &policies.identity_policies,
-                context,
-                PolicyType::IdentityBased,
-            )?
-        {
-            return Ok(Some((PolicyType::IdentityBased, policy, sid, reasoning)));
-        }
-
-        // Check resource policies (applies to anonymous)
-        if let Some((policy, sid, reasoning)) = NamedPolicy::check_explicit_deny(
-            &policies.resource_policies,
-            context,
-            PolicyType::ResourceBased,
-        )? {
-            return Ok(Some((PolicyType::ResourceBased, policy, sid, reasoning)));
-        }
-
-        // Check permission boundaries (skip for anonymous - no principal)
-        if !is_anonymous
-            && let Some((policy, sid, reasoning)) = NamedPolicy::check_explicit_deny(
-                &policies.permission_boundaries,
-                context,
-                PolicyType::PermissionBoundary,
-            )?
-        {
-            return Ok(Some((
-                PolicyType::PermissionBoundary,
-                policy,
-                sid,
-                reasoning,
-            )));
-        }
-
-        // Check session policies (skip for anonymous - no session)
-        if !is_anonymous
-            && let Some((policy, sid, reasoning)) = NamedPolicy::check_explicit_deny(
-                &policies.session_policies,
-                context,
-                PolicyType::SessionPolicy,
-            )?
-        {
-            return Ok(Some((PolicyType::SessionPolicy, policy, sid, reasoning)));
-        }
-
-        Ok(None)
+        first_error.map_or(Ok(None), Err)
     }
 
     /// Check if identity-based policies allow the request.
@@ -654,33 +629,14 @@ impl EvaluationEngine {
         context: &RequestContext,
         policies: &PolicySet,
         reasoning: &mut Vec<ReasoningStep>,
-    ) -> Result<bool> {
-        for named_policy in &policies.identity_policies {
-            for statement in &named_policy.policy.statement {
-                if statement.effect != Effect::Allow {
-                    continue;
-                }
-
-                let match_result = named_policy.policy.statement_matches(statement, context)?;
-
-                let step = ReasoningStep {
-                    policy_type: PolicyType::IdentityBased,
-                    policy_name: named_policy.name.clone(),
-                    statement_sid: statement.sid.clone(),
-                    matched: match_result.matches,
-                    effect: Some(Effect::Allow),
-                    details: match_result.details.clone(),
-                    breakdown: Some(match_result.breakdown.clone()),
-                };
-                reasoning.push(step);
-
-                if match_result.matches {
-                    return Ok(true);
-                }
-            }
-        }
-
-        Ok(false)
+    ) -> bool {
+        let (has_allow, steps) = NamedPolicy::check_allows(
+            &policies.identity_policies,
+            context,
+            PolicyType::IdentityBased,
+        );
+        reasoning.extend(steps);
+        has_allow
     }
 
     /// Check if resource-based policies allow the request, and how the
@@ -690,7 +646,7 @@ impl EvaluationEngine {
         context: &RequestContext,
         policies: &PolicySet,
         reasoning: &mut Vec<ReasoningStep>,
-    ) -> Result<Option<PrincipalGrant>> {
+    ) -> Option<PrincipalGrant> {
         let mut grant = None;
         for named_policy in &policies.resource_policies {
             for statement in &named_policy.policy.statement {
@@ -698,25 +654,17 @@ impl EvaluationEngine {
                     continue;
                 }
 
-                let match_result = named_policy.policy.statement_matches(statement, context)?;
-
-                reasoning.push(ReasoningStep {
-                    policy_type: PolicyType::ResourceBased,
-                    policy_name: named_policy.name.clone(),
-                    statement_sid: statement.sid.clone(),
-                    matched: match_result.matches,
-                    effect: Some(Effect::Allow),
-                    details: match_result.details.clone(),
-                    breakdown: Some(match_result.breakdown.clone()),
-                });
-
-                if match_result.matches {
+                // An Allow statement that cannot be evaluated grants nothing.
+                let (step, _) =
+                    named_policy.evaluate_statement(statement, context, PolicyType::ResourceBased);
+                if step.matched {
                     grant = grant.max(Some(statement.principal_grant(context)));
                 }
+                reasoning.push(step);
             }
         }
 
-        Ok(grant)
+        grant
     }
 }
 

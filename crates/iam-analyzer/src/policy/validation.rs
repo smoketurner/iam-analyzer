@@ -74,19 +74,51 @@ impl Policy {
 
         // Validate each statement
         for (i, statement) in self.statement.iter().enumerate() {
-            let location = statement
-                .sid
-                .clone()
-                .unwrap_or_else(|| format!("Statement[{}]", i));
-
-            statement.validate(&location, &mut issues);
+            statement.validate(&statement.location(i), &mut issues);
         }
 
+        issues
+    }
+
+    /// Validate this policy document for use as a session policy.
+    ///
+    /// Adds one rule to [`Policy::validate`]. AWS: "session policies passed to
+    /// AWS STS AssumeRole, AssumeRoleWithWebIdentity, and AssumeRoleWithSAML
+    /// requests, do not support incomplete ARNs. Using an incomplete ARN in a
+    /// session policy will result in a MalformedPolicyDocumentException error."
+    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference-arns.html>
+    ///
+    /// AWS does not say what `GetFederationToken` does; it is ASSUMED to be the
+    /// same.
+    pub fn validate_session_policy(&self) -> Vec<ValidationIssue> {
+        let mut issues = self.validate();
+        for (i, statement) in self.statement.iter().enumerate() {
+            let resources = [&statement.resource, &statement.not_resource];
+            for arn in resources.into_iter().flatten().flat_map(|r| r.to_vec()) {
+                if arn.starts_with("arn:") && arn.split(':').count() < 6 {
+                    issues.push(ValidationIssue {
+                        severity: Severity::Error,
+                        location: statement.location(i),
+                        message: format!(
+                            "Incomplete ARN '{arn}': session policies need all six fields \
+                             (arn:partition:service:region:account:resource)."
+                        ),
+                    });
+                }
+            }
+        }
         issues
     }
 }
 
 impl Statement {
+    /// What to call this statement in an issue: its `Sid`, or its position.
+    fn location(&self, index: usize) -> String {
+        self.sid
+            .clone()
+            .unwrap_or_else(|| format!("Statement[{index}]"))
+    }
+
     /// Validate this statement, adding any issues found to `issues`.
     fn validate(&self, location: &str, issues: &mut Vec<ValidationIssue>) {
         // Check for Action or NotAction

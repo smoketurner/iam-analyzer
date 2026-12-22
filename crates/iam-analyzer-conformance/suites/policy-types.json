@@ -1,0 +1,1680 @@
+{
+  "implicit-deny": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"By default, all requests are implicitly denied\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "deny-overrides-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"An explicit deny overrides an explicit allow.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        },
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "deny-without-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Deny",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "boundary-allows": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html \"the intersection of the two categories\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "boundary-does-not-allow": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html \"the intersection of the two categories\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "boundary-denies": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          },
+          {
+            "Effect": "Deny",
+            "Action": "s3:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "boundary-only": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-every-level-allows": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html \"there must be an explicit Allow statement at every level\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "s3:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-one-level-does-not-allow": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html \"there must be an explicit Allow statement at every level\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "sqs:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-two-at-one-level": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html \"there must be an explicit Allow statement at every level\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "sqs:*",
+                "Resource": "*"
+              }
+            ]
+          },
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "s3:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-denies": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html \"there must be an explicit Allow statement at every level\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          },
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Deny",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-does-not-grant": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html \"there must be an explicit Allow statement at every level\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "scp-deny-with-condition": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html \"there must be an explicit Allow statement at every level\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          "scp/full-aws-access.json",
+          "scp/deny-region-outside-us.json"
+        ]
+      ]
+    },
+    "requests": {
+      "inside": {
+        "action": "ec2:RunInstances",
+        "resource": "arn:aws:ec2:us-east-1:111122223333:instance/*",
+        "context": {
+          "aws:RequestedRegion": "us-east-1"
+        }
+      },
+      "outside": {
+        "action": "ec2:RunInstances",
+        "resource": "arn:aws:ec2:eu-west-1:111122223333:instance/*",
+        "context": {
+          "aws:RequestedRegion": "eu-west-1"
+        }
+      }
+    }
+  },
+  "resource-policy-names-user": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Resource-based policies that grant to an IAM user ARN \"are not limited by an implicit deny in an identity-based policy or permissions boundary\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "resource-policy-names-user-boundary-does-not": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Resource-based policies that grant to an IAM user ARN \"are not limited by an implicit deny in an identity-based policy or permissions boundary\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "resource-policy-names-other-user": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Resource-based policies that grant to an IAM user ARN \"are not limited by an implicit deny in an identity-based policy or permissions boundary\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/bob"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "resource-policy-names-other-user-boundary-does-not": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Resource-based policies that grant to an IAM user ARN \"are not limited by an implicit deny in an identity-based policy or permissions boundary\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/bob"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "resource-policy-names-account": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Resource-based policies that grant to an IAM user ARN \"are not limited by an implicit deny in an identity-based policy or permissions boundary\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "111122223333"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "resource-policy-names-account-boundary-does-not": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Resource-based policies that grant to an IAM user ARN \"are not limited by an implicit deny in an identity-based policy or permissions boundary\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "111122223333"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "resource-policy-names-account-root": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Resource-based policies that grant to an IAM user ARN \"are not limited by an implicit deny in an identity-based policy or permissions boundary\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "resource-policy-names-account-root-boundary-does-not": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Resource-based policies that grant to an IAM user ARN \"are not limited by an implicit deny in an identity-based policy or permissions boundary\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "resource-policy-names-everyone": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Resource-based policies that grant to an IAM user ARN \"are not limited by an implicit deny in an identity-based policy or permissions boundary\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "resource-policy-names-everyone-boundary-does-not": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Resource-based policies that grant to an IAM user ARN \"are not limited by an implicit deny in an identity-based policy or permissions boundary\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "resource-policy-names-everyone-map": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Resource-based policies that grant to an IAM user ARN \"are not limited by an implicit deny in an identity-based policy or permissions boundary\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "*"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "resource-policy-names-everyone-map-boundary-does-not": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html Resource-based policies that grant to an IAM user ARN \"are not limited by an implicit deny in an identity-based policy or permissions boundary\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "*"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "resource-policy-denies": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "Principal": "*",
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "resource-policy-not-principal": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html \"NotPrincipal ... uses \"Effect\":\"Deny\" to deny access to all principals except the principal specified\", and \"you must also specify the account ARN of the not-denied principal\". Whether naming the account also exempts its other users is not stated.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:iam::111122223333:user/alice",
+                "arn:aws:iam::111122223333:root"
+              ]
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "named": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      },
+      "other": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "resource-policy-does-not-pass-scp": {
+    "source": "https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps_evaluation.html \"there must be an explicit Allow statement at every level\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      },
+      "scps": [
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "sqs:*",
+                "Resource": "*"
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      }
+    }
+  },
+  "cross-account-both": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "resource_owner": "444455556666"
+      }
+    }
+  },
+  "cross-account-account-principal": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "resource_owner": "444455556666"
+      }
+    }
+  },
+  "cross-account-identity-only": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/bob"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "resource_owner": "444455556666"
+      }
+    }
+  },
+  "cross-account-resource-only": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "resource_owner": "444455556666"
+      }
+    }
+  },
+  "cross-account-boundary": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html The request is allowed only if both accounts allow it.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "get": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "resource_owner": "444455556666"
+      }
+    }
+  },
+  "key-policy-names-user-identity-allows": {
+    "source": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html and https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html KMS key policies \"must explicitly allow access for principals\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "kms:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "decrypt": {
+        "action": "kms:Decrypt",
+        "resource": "arn:aws:kms:us-east-1:111122223333:key/k"
+      }
+    }
+  },
+  "key-policy-names-user-identity-does-not": {
+    "source": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html and https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html KMS key policies \"must explicitly allow access for principals\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "kms:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "decrypt": {
+        "action": "kms:Decrypt",
+        "resource": "arn:aws:kms:us-east-1:111122223333:key/k"
+      }
+    }
+  },
+  "key-policy-names-account-identity-allows": {
+    "source": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html and https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html KMS key policies \"must explicitly allow access for principals\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "kms:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "decrypt": {
+        "action": "kms:Decrypt",
+        "resource": "arn:aws:kms:us-east-1:111122223333:key/k"
+      }
+    }
+  },
+  "key-policy-names-account-identity-does-not": {
+    "source": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html and https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html KMS key policies \"must explicitly allow access for principals\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "kms:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "decrypt": {
+        "action": "kms:Decrypt",
+        "resource": "arn:aws:kms:us-east-1:111122223333:key/k"
+      }
+    }
+  },
+  "key-policy-names-other-user-identity-allows": {
+    "source": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html and https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html KMS key policies \"must explicitly allow access for principals\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/bob"
+            },
+            "Action": "kms:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "decrypt": {
+        "action": "kms:Decrypt",
+        "resource": "arn:aws:kms:us-east-1:111122223333:key/k"
+      }
+    }
+  },
+  "key-policy-names-other-user-identity-does-not": {
+    "source": "https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-default.html and https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html KMS key policies \"must explicitly allow access for principals\".",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sqs:*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/bob"
+            },
+            "Action": "kms:*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "decrypt": {
+        "action": "kms:Decrypt",
+        "resource": "arn:aws:kms:us-east-1:111122223333:key/k"
+      }
+    }
+  },
+  "resource-policy-not-principal-user-only": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html \"When you use NotPrincipal, you must also specify the account ARN of the not-denied principal. Otherwise, the policy might deny access to the entire account containing the principal.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": "arn:aws:iam::111122223333:user/alice"
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "named": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      },
+      "other": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  },
+  "resource-policy-not-principal-with-boundary": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html \"The NotPrincipal element with a Deny effect will always deny any IAM principal that has a permissions boundary policy attached, regardless of the values specified in the NotPrincipal element.\"",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*"
+            }
+          ]
+        }
+      ],
+      "resource": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:iam::111122223333:user/alice",
+                "arn:aws:iam::111122223333:root"
+              ]
+            },
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::b/*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      }
+    },
+    "requests": {
+      "named": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k"
+      },
+      "other": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "caller": "arn:aws:iam::111122223333:user/bob"
+      }
+    }
+  }
+}

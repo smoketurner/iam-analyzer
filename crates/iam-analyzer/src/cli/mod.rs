@@ -348,7 +348,7 @@ impl Args {
             verbose!(1, verbosity, "Loading session policy: {}", path);
             policies
                 .session_policies
-                .push(loader.load(Path::new(path))?);
+                .push(loader.load_session_policy(Path::new(path))?);
         }
 
         // Load VPC endpoint policies
