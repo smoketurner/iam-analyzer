@@ -41,6 +41,10 @@ The repository is a Cargo workspace. Member crates live under `crates/`:
 
 `examples/` (demo scripts and context files) and the shared `target/` directory stay at the repository root.
 
+### Releases
+
+Pushing a `vYYYY.M.N` tag runs `.github/workflows/release.yml`, which calls `reusable-build.yml` to build, sign and attest everything, then publishes a GitHub release, the `.deb` and `.rpm` packages (`packaging/*.yaml`, served by packages.smoketurner.com) and the Homebrew formulas. Linux binaries are static musl builds from `Dockerfile.build`; keep its Rust version the same as `rust-toolchain.toml`. After changing a `uses:` line, run `gh actions-lock` and commit `actions.lock`.
+
 ### Dependencies
 
 Every dependency is declared once in the root `Cargo.toml` under `[workspace.dependencies]`, with its version and `default-features = false`. Member crates inherit with `workspace = true` and enable only the features they need. Never put a version in a member crate's `Cargo.toml`, and never enable features in the root.

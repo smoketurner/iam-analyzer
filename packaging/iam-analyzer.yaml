@@ -1,0 +1,45 @@
+# The iam-analyzer .deb and .rpm, built by reusable-build.yml. nfpm expands the
+# ${...} variables from the environment; an empty GPG_KEY_FILE (a dry run
+# without the signing key) leaves the RPM unsigned. Run nfpm from the
+# repository root.
+name: iam-analyzer
+arch: "${ARCH}"
+platform: linux
+version: "${VERSION}"
+section: utils
+priority: optional
+maintainer: "Smoke Turner <packages@smoketurner.com>"
+description: "Evaluates AWS IAM policies and explains each decision"
+vendor: "Smoke Turner, LLC"
+homepage: "https://github.com/smoketurner/iam-analyzer"
+license: "MIT"
+
+# The binary is static, but it verifies TLS against the system's CA store.
+depends:
+  - ca-certificates
+
+rpm:
+  signature:
+    key_file: "${GPG_KEY_FILE}"
+
+contents:
+  - src: ./staging/iam-analyzer
+    dst: /usr/bin/iam-analyzer
+    file_info:
+      mode: 0755
+  - src: ./LICENSE
+    dst: /usr/share/doc/iam-analyzer/LICENSE
+    file_info:
+      mode: 0644
+  - src: ./staging/completions/iam-analyzer.bash
+    dst: /usr/share/bash-completion/completions/iam-analyzer
+    file_info:
+      mode: 0644
+  - src: ./staging/completions/_iam-analyzer
+    dst: /usr/share/zsh/site-functions/_iam-analyzer
+    file_info:
+      mode: 0644
+  - src: ./staging/completions/iam-analyzer.fish
+    dst: /usr/share/fish/vendor_completions.d/iam-analyzer.fish
+    file_info:
+      mode: 0644

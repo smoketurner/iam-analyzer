@@ -1,0 +1,6 @@
+# release.yml calls its build workflow with GitHub's self-repository syntax
+# (`$/...`), which zizmor asks for and actionlint does not know yet.
+paths:
+  .github/workflows/release.yml:
+    ignore:
+      - 'reusable workflow call "\$/\.github/workflows/reusable-build\.yml" at "uses" is not following the format'

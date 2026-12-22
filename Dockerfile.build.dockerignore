@@ -1,0 +1,10 @@
+# README.md files stay: iam-analyzer's lib.rs includes its own.
+target/
+dist/
+staging/
+packaging/
+examples/
+.git/
+.github/
+.claude/
+.env

@@ -14,6 +14,49 @@ It evaluates identity-based, resource-based and session policies, permissions bo
 
 ## Install
 
+Each release has two packages: `iam-analyzer`, the command, and `iam-analyzer-proxy`, the proxy. The commands below install the first.
+
+### macOS (Apple silicon)
+
+```bash
+brew install smoketurner/tap/iam-analyzer
+```
+
+### Debian and Ubuntu
+
+```bash
+curl -fsSL https://packages.smoketurner.com/gpg/smoketurner.asc \
+  | gpg --dearmor \
+  | sudo tee /usr/share/keyrings/smoketurner-archive-keyring.gpg > /dev/null
+
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/smoketurner-archive-keyring.gpg] https://packages.smoketurner.com/apt stable main" \
+  | sudo tee /etc/apt/sources.list.d/smoketurner.list > /dev/null
+
+sudo apt-get update && sudo apt-get install -y iam-analyzer
+```
+
+### Fedora and RHEL 9 or later
+
+```bash
+sudo tee /etc/yum.repos.d/smoketurner.repo << 'EOF'
+[smoketurner]
+name=Smoke Turner
+baseurl=https://packages.smoketurner.com/rpm/$basearch/
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://packages.smoketurner.com/gpg/smoketurner.asc
+enabled=1
+EOF
+
+sudo dnf install -y iam-analyzer
+```
+
+### Other Linux distributions
+
+The [GitHub releases](https://github.com/smoketurner/iam-analyzer/releases) have archives of the static binaries for x86_64 and arm64.
+
+### From source
+
 Needs Rust 1.100.1 or later. The crates are not on crates.io; install from the repository:
 
 ```bash
@@ -104,6 +147,14 @@ cargo test --workspace --all-features
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo fmt --all -- --check
 ```
+
+To build the static musl Linux binaries on Linux or macOS, with Docker (use `x86_64-unknown-linux-musl` on an Intel host):
+
+```bash
+docker build -f Dockerfile.build --build-arg TARGET=aarch64-unknown-linux-musl --output staging .
+```
+
+To release, set the three `2026.12.1`-style versions in `Cargo.toml` to the next `YYYY.M.N`, merge that, and push the tag `vYYYY.M.N` from the merged commit. Running the Release workflow by hand on a branch builds and tests every package and publishes nothing.
 
 [CLAUDE.md](CLAUDE.md) describes the architecture and the rule that every IAM behavior needs an AWS source.
 
