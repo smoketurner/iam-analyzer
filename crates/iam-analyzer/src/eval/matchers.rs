@@ -289,6 +289,7 @@ impl Statement {
     ///
     /// Policy variables are always substituted. Use
     /// [`Policy::statement_matches`] to honor the policy's `Version` as IAM does.
+    /// Resource ARNs are compared field by field.
     pub fn matches(&self, context: &RequestContext) -> Result<MatchResult> {
         self.matches_with(
             context,
@@ -342,11 +343,7 @@ impl Statement {
         let (resource_match, resource_detail) = match (&self.resource, &self.not_resource) {
             (Some(resource), None) => {
                 let patterns = resource.to_vec().join(", ");
-                let matching = match self.effect {
-                    Effect::Allow => ResourceMatching::WholeText,
-                    Effect::Deny => ResourceMatching::Fields,
-                };
-                let matched = resource.matches(context, options, matching)?;
+                let matched = resource.matches(context, options)?;
                 (
                     matched,
                     format!("Resource '{}' vs pattern [{}]", context.resource, patterns),
@@ -354,7 +351,7 @@ impl Statement {
             }
             (None, Some(not_resource)) => {
                 let patterns = not_resource.to_vec().join(", ");
-                let matched = !not_resource.matches(context, options, ResourceMatching::Fields)?;
+                let matched = !not_resource.matches(context, options)?;
                 (
                     matched,
                     format!(
@@ -588,10 +585,18 @@ impl ActionBlock {
 /// expand to match beyond the colon boundaries."
 /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html>
 ///
-/// It does not say when it does. The rules here are not AWS documentation but AWS's
-/// recorded decisions, the `colon-*` cases in `crates/iam-analyzer-conformance`. The
-/// two differ for `arn:aws:logs:*:log-group:app`, which allows access to that log
-/// group in an `Allow` statement and does not deny it in a `Deny` statement.
+/// It does not say when it does. What follows is not AWS documentation but AWS's
+/// recorded decisions, the `colon-*` and `scp-*` cases in
+/// `crates/iam-analyzer-conformance`. They are what this gives:
+///
+/// 1. Evaluate the request with [`ResourceMatching::Fields`]. If that allows or
+///    explicitly denies it, that is the decision.
+/// 2. Otherwise evaluate it again with [`ResourceMatching::WholeText`]. If that
+///    allows it, it is allowed.
+///
+/// So `arn:aws:logs:*:log-group:app` allows access to that log group in an `Allow`
+/// statement. In a `Deny` statement it takes away only what an equally loose pattern
+/// allows, and not what `*` does.
 ///
 /// Neither completes an incomplete ARN such as `arn:aws:sqs`, so it matches nothing.
 /// This departs from the AWS documentation, which says "AWS automatically completes
@@ -601,14 +606,13 @@ impl ActionBlock {
 /// policy simulator does not (the `incomplete-*` cases), and IAM Access Analyzer
 /// reports it as an error, `MISSING_ARN_FIELD`: "Resource ARNs must include at least
 /// 6 fields".
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum ResourceMatching {
-    /// `Resource` in an `Allow`: the ARN is plain text, so any `*` or `?` can match
-    /// colons.
-    WholeText,
-    /// `Resource` in a `Deny`, and `NotResource`: field by field; see
-    /// [`Glob::matches_arn_fields`].
+    /// Field by field; see [`Glob::matches_arn_fields`].
+    #[default]
     Fields,
+    /// The ARN is plain text, so any `*` or `?` can match colons.
+    WholeText,
 }
 
 impl ResourceBlock {
@@ -618,12 +622,7 @@ impl ResourceBlock {
     /// pattern with a variable that has no value matches no resource (AWS: "the
     /// resource that includes a policy variable with no value will not match any
     /// resource").
-    pub(crate) fn matches(
-        &self,
-        context: &RequestContext,
-        options: MatchOptions,
-        matching: ResourceMatching,
-    ) -> Result<bool> {
+    pub(crate) fn matches(&self, context: &RequestContext, options: MatchOptions) -> Result<bool> {
         let patterns = self.to_vec();
 
         for pattern_str in patterns {
@@ -637,7 +636,7 @@ impl ResourceBlock {
             } else {
                 PolicyValue::new(pattern_str)
             };
-            let matched = match matching {
+            let matched = match context.resource_matching {
                 ResourceMatching::WholeText => value.glob().matches(&context.resource),
                 ResourceMatching::Fields => value.glob().matches_arn_fields(&context.resource),
             };
@@ -882,54 +881,30 @@ mod tests {
     fn test_resource_exact_match() {
         let resource_block = ResourceBlock::Single("arn:aws:s3:::my-bucket".to_string());
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket");
-        assert!(
-            resource_block
-                .matches(&ctx, VARIABLES_ONLY, ResourceMatching::WholeText)
-                .unwrap()
-        );
+        assert!(resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::other-bucket");
-        assert!(
-            !resource_block
-                .matches(&ctx, VARIABLES_ONLY, ResourceMatching::WholeText)
-                .unwrap()
-        );
+        assert!(!resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
     }
 
     #[test]
     fn test_resource_wildcard_all() {
         let resource_block = ResourceBlock::Single("*".to_string());
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket/file.txt");
-        assert!(
-            resource_block
-                .matches(&ctx, VARIABLES_ONLY, ResourceMatching::WholeText)
-                .unwrap()
-        );
+        assert!(resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
     }
 
     #[test]
     fn test_resource_wildcard_suffix() {
         let resource_block = ResourceBlock::Single("arn:aws:s3:::my-bucket/*".to_string());
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket/file.txt");
-        assert!(
-            resource_block
-                .matches(&ctx, VARIABLES_ONLY, ResourceMatching::WholeText)
-                .unwrap()
-        );
+        assert!(resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::my-bucket/path/to/file.txt");
-        assert!(
-            resource_block
-                .matches(&ctx, VARIABLES_ONLY, ResourceMatching::WholeText)
-                .unwrap()
-        );
+        assert!(resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
 
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::other-bucket/file.txt");
-        assert!(
-            !resource_block
-                .matches(&ctx, VARIABLES_ONLY, ResourceMatching::WholeText)
-                .unwrap()
-        );
+        assert!(!resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
     }
 
     #[test]
@@ -942,11 +917,7 @@ mod tests {
             .principal_account("123456789012")
             .build()
             .unwrap();
-        assert!(
-            resource_block
-                .matches(&ctx, VARIABLES_ONLY, ResourceMatching::WholeText)
-                .unwrap()
-        );
+        assert!(resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
 
         let ctx = RequestContext::builder()
             .action("s3:GetObject")
@@ -954,11 +925,7 @@ mod tests {
             .principal_account("123456789012")
             .build()
             .unwrap();
-        assert!(
-            !resource_block
-                .matches(&ctx, VARIABLES_ONLY, ResourceMatching::WholeText)
-                .unwrap()
-        );
+        assert!(!resource_block.matches(&ctx, VARIABLES_ONLY).unwrap());
     }
 
     // ===================

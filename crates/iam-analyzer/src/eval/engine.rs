@@ -3,8 +3,8 @@
 //! Implements the complete AWS IAM policy evaluation flow.
 
 use super::context::RequestContext;
-use super::decision::{EvaluationResult, PolicyType, ReasoningStep};
-use super::matchers::{PolicyUsage, PrincipalGrant};
+use super::decision::{Decision, EvaluationResult, PolicyType, ReasoningStep};
+use super::matchers::{PolicyUsage, PrincipalGrant, ResourceMatching};
 use crate::error::Result;
 use crate::policy::{Effect, Policy};
 
@@ -183,6 +183,9 @@ impl EvaluationEngine {
     /// 6. Check session policies
     /// 7. Check identity + resource policies (union same-account, intersection cross-account)
     ///
+    /// If no policy decides, the request is evaluated once more with looser matching
+    /// of resource ARNs, in which wildcards match colons.
+    ///
     /// # Examples
     ///
     /// SCP explicit deny overrides identity policy allows:
@@ -240,7 +243,23 @@ impl EvaluationEngine {
     /// assert_eq!(result.decision, Decision::ExplicitDeny);
     /// ```
     pub fn evaluate(&self, context: &RequestContext, policies: &PolicySet) -> EvaluationResult {
-        match self.evaluate_impl(context, policies) {
+        let result = self.evaluate_impl(context, policies).and_then(|result| {
+            if result.decision != Decision::ImplicitDeny {
+                return Ok(result);
+            }
+            // See `ResourceMatching` for why there is a second evaluation. An error
+            // in the first one is final: a Deny statement might have applied.
+            let as_text = RequestContext {
+                resource_matching: ResourceMatching::WholeText,
+                ..context.clone()
+            };
+            let second = self.evaluate_impl(&as_text, policies)?;
+            Ok(match second.decision {
+                Decision::Allow => second,
+                Decision::ImplicitDeny | Decision::ExplicitDeny => result,
+            })
+        });
+        match result {
             Ok(result) => result,
             Err(e) => {
                 // Return an error result

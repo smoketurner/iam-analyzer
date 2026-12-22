@@ -127,6 +127,1086 @@
       ]
     }
   },
+  "allow-exact-and-deny-exact/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-exact-and-deny-full/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:*:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-exact-and-deny-loose/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-exact-and-deny-looser/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:*:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-exact-and-deny-other/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:log-group:other"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-exact-and-deny-star/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-full-and-deny-exact/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:*:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-full-and-deny-full/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:*:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:*:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-full-and-deny-loose/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:*:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-full-and-deny-looser/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:*:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:*:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-full-and-deny-other/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:*:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:log-group:other"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-full-and-deny-star/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:*:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-loose-and-deny-exact/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-loose-and-deny-full/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:*:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-loose-and-deny-loose/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-loose-and-deny-looser/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:*:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-loose-and-deny-other/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:log-group:other"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-loose-and-deny-star/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-looser-and-deny-exact/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:*:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-looser-and-deny-full/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:*:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:*:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-looser-and-deny-loose/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:*:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-looser-and-deny-looser/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:*:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:*:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-looser-and-deny-other/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:*:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:log-group:other"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-looser-and-deny-star/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:*:app"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-other-and-deny-exact/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:log-group:other"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-other-and-deny-full/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:log-group:other"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:*:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-other-and-deny-loose/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:log-group:other"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-other-and-deny-looser/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:log-group:other"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:*:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-other-and-deny-other/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:log-group:other"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:log-group:other"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-other-and-deny-star/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:logs:*:log-group:other"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-star-and-deny-exact/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:us-east-1:111122223333:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-star-and-deny-full/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:*:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-star-and-deny-loose/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:log-group:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-star-and-deny-looser/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:*:app"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-star-and-deny-other/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "arn:aws:logs:*:log-group:other"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "allow-star-and-deny-star/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
   "case-sensitive/other-case": {
     "recorded_on": "2026-12-22",
     "answer": {
@@ -5304,6 +6384,57 @@
                 "Action": "*",
                 "Effect": "Deny",
                 "Resource": "arn:aws:s3*k"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ]
+      ]
+    }
+  },
+  "scp-levels-with-loose-patterns/delete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "logs:DeleteLogGroup",
+      "resource": "arn:aws:logs:us-east-1:111122223333:log-group:app",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ],
+      "scps": [
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "NotResource": "arn:aws:logs:*:log-group:app"
+              }
+            ],
+            "Version": "2012-10-17"
+          }
+        ],
+        [
+          {
+            "Statement": [
+              {
+                "Action": "*",
+                "Effect": "Allow",
+                "Resource": "arn:aws:logs:*:log-group:app"
               }
             ],
             "Version": "2012-10-17"

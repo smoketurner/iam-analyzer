@@ -47,6 +47,8 @@ use super::context_bags::{
 /// ```
 #[derive(Debug, Clone)]
 pub struct RequestContext {
+    /// How resource patterns are compared with `resource`; the engine tries both ways.
+    pub(crate) resource_matching: super::matchers::ResourceMatching,
     /// The IAM action being requested (e.g., "s3:GetObject")
     pub action: String,
     /// The resource ARN being accessed
@@ -1138,6 +1140,7 @@ impl RequestContextBuilder {
         }
 
         Ok(RequestContext {
+            resource_matching: super::matchers::ResourceMatching::default(),
             action,
             resource,
             principal_arn: self.principal_arn,

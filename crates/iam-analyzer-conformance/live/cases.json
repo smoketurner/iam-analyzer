@@ -225,7 +225,7 @@
             "Principal": {
               "AWS": "arn:aws:iam::111122223333:user/conformance/caller"
             },
-            "Action": "sqs:*",
+            "Action": "sqs:GetQueueAttributes",
             "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
           }
         ]
@@ -255,7 +255,7 @@
             "Principal": {
               "AWS": "arn:aws:iam::111122223333:user/conformance/caller"
             },
-            "Action": "sqs:*",
+            "Action": "sqs:GetQueueAttributes",
             "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
           }
         ]
@@ -295,7 +295,7 @@
             "Principal": {
               "AWS": "arn:aws:iam::111122223333:root"
             },
-            "Action": "sqs:*",
+            "Action": "sqs:GetQueueAttributes",
             "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
           }
         ]
@@ -325,7 +325,7 @@
             "Principal": {
               "AWS": "arn:aws:iam::111122223333:root"
             },
-            "Action": "sqs:*",
+            "Action": "sqs:GetQueueAttributes",
             "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
           }
         ]
@@ -363,7 +363,7 @@
           {
             "Effect": "Allow",
             "Principal": "*",
-            "Action": "sqs:*",
+            "Action": "sqs:GetQueueAttributes",
             "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
           }
         ]
@@ -391,7 +391,7 @@
           {
             "Effect": "Allow",
             "Principal": "*",
-            "Action": "sqs:*",
+            "Action": "sqs:GetQueueAttributes",
             "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
           }
         ]
@@ -432,7 +432,7 @@
             "Principal": {
               "AWS": "arn:aws:iam::111122223333:role/conformance/caller"
             },
-            "Action": "sqs:*",
+            "Action": "sqs:GetQueueAttributes",
             "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
           }
         ]
@@ -472,7 +472,7 @@
             "Principal": {
               "AWS": "arn:aws:iam::111122223333:role/conformance/caller"
             },
-            "Action": "sqs:*",
+            "Action": "sqs:GetQueueAttributes",
             "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
           }
         ]
@@ -512,7 +512,7 @@
             "Principal": {
               "AWS": "arn:aws:iam::111122223333:root"
             },
-            "Action": "sqs:*",
+            "Action": "sqs:GetQueueAttributes",
             "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
           }
         ]
@@ -552,7 +552,7 @@
             "Principal": {
               "AWS": "arn:aws:iam::111122223333:root"
             },
-            "Action": "sqs:*",
+            "Action": "sqs:GetQueueAttributes",
             "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
           }
         ]
@@ -590,7 +590,7 @@
           {
             "Effect": "Allow",
             "Principal": "*",
-            "Action": "sqs:*",
+            "Action": "sqs:GetQueueAttributes",
             "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
           }
         ]
@@ -628,7 +628,7 @@
           {
             "Effect": "Allow",
             "Principal": "*",
-            "Action": "sqs:*",
+            "Action": "sqs:GetQueueAttributes",
             "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
           }
         ]
@@ -660,7 +660,7 @@
                 "arn:aws:iam::111122223333:root"
               ]
             },
-            "Action": "sqs:*",
+            "Action": "sqs:GetQueueAttributes",
             "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
           }
         ]
@@ -690,7 +690,7 @@
             "NotPrincipal": {
               "AWS": "arn:aws:iam::111122223333:user/conformance/caller"
             },
-            "Action": "sqs:*",
+            "Action": "sqs:GetQueueAttributes",
             "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
           }
         ]
@@ -720,7 +720,7 @@
             "NotPrincipal": {
               "AWS": "arn:aws:iam::111122223333:root"
             },
-            "Action": "sqs:*",
+            "Action": "sqs:GetQueueAttributes",
             "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
           }
         ]

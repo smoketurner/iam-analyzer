@@ -267,8 +267,7 @@ impl Target {
     ];
 
     /// Patterns with a wildcard that crosses a colon, or with fields missing. The
-    /// simulator refuses most of them in a resource-based policy, and is known to
-    /// differ from the engine when they are in an SCP.
+    /// simulator refuses most of them in a resource-based policy.
     const IRREGULAR_RESOURCES: &[&str] = &[
         "arn:aws:logs:*:log-group:app",
         "arn:aws:sqs:*:q",
@@ -331,14 +330,12 @@ impl Policies {
     /// follow the documentation there.
     fn statement(attachment: Attachment) -> impl Strategy<Value = Value> {
         let resources = match attachment {
-            Attachment::Principal => prop_oneof![
-                3 => Self::one_or_many(Target::RESOURCES),
+            Attachment::Principal | Attachment::Organization => prop_oneof![
+                1 => Self::one_or_many(Target::RESOURCES),
                 1 => Self::one_or_many(Target::IRREGULAR_RESOURCES)
             ]
             .boxed(),
-            Attachment::Resource | Attachment::Organization => {
-                Self::one_or_many(Target::RESOURCES).boxed()
-            }
+            Attachment::Resource => Self::one_or_many(Target::RESOURCES).boxed(),
         };
         let principals = select(vec![
             json!({"AWS": Self::USER}),
