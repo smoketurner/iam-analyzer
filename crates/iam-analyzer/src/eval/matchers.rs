@@ -543,14 +543,12 @@ impl ResourceBlock {
                 return Ok(true);
             }
 
-            // Match segment by segment as an ARN pattern (a request resource that
-            // isn't an ARN never matches one); if the pattern isn't an ARN pattern,
-            // fall back to a simple glob match.
+            // Match as a Resource ARN pattern (a request resource that isn't an
+            // ARN never matches one); if the pattern isn't an ARN pattern, fall
+            // back to a simple glob match.
             let matched = if resolved.is_arn_pattern() {
-                Arn::parse(&context.resource)
-                    .ok()
-                    .and_then(|arn| resolved.matches_arn(&arn))
-                    .unwrap_or(false)
+                Arn::parse(&context.resource).is_ok()
+                    && resolved.matches_resource_arn(&context.resource)
             } else {
                 resolved.matches(&context.resource)
             };

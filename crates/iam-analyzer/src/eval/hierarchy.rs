@@ -23,8 +23,8 @@ use super::decision::{PolicyType, ReasoningStep};
 #[cfg(test)]
 use super::engine::OuPolicySet;
 use super::engine::{NamedPolicy, OrganizationHierarchy};
-use crate::error::Result;
-use crate::policy::Effect;
+use crate::error::{Error, Result};
+use crate::policy::{Effect, Statement};
 
 /// Result type for checking explicit denies.
 type DenyResult = Result<Option<(String, Option<String>, Vec<ReasoningStep>)>>;
@@ -222,9 +222,41 @@ impl OrganizationHierarchy {
 }
 
 impl NamedPolicy {
+    /// Evaluate one statement of this policy into a reasoning step.
+    ///
+    /// The second value is the error if the statement could not be evaluated
+    /// (for example a `NumericEquals` value that is not a number). The step
+    /// then says so and does not match. What an error means depends on the
+    /// effect, so the caller decides: an Allow statement that cannot be
+    /// evaluated grants nothing, and a Deny statement that cannot be evaluated
+    /// must not be read as "no deny".
+    pub(super) fn evaluate_statement(
+        &self,
+        statement: &Statement,
+        context: &RequestContext,
+        policy_type: PolicyType,
+    ) -> (ReasoningStep, Option<Error>) {
+        let (matched, details, breakdown, error) =
+            match self.policy.statement_matches(statement, context) {
+                Ok(result) => (result.matches, result.details, Some(result.breakdown), None),
+                Err(e) => (false, format!("Evaluation error: {e}"), None, Some(e)),
+            };
+        let step = ReasoningStep {
+            policy_type,
+            policy_name: self.name.clone(),
+            statement_sid: statement.sid.clone(),
+            matched,
+            effect: Some(statement.effect),
+            details,
+            breakdown,
+        };
+        (step, error)
+    }
+
     /// Evaluate all policies at a single level.
     ///
-    /// Returns (has_allow, has_explicit_deny, reasoning_steps)
+    /// Returns (has_allow, has_explicit_deny, reasoning_steps). Fails if a Deny
+    /// statement could not be evaluated and no other Deny statement matches.
     pub(super) fn evaluate_level(
         policies: &[NamedPolicy],
         context: &RequestContext,
@@ -233,46 +265,50 @@ impl NamedPolicy {
     ) -> Result<(bool, bool, Vec<ReasoningStep>)> {
         let mut has_allow = false;
         let mut has_deny = false;
+        let mut deny_error = None;
         let mut reasoning = Vec::new();
 
         for named_policy in policies {
             for statement in &named_policy.policy.statement {
-                let match_result = named_policy.policy.statement_matches(statement, context)?;
-
-                let step = ReasoningStep {
-                    policy_type,
-                    policy_name: named_policy.name.clone(),
-                    statement_sid: statement.sid.clone(),
-                    matched: match_result.matches,
-                    effect: if match_result.matches {
-                        Some(statement.effect)
-                    } else {
-                        None
-                    },
-                    details: format!("{} - {}", level_name, match_result.details),
-                    breakdown: Some(match_result.breakdown.clone()),
-                };
-                reasoning.push(step);
-
-                if match_result.matches {
+                let (mut step, error) =
+                    named_policy.evaluate_statement(statement, context, policy_type);
+                if step.matched {
                     match statement.effect {
                         Effect::Allow => has_allow = true,
                         Effect::Deny => has_deny = true,
                     }
+                } else {
+                    step.effect = None;
                 }
+                if statement.effect == Effect::Deny {
+                    deny_error = deny_error.or(error);
+                }
+                step.details = format!("{} - {}", level_name, step.details);
+                reasoning.push(step);
             }
         }
 
-        Ok((has_allow, has_deny, reasoning))
+        match deny_error {
+            Some(error) if !has_deny => Err(error),
+            _ => Ok((has_allow, has_deny, reasoning)),
+        }
     }
 
     /// Check if any policy in a list has an explicit deny that matches.
-    pub fn check_explicit_deny(
-        policies: &[NamedPolicy],
+    ///
+    /// AWS: "If the enforcement code finds even one explicit deny that applies,
+    /// the enforcement code returns a final decision of Deny."
+    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html>
+    ///
+    /// So a Deny statement that cannot be evaluated does not end the search. Its
+    /// error is returned only if no Deny statement matches.
+    pub fn check_explicit_deny<'a>(
+        policies: impl IntoIterator<Item = &'a NamedPolicy>,
         context: &RequestContext,
         policy_type: PolicyType,
     ) -> DenyResult {
         let mut reasoning = Vec::new();
+        let mut first_error = None;
 
         for named_policy in policies {
             for statement in &named_policy.policy.statement {
@@ -280,20 +316,13 @@ impl NamedPolicy {
                     continue;
                 }
 
-                let match_result = named_policy.policy.statement_matches(statement, context)?;
-
-                let step = ReasoningStep {
-                    policy_type,
-                    policy_name: named_policy.name.clone(),
-                    statement_sid: statement.sid.clone(),
-                    matched: match_result.matches,
-                    effect: Some(Effect::Deny),
-                    details: match_result.details.clone(),
-                    breakdown: Some(match_result.breakdown.clone()),
-                };
+                let (step, error) =
+                    named_policy.evaluate_statement(statement, context, policy_type);
+                let matched = step.matched;
                 reasoning.push(step);
+                first_error = first_error.or(error);
 
-                if match_result.matches {
+                if matched {
                     return Ok(Some((
                         named_policy.name.clone(),
                         statement.sid.clone(),
@@ -303,15 +332,18 @@ impl NamedPolicy {
             }
         }
 
-        Ok(None)
+        first_error.map_or(Ok(None), Err)
     }
 
     /// Check if any policy in a list has an allow that matches.
+    ///
+    /// An Allow statement that cannot be evaluated grants nothing; the reasoning
+    /// records the error.
     pub fn check_allows(
         policies: &[NamedPolicy],
         context: &RequestContext,
         policy_type: PolicyType,
-    ) -> Result<(bool, Vec<ReasoningStep>)> {
+    ) -> (bool, Vec<ReasoningStep>) {
         let mut reasoning = Vec::new();
 
         for named_policy in policies {
@@ -320,26 +352,17 @@ impl NamedPolicy {
                     continue;
                 }
 
-                let match_result = named_policy.policy.statement_matches(statement, context)?;
-
-                let step = ReasoningStep {
-                    policy_type,
-                    policy_name: named_policy.name.clone(),
-                    statement_sid: statement.sid.clone(),
-                    matched: match_result.matches,
-                    effect: Some(Effect::Allow),
-                    details: match_result.details.clone(),
-                    breakdown: Some(match_result.breakdown.clone()),
-                };
+                let (step, _) = named_policy.evaluate_statement(statement, context, policy_type);
+                let matched = step.matched;
                 reasoning.push(step);
 
-                if match_result.matches {
-                    return Ok((true, reasoning));
+                if matched {
+                    return (true, reasoning);
                 }
             }
         }
 
-        Ok((false, reasoning))
+        (false, reasoning)
     }
 }
 
@@ -589,7 +612,7 @@ mod tests {
         let policies = vec![allow_s3_ec2_scp()];
         let ctx = make_context("s3:GetObject", "arn:aws:s3:::bucket/key");
 
-        let (has_allow, _) = NamedPolicy::check_allows(&policies, &ctx, PolicyType::Scp).unwrap();
+        let (has_allow, _) = NamedPolicy::check_allows(&policies, &ctx, PolicyType::Scp);
         assert!(has_allow);
     }
 
@@ -601,7 +624,7 @@ mod tests {
             "arn:aws:dynamodb:us-east-1:123456789012:table/Users",
         );
 
-        let (has_allow, _) = NamedPolicy::check_allows(&policies, &ctx, PolicyType::Scp).unwrap();
+        let (has_allow, _) = NamedPolicy::check_allows(&policies, &ctx, PolicyType::Scp);
         assert!(!has_allow);
     }
 

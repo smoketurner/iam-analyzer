@@ -270,9 +270,11 @@ The `--principal-arn` flag is a convenience shorthand for specifying just the pr
 
 ## Testing
 
-Tests are in two locations:
+Tests are in these locations:
 - Unit tests in each module (e.g., `engine.rs` has inline tests)
 - Integration tests in `tests/integration_tests.rs` using fixtures from `tests/fixtures/`
+- AWS-documented behavior in `tests/aws_accuracy_tests.rs`, each test tied to a quoted sentence
+- Property tests in `tests/property_tests.rs`: invariants of the evaluation flow on generated policies and requests (`proptest`). Run more cases with `PROPTEST_CASES=20000 cargo test --release -p iam-analyzer --test property_tests`. A failure prints a shrunk counter-example; pin a real bug as a named test in `tests/aws_accuracy_tests.rs`
 
 Fixtures are organized by policy type:
 - `tests/fixtures/identity/` - Identity-based policies

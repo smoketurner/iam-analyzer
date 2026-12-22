@@ -17,14 +17,14 @@ use std::collections::HashMap;
 /// assert_eq!(policy.statement.len(), 1);
 /// assert_eq!(policy.statement[0].effect, Effect::Allow);
 /// ```
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct Policy {
     /// Policy version (2012-10-17 or 2008-10-17)
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
     /// Optional policy ID
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
     /// Policy statements. AWS: "The Statement element can contain a single
     /// statement or an array of individual statements."
@@ -44,34 +44,34 @@ pub struct Policy {
 /// let stmt: Statement = serde_json::from_str(json).unwrap();
 /// assert_eq!(stmt.effect, Effect::Allow);
 /// ```
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct Statement {
     /// Optional statement ID
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sid: Option<String>,
     /// Effect: Allow or Deny
     pub effect: Effect,
     /// Principal block (for resource-based policies)
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub principal: Option<PrincipalBlock>,
     /// NotPrincipal block
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub not_principal: Option<PrincipalBlock>,
     /// Action block
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub action: Option<ActionBlock>,
     /// NotAction block
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub not_action: Option<ActionBlock>,
     /// Resource block
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource: Option<ResourceBlock>,
     /// NotResource block
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub not_resource: Option<ResourceBlock>,
     /// Condition block
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub condition: Option<ConditionBlock>,
 }
 
@@ -95,7 +95,7 @@ pub enum Effect {
 }
 
 /// Principal block - can be "*" or a map of principal types.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum PrincipalBlock {
     /// Wildcard principal - matches everyone
@@ -105,7 +105,7 @@ pub enum PrincipalBlock {
 }
 
 /// A principal value - can be a single string or array.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Principal {
     Single(String),
@@ -113,7 +113,7 @@ pub enum Principal {
 }
 
 /// Action block - can be "*", a single action, or array.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ActionBlock {
     Single(String),
@@ -121,7 +121,7 @@ pub enum ActionBlock {
 }
 
 /// Resource block - can be "*", a single resource, or array.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ResourceBlock {
     Single(String),
@@ -132,7 +132,7 @@ pub enum ResourceBlock {
 pub type ConditionBlock = HashMap<String, HashMap<String, Condition>>;
 
 /// A condition value - can be a single value or array.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Condition {
     Single(serde_json::Value),
