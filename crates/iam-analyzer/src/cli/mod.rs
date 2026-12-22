@@ -30,7 +30,12 @@ macro_rules! verbose {
 /// Returns `None` if the command was something like `--generate-context-template`
 /// that doesn't perform an evaluation.
 pub fn run() -> Result<Option<Decision>> {
-    let args = Args::parse();
+    let args = Args::try_parse().unwrap_or_else(|error| {
+        // Not `Error::exit`, whose exit code 2 is that of an explicit deny. Help and
+        // version also arrive here, and are not errors.
+        let _ = error.print();
+        std::process::exit(i32::from(error.use_stderr()));
+    });
     let verbosity = args.verbose;
 
     // Handle --completions
