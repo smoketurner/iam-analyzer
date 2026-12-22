@@ -11,6 +11,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 aws-credential-types = { workspace = true }
 aws-sigv4 = { workspace = true, features = ["sign-http", "http1"] }

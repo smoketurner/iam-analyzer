@@ -28,6 +28,11 @@
 //! - Organizations: orgs_manage_policies_scps.html, orgs_manage_policies_rcps.html,
 //!   orgs_manage_policies_rcps_evaluation.html (SCP/RCP exemptions, RCPFullAWSAccess)
 
+#![expect(
+    clippy::unwrap_used,
+    reason = "a test helper that panics fails the test"
+)]
+
 use iam_analyzer::config::PolicyLoader;
 use iam_analyzer::eval::RequestContextBuilder;
 use iam_analyzer::{
@@ -722,7 +727,7 @@ fn unevaluable_statement_does_not_hide_a_matching_deny() {
     let deny =
         r#"{"Version":"2012-10-17","Statement":[{"Effect":"Deny","Action":"*","Resource":"*"}]}"#;
     let ctx = || request("s3:ListBucket", OBJECT, USER).context_key("s3:max-keys", "5");
-    for order in [[&broken as &str, deny], [deny, &broken]] {
+    for order in [[broken.as_str(), deny], [deny, &broken]] {
         assert_eq!(decide(ctx(), identity(&order)), Decision::ExplicitDeny);
     }
     // In another policy type too.
@@ -742,7 +747,7 @@ fn unevaluable_statement_does_not_hide_a_matching_deny() {
 fn unevaluable_allow_does_not_affect_another_allow() {
     let broken = condition("Allow", r#"{"NumericLessThan":{"s3:max-keys":"ten"}}"#);
     let ctx = || request("s3:ListBucket", OBJECT, USER).context_key("s3:max-keys", "5");
-    for order in [[&broken as &str, ALLOW_ALL], [ALLOW_ALL, &broken]] {
+    for order in [[broken.as_str(), ALLOW_ALL], [ALLOW_ALL, &broken]] {
         assert_eq!(decide(ctx(), identity(&order)), Decision::Allow);
     }
     assert_eq!(decide(ctx(), identity(&[&broken])), Decision::ImplicitDeny);

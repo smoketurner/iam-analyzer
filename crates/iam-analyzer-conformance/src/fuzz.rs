@@ -63,22 +63,22 @@ impl Fuzzer {
     /// Ask `count` questions, or fewer once `limit` disagreements are found.
     pub async fn run(&mut self, count: usize, limit: usize) -> Result<Findings, Error> {
         let mut findings = Findings::default();
-        let mut asked = 0;
-        let mut failures = 0;
+        let mut asked = 0_usize;
+        let mut failures = 0_usize;
         while asked < count && findings.disagreements.len() < limit {
             let simulation = Simulation::random()
                 .new_tree(&mut self.runner)
                 .map_err(|reason| Error::Aws(reason.to_string()))?
                 .current();
             if simulation.check().is_err() {
-                findings.skipped += 1;
+                findings.skipped = findings.skipped.saturating_add(1);
                 continue;
             }
-            asked += 1;
+            asked = asked.saturating_add(1);
             let answers = match self.answers(&simulation).await {
                 Err(Error::Aws(_)) if failures < Self::MAX_FAILURES => {
-                    failures += 1;
-                    findings.failed += 1;
+                    failures = failures.saturating_add(1);
+                    findings.failed = findings.failed.saturating_add(1);
                     continue;
                 }
                 answers => answers?,
@@ -87,11 +87,13 @@ impl Fuzzer {
             let (aws, engine) = match answers {
                 Ok(answers) => answers,
                 Err(message) => {
-                    *findings.rejected.entry(message).or_default() += 1;
+                    let count = findings.rejected.entry(message).or_default();
+                    *count = count.saturating_add(1);
                     continue;
                 }
             };
-            *findings.compared.entry(aws.to_string()).or_default() += 1;
+            let count = findings.compared.entry(aws.to_string()).or_default();
+            *count = count.saturating_add(1);
             if aws != engine && !simulation.scps_stop_first(aws) {
                 let found = Disagreement {
                     simulation,
@@ -123,13 +125,13 @@ impl Fuzzer {
     /// Remove pieces of the question for as long as both sides give the same two
     /// answers, so that the cause stays the same.
     async fn reduce(&self, mut found: Disagreement) -> Result<Disagreement, Error> {
-        let mut asked = 0;
+        let mut asked = 0_usize;
         'smaller: loop {
             for simulation in found.simulation.smaller() {
                 if asked == Self::MAX_REDUCTIONS {
                     break 'smaller;
                 }
-                asked += 1;
+                asked = asked.saturating_add(1);
                 // A call that fails says nothing, so that piece stays.
                 if !simulation.scps_stop_first(found.aws)
                     && matches!(

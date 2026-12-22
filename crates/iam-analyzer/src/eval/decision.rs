@@ -1,5 +1,6 @@
 //! Decision types for policy evaluation results.
 
+use crate::policy::Effect;
 use std::fmt;
 
 use serde::Serialize;
@@ -99,7 +100,7 @@ pub struct ReasoningStep {
     /// Whether this step resulted in a match.
     pub matched: bool,
     /// The effect of the matched statement.
-    pub effect: Option<crate::policy::Effect>,
+    pub effect: Option<Effect>,
     /// Additional details about the evaluation.
     pub details: String,
     /// Detailed breakdown of what matched or didn't match.
@@ -184,8 +185,8 @@ impl EvaluationResult {
         let deciding_step = self.reasoning.iter().find(|step| {
             step.matched
                 && step.effect.is_some_and(|e| match self.decision {
-                    Decision::Allow => e == crate::policy::Effect::Allow,
-                    Decision::ExplicitDeny => e == crate::policy::Effect::Deny,
+                    Decision::Allow => e == Effect::Allow,
+                    Decision::ExplicitDeny => e == Effect::Deny,
                     Decision::ImplicitDeny => false,
                 })
         });
@@ -211,8 +212,8 @@ impl fmt::Display for EvaluationResult {
         writeln!(f)?;
         writeln!(f, "Reasoning:")?;
 
-        for (i, step) in self.reasoning.iter().enumerate() {
-            write!(f, "  [{}] {} ", i + 1, step.policy_type)?;
+        for (number, step) in (1_usize..).zip(&self.reasoning) {
+            write!(f, "  [{number}] {} ", step.policy_type)?;
             if !step.policy_name.is_empty() {
                 write!(f, "({})", step.policy_name)?;
             }
@@ -312,7 +313,7 @@ mod tests {
                 policy_name: "bucket-policy.json".to_string(),
                 statement_sid: Some("DenyDeletes".to_string()),
                 matched: true,
-                effect: Some(crate::policy::Effect::Deny),
+                effect: Some(Effect::Deny),
                 details: "Condition aws:PrincipalArn matched".to_string(),
                 breakdown: None,
             }],

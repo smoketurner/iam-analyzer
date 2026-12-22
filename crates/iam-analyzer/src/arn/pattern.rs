@@ -56,26 +56,26 @@ impl ArnPattern {
 
         let parts: Vec<&str> = s.splitn(6, ':').collect();
 
-        if parts.len() < 6 {
+        let &[prefix, partition, service, region, account, resource] = parts.as_slice() else {
             return Err(Error::InvalidArn(
                 s.to_string(),
                 format!("expected 6 colon-separated parts, found {}", parts.len()),
             ));
-        }
+        };
 
-        if parts[0] != "arn" {
+        if prefix != "arn" {
             return Err(Error::InvalidArn(
                 s.to_string(),
-                format!("must start with 'arn:', found '{}'", parts[0]),
+                format!("must start with 'arn:', found '{prefix}'"),
             ));
         }
 
         Ok(Self {
-            partition: parts[1].to_string(),
-            service: parts[2].to_string(),
-            region: parts[3].to_string(),
-            account: parts[4].to_string(),
-            resource: parts[5].to_string(),
+            partition: partition.to_string(),
+            service: service.to_string(),
+            region: region.to_string(),
+            account: account.to_string(),
+            resource: resource.to_string(),
         })
     }
 
@@ -221,19 +221,9 @@ impl Glob {
     /// Split on literal `:` characters into at most `n` parts; the last part
     /// keeps the remainder, like [`str::splitn`].
     fn splitn_colon(&self, n: usize) -> Vec<&[GlobToken]> {
-        let mut parts = Vec::with_capacity(n);
-        let mut rest = self.tokens.as_slice();
-        while parts.len() + 1 < n {
-            match rest.iter().position(|t| *t == GlobToken::Char(':')) {
-                Some(i) => {
-                    parts.push(&rest[..i]);
-                    rest = &rest[i + 1..];
-                }
-                None => break,
-            }
-        }
-        parts.push(rest);
-        parts
+        self.tokens
+            .splitn(n, |token| *token == GlobToken::Char(':'))
+            .collect()
     }
 
     /// True if this is a lone `*` or has the shape of an ARN pattern: six
@@ -249,7 +239,7 @@ impl Glob {
             GlobToken::Char('r'),
             GlobToken::Char('n'),
         ];
-        parts.len() == 6 && parts[0] == arn_prefix
+        matches!(parts.as_slice(), [prefix, _, _, _, _, _] if *prefix == arn_prefix)
     }
 
     /// Match this pattern against an ARN segment by segment, as
@@ -273,7 +263,7 @@ impl Glob {
             &arn.account,
             &arn.resource,
         ];
-        Some(parts[1..].iter().zip(fields).all(|(pattern, field)| {
+        Some(parts.iter().skip(1).zip(fields).all(|(pattern, field)| {
             let text: Vec<char> = field.chars().collect();
             Self::match_tokens(pattern, &text)
         }))
@@ -346,54 +336,42 @@ impl Glob {
 
     /// Iterative two-pointer glob matcher.
     ///
-    /// Tracks the position of the last `*` in the pattern (`star_pat`) and the
-    /// text position at the time that `*` was consumed (`star_txt`).  When a
-    /// mismatch occurs we backtrack only to those two saved positions, advancing
-    /// `star_txt` by one — equivalent to letting the last `*` absorb one more
-    /// character.  This gives O(|pattern| * |text|) worst-case (two-pass) rather
-    /// than O(2^n) for pathological inputs.
-    fn match_tokens(pattern: &[GlobToken], text: &[char]) -> bool {
-        let mut pi = 0usize; // pattern index
-        let mut ti = 0usize; // text index
-        let mut star_pat: Option<usize> = None; // index of last '*' in pattern
-        let mut star_txt = 0usize; // text index when '*' was seen
+    /// Remembers the pattern after the last `*` and the text that `*` started at.
+    /// When a mismatch occurs we backtrack only to that saved state, moving its
+    /// text on by one, which lets the last `*` absorb one more character. This
+    /// gives O(|pattern| * |text|) worst-case rather than O(2^n) for pathological
+    /// inputs.
+    fn match_tokens(mut pattern: &[GlobToken], mut text: &[char]) -> bool {
+        let mut last_star: Option<(&[GlobToken], &[char])> = None;
 
-        while ti < text.len() {
-            match pattern.get(pi) {
-                Some(GlobToken::AnyOne) => {
-                    pi += 1;
-                    ti += 1;
+        while let [next, after_next @ ..] = text {
+            match pattern {
+                [GlobToken::AnyOne, rest @ ..] => {
+                    pattern = rest;
+                    text = after_next;
                 }
-                Some(GlobToken::Char(c)) if *c == text[ti] => {
-                    pi += 1;
-                    ti += 1;
+                [GlobToken::Char(c), rest @ ..] if c == next => {
+                    pattern = rest;
+                    text = after_next;
                 }
-                Some(GlobToken::AnyMany) => {
-                    // '*' can match zero or more characters; record this position and
-                    // try matching zero characters first (do not advance ti yet).
-                    star_pat = Some(pi);
-                    star_txt = ti;
-                    pi += 1;
+                [GlobToken::AnyMany, rest @ ..] => {
+                    // '*' can match zero or more characters: try zero first.
+                    last_star = Some((rest, text));
+                    pattern = rest;
                 }
-                _ => match star_pat {
-                    Some(sp) => {
-                        // Mismatch — backtrack: let the previously seen '*' consume one
-                        // more text character and retry from just after that '*'.
-                        star_txt += 1;
-                        ti = star_txt;
-                        pi = sp + 1;
-                    }
-                    None => return false,
-                },
+                _ => {
+                    let Some((after_star, [_, unabsorbed @ ..])) = last_star else {
+                        return false;
+                    };
+                    last_star = Some((after_star, unabsorbed));
+                    pattern = after_star;
+                    text = unabsorbed;
+                }
             }
         }
 
-        // Consume any trailing '*'s in the pattern (they match the empty suffix).
-        while pattern.get(pi) == Some(&GlobToken::AnyMany) {
-            pi += 1;
-        }
-
-        pi == pattern.len()
+        // Only '*' matches the empty text that is left.
+        pattern.iter().all(|token| *token == GlobToken::AnyMany)
     }
 }
 

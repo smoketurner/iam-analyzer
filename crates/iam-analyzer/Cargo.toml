@@ -11,6 +11,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 anstyle = { workspace = true }
 clap = { workspace = true, features = ["std", "derive", "help", "usage", "error-context", "color", "suggestions", "env"] }

@@ -1,5 +1,11 @@
 //! Checks the engine against AWS's recorded answers. Needs no AWS access.
 
+#![expect(
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    reason = "a test helper that panics fails the test"
+)]
+
 use iam_analyzer_conformance::{
     Answer, Comparison, Corpus, Recording, Request, SimulatedDecision, Simulation,
 };

@@ -13,7 +13,7 @@ use crate::error::GenerateError;
 
 /// One service's Service Reference file.
 #[derive(Debug)]
-pub struct Reference {
+pub(crate) struct Reference {
     /// The IAM service prefix, such as `s3`.
     pub prefix: String,
     definition: ServiceDefinition,
@@ -21,12 +21,12 @@ pub struct Reference {
 
 impl Reference {
     /// Wrap a parsed file. `prefix` is the name AWS's index lists it under.
-    pub fn new(prefix: String, definition: ServiceDefinition) -> Self {
+    pub(crate) fn new(prefix: String, definition: ServiceDefinition) -> Self {
         Self { prefix, definition }
     }
 
     /// Whether the service has an action of this name.
-    pub fn has_action(&self, action: &str) -> bool {
+    pub(crate) fn has_action(&self, action: &str) -> bool {
         self.definition.actions.iter().any(|a| a.name == action)
     }
 
@@ -48,17 +48,19 @@ impl Reference {
     }
 
     /// This service's actions listed for an operation.
-    pub fn authorized_actions(&self, operation: &str) -> Vec<&str> {
-        self.authorized(operation)
-            .map(|(own, _)| own)
-            .unwrap_or_default()
+    pub(crate) fn authorized_actions(&self, operation: &str) -> Vec<&str> {
+        self.authorized(operation).map_or_default(|(own, _)| own)
     }
 
     /// The action that authorizes an operation, or `None` when the data
     /// does not single one out: the action the Smithy model names, else
     /// the operation's only authorized action, else the authorized action
     /// with the operation's own name.
-    pub fn action_for(&self, operation: &str, smithy_action: Option<&str>) -> Option<String> {
+    pub(crate) fn action_for(
+        &self,
+        operation: &str,
+        smithy_action: Option<&str>,
+    ) -> Option<String> {
         if let Some(action) = smithy_action.filter(|action| self.has_action(action)) {
             return Some(action.to_string());
         }
@@ -70,17 +72,16 @@ impl Reference {
     }
 
     /// The resource types an action applies to.
-    pub fn resource_types(&self, action: &str) -> Vec<String> {
+    pub(crate) fn resource_types(&self, action: &str) -> Vec<String> {
         self.definition
             .actions
             .iter()
             .find(|a| a.name == action)
-            .map(|a| a.resources.iter().map(|r| r.name.clone()).collect())
-            .unwrap_or_default()
+            .map_or_default(|a| a.resources.iter().map(|r| r.name.clone()).collect())
     }
 
     /// The ARN formats of a resource type.
-    pub fn arn_formats(&self, resource_type: &str) -> Option<&[String]> {
+    pub(crate) fn arn_formats(&self, resource_type: &str) -> Option<&[String]> {
         self.definition
             .resources
             .iter()
@@ -91,7 +92,7 @@ impl Reference {
 
 /// Every Service Reference file, by IAM service prefix.
 #[derive(Debug)]
-pub struct ReferenceSet {
+pub(crate) struct ReferenceSet {
     by_prefix: BTreeMap<String, Reference>,
 }
 
@@ -100,7 +101,7 @@ impl ReferenceSet {
     const WORKERS: usize = 16;
 
     /// Read every `<prefix>.json` in a directory of saved files.
-    pub fn from_directory(directory: &Path) -> Result<Self, GenerateError> {
+    pub(crate) fn from_directory(directory: &Path) -> Result<Self, GenerateError> {
         let mut by_prefix = BTreeMap::new();
         for entry in std::fs::read_dir(directory).map_err(GenerateError::io(directory))? {
             let path = entry.map_err(GenerateError::io(directory))?.path();
@@ -121,7 +122,7 @@ impl ReferenceSet {
     }
 
     /// Fetch every file AWS's index lists.
-    pub fn fetch() -> Result<Self, GenerateError> {
+    pub(crate) fn fetch() -> Result<Self, GenerateError> {
         let failed = |error: iam_analyzer::Error| GenerateError::Reference(error.to_string());
         let index = ServiceFetcher::new()
             .and_then(|fetcher| fetcher.fetch_service_list())
@@ -134,7 +135,11 @@ impl ReferenceSet {
                 .collect();
             workers
                 .into_iter()
-                .map(|worker| worker.join().expect("a fetch worker panicked"))
+                .map(|worker| {
+                    worker
+                        .join()
+                        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+                })
                 .collect::<Result<Vec<_>, _>>()
         })
         .map_err(failed)?;
@@ -159,7 +164,7 @@ impl ReferenceSet {
     }
 
     /// The file of one IAM service prefix.
-    pub fn get(&self, prefix: &str) -> Option<&Reference> {
+    pub(crate) fn get(&self, prefix: &str) -> Option<&Reference> {
         self.by_prefix.get(prefix)
     }
 }

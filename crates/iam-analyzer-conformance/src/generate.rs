@@ -364,11 +364,13 @@ impl Policies {
                         action: actions,
                         resource: resources,
                     });
-                    if let Some(condition) = condition {
-                        statement["Condition"] = condition;
-                    }
-                    if attachment == Attachment::Resource {
-                        statement["Principal"] = principals;
+                    if let Some(statement) = statement.as_object_mut() {
+                        if let Some(condition) = condition {
+                            statement.insert("Condition".to_string(), condition);
+                        }
+                        if attachment == Attachment::Resource {
+                            statement.insert("Principal".to_string(), principals);
+                        }
                     }
                     statement
                 },
@@ -392,8 +394,8 @@ impl Policies {
                     statements.push(json!({"Effect": "Allow", "Action": "*", "Resource": "*"}));
                 }
                 let mut policy = json!({ "Statement": statements });
-                if let Some(version) = version {
-                    policy["Version"] = json!(version);
+                if let (Some(version), Some(policy)) = (version, policy.as_object_mut()) {
+                    policy.insert("Version".to_string(), json!(version));
                 }
                 policy
             })

@@ -14,6 +14,7 @@ use iam_analyzer::policy::{Effect, ServiceValidator};
 use iam_analyzer::service::{ActionName, ServiceLoader};
 use std::io::IsTerminal;
 use std::path::Path;
+use std::process::ExitCode;
 
 /// Print a verbose message at the specified level.
 macro_rules! verbose {
@@ -26,28 +27,34 @@ macro_rules! verbose {
 
 /// Run the CLI application.
 ///
-/// Returns the evaluation decision (if an evaluation was performed).
-/// Returns `None` if the command was something like `--generate-context-template`
-/// that doesn't perform an evaluation.
-pub fn run() -> Result<Option<Decision>> {
-    let args = Args::try_parse().unwrap_or_else(|error| {
+/// Returns the exit code of the decision, or success if the command was something
+/// like `--generate-context-template` that doesn't perform an evaluation.
+pub(crate) fn run() -> Result<ExitCode> {
+    let args = match Args::try_parse() {
+        Ok(args) => args,
         // Not `Error::exit`, whose exit code 2 is that of an explicit deny. Help and
         // version also arrive here, and are not errors.
-        let _ = error.print();
-        std::process::exit(i32::from(error.use_stderr()));
-    });
+        Err(error) => {
+            let failed = error.print().is_err() || error.use_stderr();
+            return Ok(if failed {
+                ExitCode::FAILURE
+            } else {
+                ExitCode::SUCCESS
+            });
+        }
+    };
     let verbosity = args.verbose;
 
     // Handle --completions
     if let Some(shell) = args.completions {
         Args::print_completions(shell);
-        return Ok(None);
+        return Ok(ExitCode::SUCCESS);
     }
 
     // Handle --generate-context-template
     if args.generate_context_template {
         Args::print_context_templates();
-        return Ok(None);
+        return Ok(ExitCode::SUCCESS);
     }
 
     // At this point, action and resource must be present
@@ -126,7 +133,7 @@ pub fn run() -> Result<Option<Decision>> {
     // Output the result in the requested format
     ResultPrinter::new(args.color).print(&result, args.output)?;
 
-    Ok(Some(result.decision))
+    Ok(result.decision.into())
 }
 
 impl ColorChoice {
@@ -195,8 +202,8 @@ impl ResultPrinter {
         println!();
         println!("Reasoning:");
 
-        for (i, step) in result.reasoning.iter().enumerate() {
-            print!("  [{}] {} ", i + 1, step.policy_type);
+        for (number, step) in (1_usize..).zip(&result.reasoning) {
+            print!("  [{number}] {} ", step.policy_type);
             if !step.policy_name.is_empty() {
                 print!("({})", step.policy_name);
             }
@@ -383,11 +390,15 @@ impl Args {
             }
         }
 
-        let total = policies.identity_policies.len()
-            + policies.resource_policies.len()
-            + policies.permission_boundaries.len()
-            + policies.session_policies.len()
-            + policies.vpc_endpoint_policies.len();
+        let total: usize = [
+            policies.identity_policies.len(),
+            policies.resource_policies.len(),
+            policies.permission_boundaries.len(),
+            policies.session_policies.len(),
+            policies.vpc_endpoint_policies.len(),
+        ]
+        .iter()
+        .sum();
         verbose!(1, verbosity, "Loaded {} direct policies", total);
 
         Ok(policies)

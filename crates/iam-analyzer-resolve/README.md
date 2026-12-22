@@ -6,12 +6,12 @@ Turns an AWS wire request into what IAM authorizes: the action(s), the resource 
 use iam_analyzer::Partition;
 use iam_analyzer_resolve::{Caller, HttpRequest, Method, Resolver};
 
-let request = HttpRequest::new(Method::GET, "s3.us-east-1.amazonaws.com", "/reports/q1.csv?versionId=3")
+let request = HttpRequest::new(Method::GET, "s3.us-east-1.amazonaws.com", "/reports/q1.csv?versionId=3").unwrap()
     .with_header(
         "Authorization",
         "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20260101/us-east-1/s3/aws4_request, \
          SignedHeaders=host, Signature=00",
-    );
+    ).unwrap();
 
 let resolved = Resolver::new()
     .resolve(&request, &Caller::new(Partition::Aws, "123456789012"))

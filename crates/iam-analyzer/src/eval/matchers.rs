@@ -14,8 +14,8 @@ use crate::arn::pattern::Glob;
 use crate::error::Result;
 use crate::policy::action::ActionPattern;
 use crate::policy::{
-    ActionBlock, Condition, ConditionOperator, Effect, Policy, Principal, PrincipalBlock,
-    ResourceBlock, Statement,
+    ActionBlock, Condition, ConditionBlock, ConditionOperator, Effect, Policy, Principal,
+    PrincipalBlock, ResourceBlock, Statement,
 };
 
 use serde::Serialize;
@@ -499,7 +499,7 @@ impl Statement {
     /// With `variables`, policy variables are substituted in the values of string
     /// and ARN operators. A value with a variable that has no value is null.
     fn conditions_match(
-        conditions: &crate::policy::ConditionBlock,
+        conditions: &ConditionBlock,
         context: &RequestContext,
         variables: bool,
     ) -> Result<(bool, Vec<ConditionMatchDetail>)> {

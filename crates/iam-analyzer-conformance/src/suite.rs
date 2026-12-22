@@ -127,8 +127,9 @@ impl Case {
             "caller": simulation.caller,
             "context": context,
         });
-        if let Some(owner) = &simulation.resource_owner {
-            request["resource_owner"] = json!(owner);
+        if let (Some(owner), Some(request)) = (&simulation.resource_owner, request.as_object_mut())
+        {
+            request.insert("resource_owner".to_string(), json!(owner));
         }
         json!({
             "source": "",

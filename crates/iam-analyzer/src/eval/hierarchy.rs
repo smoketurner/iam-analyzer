@@ -105,8 +105,7 @@ impl OrganizationHierarchy {
                 let level_name = ou
                     .ou_name
                     .as_ref()
-                    .map(|n| format!("OU '{}'", n))
-                    .unwrap_or_else(|| format!("OU {}", ou.ou_id));
+                    .map_or_else(|| format!("OU {}", ou.ou_id), |n| format!("OU '{}'", n));
 
                 let (has_allow, has_deny, steps) = NamedPolicy::evaluate_level(
                     &ou.policies,
@@ -183,8 +182,7 @@ impl OrganizationHierarchy {
                 let level_name = ou
                     .ou_name
                     .as_ref()
-                    .map(|n| format!("OU '{}'", n))
-                    .unwrap_or_else(|| format!("OU {}", ou.ou_id));
+                    .map_or_else(|| format!("OU {}", ou.ou_id), |n| format!("OU '{}'", n));
 
                 let (_, has_deny, steps) = NamedPolicy::evaluate_level(
                     &ou.policies,

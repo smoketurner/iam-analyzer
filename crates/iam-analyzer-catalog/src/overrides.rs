@@ -20,7 +20,7 @@ use crate::smithy::Member;
 /// value (`is`) or has another value (`not`).
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct Condition {
+pub(crate) struct Condition {
     member: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     is: Option<String>,
@@ -31,7 +31,7 @@ pub struct Condition {
 /// What a request needs, or that it is refused, when any condition holds.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct Rule {
+pub(crate) struct Rule {
     when: Vec<Condition>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     action: Option<String>,
@@ -43,7 +43,7 @@ pub struct Rule {
 
 impl Rule {
     /// The actions the rule names, as `prefix:Name`.
-    pub fn actions(&self) -> impl Iterator<Item = &str> {
+    pub(crate) fn actions(&self) -> impl Iterator<Item = &str> {
         self.action
             .iter()
             .chain(self.add.iter().flatten())
@@ -54,7 +54,7 @@ impl Rule {
 /// What `overrides.json` says about one operation.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct OperationOverride {
+pub(crate) struct OperationOverride {
     /// The AWS sentence and URL the entry comes from. Not copied to the
     /// catalog.
     #[serde(default, rename = "source")]
@@ -97,14 +97,14 @@ struct ServiceOverrides {
 /// The parsed file, and which of its operations the models turned out to
 /// have.
 #[derive(Debug)]
-pub struct Overrides {
+pub(crate) struct Overrides {
     services: BTreeMap<String, ServiceOverrides>,
     used: RefCell<BTreeSet<(String, String)>>,
 }
 
 impl Overrides {
     /// Read the file. Top-level keys that start with `_` are comments.
-    pub fn load(path: &Path) -> Result<Self, GenerateError> {
+    pub(crate) fn load(path: &Path) -> Result<Self, GenerateError> {
         let bytes = std::fs::read(path).map_err(GenerateError::io(path))?;
         let entries: BTreeMap<String, Value> =
             serde_json::from_slice(&bytes).map_err(GenerateError::json(path))?;
@@ -121,7 +121,7 @@ impl Overrides {
     }
 
     /// The entry for an operation, or an empty one.
-    pub fn operation(&self, service_id: &str, name: &str) -> OperationOverride {
+    pub(crate) fn operation(&self, service_id: &str, name: &str) -> OperationOverride {
         let entry = self
             .services
             .get(service_id)
@@ -137,7 +137,7 @@ impl Overrides {
     /// A service-wide binding for a resource type, limited to the members
     /// this operation declares, so a field the service would ignore can
     /// never name the resource.
-    pub fn binding(
+    pub(crate) fn binding(
         &self,
         service_id: &str,
         resource_type: &str,
@@ -178,7 +178,7 @@ impl Overrides {
     }
 
     /// Fail if the file names an operation no model has.
-    pub fn check_used(&self) -> Result<(), GenerateError> {
+    pub(crate) fn check_used(&self) -> Result<(), GenerateError> {
         let used = self.used.borrow();
         for (service_id, service) in &self.services {
             for name in service.operations.keys() {

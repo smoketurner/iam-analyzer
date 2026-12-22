@@ -127,12 +127,6 @@ impl ServiceCache {
     }
 }
 
-impl Default for ServiceCache {
-    fn default() -> Self {
-        Self::new().expect("Failed to determine cache directory")
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -157,7 +151,7 @@ mod tests {
     #[test]
     fn test_cache_save_and_load() {
         let cache = test_cache();
-        let _ = cache.clear();
+        cache.clear().unwrap();
 
         let service = ServiceDefinition {
             name: "testservice".to_string(),
@@ -173,17 +167,17 @@ mod tests {
         let loaded = cache.load("testservice").unwrap().unwrap();
         assert_eq!(loaded.name, "testservice");
 
-        let _ = cache.clear();
+        cache.clear().unwrap();
     }
 
     #[test]
     fn test_cache_missing_service() {
         let cache = test_cache();
-        let _ = cache.clear();
+        cache.clear().unwrap();
 
         assert!(!cache.has("nonexistent"));
         assert!(cache.load("nonexistent").unwrap().is_none());
 
-        let _ = cache.clear();
+        cache.clear().unwrap();
     }
 }

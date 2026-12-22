@@ -2,6 +2,15 @@
 //! a fake upstream. The SDKs sign the requests, so these tests also check
 //! that signature verification accepts what real clients put on the wire.
 
+#![expect(
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::let_underscore_must_use,
+    clippy::unwrap_in_result,
+    clippy::unwrap_used,
+    reason = "a test helper that panics fails the test"
+)]
+
 mod support;
 
 use std::collections::HashMap;
@@ -37,10 +46,11 @@ impl Received {
     /// The request as the upstream saw it, to check its signature.
     fn as_request(&self) -> HttpRequest {
         let method = Method::from_bytes(self.method.as_bytes()).unwrap();
-        let mut request =
-            HttpRequest::new(method, &self.host, &self.target).with_body(self.body.clone());
+        let mut request = HttpRequest::new(method, &self.host, &self.target)
+            .unwrap()
+            .with_body(self.body.clone());
         for (name, value) in self.headers.iter().filter(|(name, _)| name != "host") {
-            request = request.with_header(name, value);
+            request = request.with_header(name, value).unwrap();
         }
         request
     }

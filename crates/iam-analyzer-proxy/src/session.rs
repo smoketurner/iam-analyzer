@@ -54,7 +54,9 @@ impl RoleSession {
             access_key_id: format!("ASIA{}", Self::random_text(16, Self::BASE32)?),
             secret_access_key: Self::random_text(40, Self::BASE64)?.into(),
             session_token: Self::random_text(256, Self::BASE64)?.into(),
-            expiration: now + duration,
+            expiration: now
+                .checked_add(duration)
+                .ok_or("the session would end too far in the future")?,
             arn: role.session_arn(session_name),
             // The Policy Variables reference gives `aws:userid` of an
             // assumed role as:
@@ -75,10 +77,14 @@ impl RoleSession {
     fn random_text(length: usize, alphabet: &[u8]) -> Result<String, String> {
         let mut bytes = vec![0u8; length];
         getrandom::fill(&mut bytes).map_err(|e| format!("no random bytes: {e}"))?;
-        Ok(bytes
+        bytes
             .iter()
-            .map(|byte| char::from(alphabet[usize::from(*byte) % alphabet.len()]))
-            .collect())
+            .map(|byte| {
+                let character = alphabet.iter().cycle().nth(usize::from(*byte))?;
+                Some(char::from(*character))
+            })
+            .collect::<Option<String>>()
+            .ok_or_else(|| "no characters to choose from".to_string())
     }
 
     /// The temporary access key ID.

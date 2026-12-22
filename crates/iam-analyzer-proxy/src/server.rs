@@ -4,7 +4,7 @@ use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use http::{Request, Response, StatusCode};
+use http::{HeaderValue, Request, Response, StatusCode};
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::{Bytes, Incoming};
 use hyper::service::service_fn;
@@ -64,7 +64,10 @@ impl Server {
                     let proxy = Arc::clone(&proxy);
                     async move { Ok::<_, Infallible>(Self::respond(&proxy, request, peer, log).await) }
                 });
-                // A failed connection only affects that client.
+                #[expect(
+                    clippy::let_underscore_must_use,
+                    reason = "a failed connection only affects that client"
+                )]
                 let _ = hyper::server::conn::http1::Builder::new()
                     .serve_connection(TokioIo::new(stream), service)
                     .await;
@@ -74,6 +77,7 @@ impl Server {
 
     /// Buffer the request body, hand the request to the proxy and log the
     /// outcome.
+    #[expect(clippy::print_stderr, reason = "the request log, see `with_logging`")]
     async fn respond(
         proxy: &Proxy,
         request: Request<Incoming>,
@@ -85,13 +89,14 @@ impl Server {
         let body = match Limited::new(body, proxy.max_body_bytes()).collect().await {
             Ok(collected) => collected.to_bytes().to_vec(),
             Err(_) => {
-                return Response::builder()
-                    .status(StatusCode::PAYLOAD_TOO_LARGE)
-                    .header("x-iam-analyzer-proxy", "rejected")
-                    .body(Full::new(Bytes::from_static(
-                        b"iam-analyzer-proxy: request body exceeds max_body_bytes\n",
-                    )))
-                    .expect("static header and status are valid");
+                let mut response = Response::new(Full::new(Bytes::from_static(
+                    b"iam-analyzer-proxy: request body exceeds max_body_bytes\n",
+                )));
+                *response.status_mut() = StatusCode::PAYLOAD_TOO_LARGE;
+                response
+                    .headers_mut()
+                    .insert("x-iam-analyzer-proxy", HeaderValue::from_static("rejected"));
+                return response;
             }
         };
         let (response, outcome) = proxy

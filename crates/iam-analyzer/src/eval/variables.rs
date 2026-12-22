@@ -68,27 +68,29 @@ impl<'a> Segment<'a> {
     fn parse(input: &'a str) -> Vec<Self> {
         let mut segments = Vec::new();
         let mut rest = input;
-        while let Some(start) = rest.find("${") {
-            let body_start = start + 2;
-            let Some(body_len) = Self::find_variable_end(&rest[body_start..]) else {
-                break;
-            };
-            if start > 0 {
-                segments.push(Segment::Text(&rest[..start]));
+        while let Some((text, raw, body, after)) = Self::split_variable(rest) {
+            if !text.is_empty() {
+                segments.push(Segment::Text(text));
             }
-            let body = &rest[body_start..body_start + body_len];
             let (name, default) = Self::split_default(body);
-            segments.push(Segment::Variable {
-                name,
-                default,
-                raw: &rest[start..body_start + body_len + 1],
-            });
-            rest = &rest[body_start + body_len + 1..];
+            segments.push(Segment::Variable { name, default, raw });
+            rest = after;
         }
         if !rest.is_empty() {
             segments.push(Segment::Text(rest));
         }
         segments
+    }
+
+    /// Split at the first variable: the text before it, the variable as written,
+    /// its body, and the text after it.
+    fn split_variable(input: &'a str) -> Option<(&'a str, &'a str, &'a str, &'a str)> {
+        let (text, variable) = input.split_at_checked(input.find("${")?)?;
+        let body = variable.strip_prefix("${")?;
+        let body = body.get(..Self::find_variable_end(body)?)?;
+        let raw_len = body.len().checked_add("${}".len())?;
+        let (raw, after) = variable.split_at_checked(raw_len)?;
+        Some((text, raw, body, after))
     }
 
     /// Find the `}` that closes a variable body, skipping over a quoted default.
@@ -113,11 +115,11 @@ impl<'a> Segment<'a> {
     /// part after the comma is not a quoted string has no default, and the whole
     /// body is the name (which then resolves to nothing).
     fn split_default(body: &'a str) -> (&'a str, Option<&'a str>) {
-        if let Some((name, default)) = body.split_once(',') {
-            let default = default.trim();
-            if default.len() >= 2 && default.starts_with('\'') && default.ends_with('\'') {
-                return (name.trim(), Some(&default[1..default.len() - 1]));
-            }
+        if let Some((name, default)) = body.split_once(',')
+            && let Some(quoted) = default.trim().strip_prefix('\'')
+            && let Some(default) = quoted.strip_suffix('\'')
+        {
+            return (name.trim(), Some(default));
         }
         (body, None)
     }

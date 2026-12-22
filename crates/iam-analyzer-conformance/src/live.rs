@@ -336,7 +336,10 @@ impl LiveAccount {
                 .replace("conformance-queue", name)
                 .replace("conformance-function", name)
                 .replace("assumed-role/caller", &format!("assumed-role/{name}"))
-                .replace("conformance/caller", &format!("{}{name}", &Self::PATH[1..]))
+                .replace(
+                    "conformance/caller",
+                    &format!("{}{name}", Self::PATH.trim_start_matches('/')),
+                )
                 .replace(Simulator::PLACEHOLDER_ACCOUNT, &self.account)
         };
 
@@ -436,7 +439,7 @@ impl LiveAccount {
                 .send()
                 .await?;
         }
-        let arn = role.role().map(|r| r.arn().to_string()).unwrap_or_default();
+        let arn = role.role().map_or_default(|r| r.arn().to_string());
         let started = Instant::now();
         loop {
             let session = self
@@ -483,7 +486,7 @@ impl LiveAccount {
     ) -> Result<(), Stop> {
         let mut policy = policy.clone();
         if target == Target::Key
-            && let Some(statements) = policy["Statement"].as_array_mut()
+            && let Some(statements) = policy.get_mut("Statement").and_then(Value::as_array_mut)
         {
             // KMS refuses a key policy that would lock the owner out.
             statements.push(json!({
@@ -547,7 +550,7 @@ impl LiveAccount {
         let lambda = aws_sdk_lambda::Client::new(&config);
         let started = Instant::now();
         let mut last = None;
-        let mut repeats = 0;
+        let mut repeats = 0_usize;
         while started.elapsed() < self.pace.limit {
             tokio::time::sleep(self.pace.interval).await;
             let outcome = match target {
@@ -570,7 +573,7 @@ impl LiveAccount {
                 continue;
             }
             repeats = if last == Some(decision) {
-                repeats + 1
+                repeats.saturating_add(1)
             } else {
                 1
             };

@@ -5,7 +5,7 @@ use clap_complete::Shell;
 
 /// Color output preference
 #[derive(Debug, Clone, Copy, ValueEnum, Default)]
-pub enum ColorChoice {
+pub(super) enum ColorChoice {
     /// Enable colors when outputting to a terminal (default)
     #[default]
     Auto,
@@ -17,7 +17,7 @@ pub enum ColorChoice {
 
 /// Output format options
 #[derive(Debug, Clone, Copy, ValueEnum, Default)]
-pub enum OutputFormat {
+pub(super) enum OutputFormat {
     /// Human-readable text output (default)
     #[default]
     Text,
@@ -68,7 +68,7 @@ EXAMPLES:
 #[command(name = "iam-analyzer")]
 #[command(version, about, long_about = None)]
 #[command(after_help = EXAMPLES)]
-pub struct Args {
+pub(super) struct Args {
     // =========================================================================
     // Required Arguments
     // =========================================================================
@@ -255,7 +255,7 @@ pub struct Args {
 
 impl Args {
     /// Generate shell completions to stdout.
-    pub fn print_completions(shell: Shell) {
+    pub(super) fn print_completions(shell: Shell) {
         let mut cmd = Self::command();
         clap_complete::generate(shell, &mut cmd, "iam-analyzer", &mut std::io::stdout());
     }

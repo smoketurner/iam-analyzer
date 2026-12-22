@@ -19,11 +19,19 @@
 //! prints a shrunk counter-example; once understood, pin it as a named test in
 //! `aws_accuracy_tests.rs` or next to the code it concerns.
 
+#![expect(
+    clippy::arithmetic_side_effects,
+    clippy::unreachable,
+    clippy::unwrap_used,
+    reason = "a test helper that panics fails the test"
+)]
+
 use iam_analyzer::arn::pattern::Glob;
 use iam_analyzer::eval::{
     ConditionEvaluator, OuPolicySet, PolicyType, PolicyUsage, RequestContextBuilder,
 };
 use iam_analyzer::policy::BaseOperator;
+use iam_analyzer::policy::action::ActionPattern;
 use iam_analyzer::{
     ArnPattern, Decision, Effect, EvaluationEngine, NamedPolicy, OrganizationHierarchy, Policy,
     PolicySet, RequestContext, Statement,
@@ -506,7 +514,8 @@ impl Shuffler {
             self.0 ^= self.0 << 13;
             self.0 ^= self.0 >> 7;
             self.0 ^= self.0 << 17;
-            items.swap(i, (self.0 % (i as u64 + 1)) as usize);
+            let choices = u64::try_from(i).unwrap().saturating_add(1);
+            items.swap(i, usize::try_from(self.0 % choices).unwrap());
         }
     }
 }
@@ -784,7 +793,7 @@ proptest! {
         action in "[a-cA-C]{1,2}:[a-cA-C]{1,2}",
     ) {
         let matches = |pattern: &str| {
-            iam_analyzer::policy::action::ActionPattern::parse(pattern)
+            ActionPattern::parse(pattern)
                 .unwrap()
                 .matches(&action)
         };

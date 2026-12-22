@@ -363,6 +363,10 @@ impl Proxy {
     }
 
     /// Decide whether a request may be forwarded, or answer it.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the checks read as one sequence, in the order they apply"
+    )]
     async fn check(&self, request: &HttpRequest, source_ip: IpAddr) -> Result<Checked, Rejection> {
         let scope = CredentialScope::from_request(request).map_err(|e| {
             let format = ErrorFormat::for_request(request, None);

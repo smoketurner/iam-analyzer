@@ -762,11 +762,8 @@ impl<'a> ServiceValidator<'a> {
                 // the per-statement action validation above. A key is valid if it is
                 // valid for at least one action in this statement.
                 if let Some(conditions) = &statement.condition {
-                    let statement_actions: Vec<&str> = statement
-                        .action
-                        .as_ref()
-                        .map(|a| a.to_vec())
-                        .unwrap_or_default();
+                    let statement_actions: Vec<&str> =
+                        statement.action.as_ref().map_or_default(|a| a.to_vec());
 
                     for key_values in conditions.values() {
                         for key in key_values.keys() {
@@ -860,41 +857,25 @@ impl<'a> ServiceValidator<'a> {
 
     /// Simple Levenshtein distance implementation.
     fn levenshtein_distance(a: &str, b: &str) -> usize {
-        let a_chars: Vec<char> = a.chars().collect();
-        let b_chars: Vec<char> = b.chars().collect();
-        let a_len = a_chars.len();
-        let b_len = b_chars.len();
+        let b: Vec<char> = b.chars().collect();
+        // Distances from the part of `a` read so far to each prefix of `b`.
+        let mut distances: Vec<usize> = (0..=b.len()).collect();
 
-        if a_len == 0 {
-            return b_len;
-        }
-        if b_len == 0 {
-            return a_len;
-        }
-
-        let mut matrix = vec![vec![0; b_len + 1]; a_len + 1];
-
-        for (i, row) in matrix.iter_mut().enumerate() {
-            row[0] = i;
-        }
-        for (j, val) in matrix[0].iter_mut().enumerate() {
-            *val = j;
-        }
-
-        for i in 1..=a_len {
-            for j in 1..=b_len {
-                let cost = if a_chars[i - 1] == b_chars[j - 1] {
-                    0
-                } else {
-                    1
-                };
-                matrix[i][j] = (matrix[i - 1][j] + 1)
-                    .min(matrix[i][j - 1] + 1)
-                    .min(matrix[i - 1][j - 1] + cost);
+        for (row, a_char) in (1_usize..).zip(a.chars()) {
+            let mut left = row;
+            let mut next = vec![left];
+            let above = distances.iter().skip(1);
+            for ((b_char, above), diagonal) in b.iter().zip(above).zip(&distances) {
+                left = above
+                    .saturating_add(1)
+                    .min(left.saturating_add(1))
+                    .min(diagonal.saturating_add(usize::from(a_char != *b_char)));
+                next.push(left);
             }
+            distances = next;
         }
 
-        matrix[a_len][b_len]
+        distances.last().copied().unwrap_or_default()
     }
 }
 

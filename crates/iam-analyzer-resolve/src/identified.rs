@@ -46,17 +46,14 @@ impl ArnFormat {
     fn parse(format: &str) -> Self {
         let mut parts = Vec::new();
         let mut rest = format;
-        while let Some(start) = rest.find("${") {
-            let Some(length) = rest[start..].find('}') else {
-                break;
-            };
-            if start > 0 {
-                parts.push(ArnPart::Literal(rest[..start].to_string()));
+        while let Some((literal, variable)) = rest.split_once("${")
+            && let Some((name, after)) = variable.split_once('}')
+        {
+            if !literal.is_empty() {
+                parts.push(ArnPart::Literal(literal.to_string()));
             }
-            parts.push(ArnPart::Variable(
-                rest[start + 2..start + length].to_string(),
-            ));
-            rest = &rest[start + length + 1..];
+            parts.push(ArnPart::Variable(name.to_string()));
+            rest = after;
         }
         if !rest.is_empty() {
             parts.push(ArnPart::Literal(rest.to_string()));
@@ -149,11 +146,11 @@ impl ArnFormat {
                     }
                 }
             };
-            arns = match (arns.len(), fillings.len()) {
-                (_, 1) => arns.into_iter().map(|arn| arn + &fillings[0]).collect(),
-                (1, _) => fillings
+            arns = match (arns.as_slice(), fillings.as_slice()) {
+                (_, [filling]) => arns.iter().map(|arn| format!("{arn}{filling}")).collect(),
+                ([arn], _) => fillings
                     .iter()
-                    .map(|filling| format!("{}{filling}", arns[0]))
+                    .map(|filling| format!("{arn}{filling}"))
                     .collect(),
                 _ => return None,
             };
@@ -698,7 +695,14 @@ impl<'r> IdentifiedRequest<'r> {
         region: &str,
     ) -> Result<Resolution, ResolveError> {
         let actions = self.actions()?;
-        let resources = self.resources(catalog, actions[0], caller, region)?;
+        let Some(first) = actions.first() else {
+            return Err(ResolveError::unsupported(format!(
+                "{} {} has no known action",
+                self.service.id(),
+                self.operation.name()
+            )));
+        };
+        let resources = self.resources(catalog, first, caller, region)?;
         let permissions = actions
             .iter()
             .flat_map(|action| {

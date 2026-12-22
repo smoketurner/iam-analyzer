@@ -66,7 +66,7 @@ impl SignedRequest {
             .and_then(|civil| jiff::tz::Offset::UTC.to_timestamp(civil))
             .ok()
             .and_then(|timestamp| u64::try_from(timestamp.as_second()).ok())
-            .map(|seconds| SystemTime::UNIX_EPOCH + Duration::from_secs(seconds))
+            .and_then(|seconds| SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(seconds)))
             .ok_or_else(|| incomplete("X-Amz-Date is not YYYYMMDD'T'HHMMSS'Z'"))?;
 
         Ok(Self {
@@ -207,7 +207,11 @@ mod tests {
                 .identity(&identity)
                 .region("us-east-1")
                 .name("dynamodb")
-                .time(SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000))
+                .time(
+                    SystemTime::UNIX_EPOCH
+                        .checked_add(Duration::from_secs(1_800_000_000))
+                        .unwrap(),
+                )
                 .settings(SigningSettings::default())
                 .build()
                 .unwrap()
@@ -236,8 +240,9 @@ mod tests {
         }
 
         fn request(&self, target_header: &str, body: &[u8]) -> HttpRequest {
-            let mut request =
-                HttpRequest::new(Method::POST, Self::HOST, "/").with_body(body.to_vec());
+            let mut request = HttpRequest::new(Method::POST, Self::HOST, "/")
+                .unwrap()
+                .with_body(body.to_vec());
             // `HttpRequest::new` already set Host.
             for (name, value) in self.headers.iter().filter(|(name, _)| name != "host") {
                 let value = if name == "x-amz-target" {
@@ -245,11 +250,12 @@ mod tests {
                 } else {
                     value
                 };
-                request = request.with_header(name, value);
+                request = request.with_header(name, value).unwrap();
             }
             request
         }
 
+        #[expect(clippy::unwrap_in_result, reason = "test helper: the scope is valid")]
         fn verify(request: &HttpRequest, secret: &str) -> Result<(), SignatureError> {
             let scope = CredentialScope::from_request(request).unwrap();
             SignedRequest::parse(request, scope)?.verify(request, secret)
@@ -295,11 +301,11 @@ mod tests {
 
     #[test]
     fn missing_date_is_incomplete() {
-        let request = HttpRequest::new(Method::GET, "s3.amazonaws.com", "/").with_header(
+        let request = HttpRequest::new(Method::GET, "s3.amazonaws.com", "/").unwrap().with_header(
             "authorization",
             "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20260101/us-east-1/s3/aws4_request, \
              SignedHeaders=host, Signature=00",
-        );
+        ).unwrap();
         assert!(matches!(
             Signed::verify(&request, SECRET_KEY),
             Err(SignatureError::Incomplete(_))

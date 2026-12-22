@@ -1,5 +1,10 @@
 //! End to end: a wire request, resolved and evaluated by the policy engine.
 
+#![expect(
+    clippy::unwrap_used,
+    reason = "a test helper that panics fails the test"
+)]
+
 use iam_analyzer::{
     Decision, EvaluationEngine, NamedPolicy, Partition, Policy, PolicySet, RequestContext,
 };
@@ -43,11 +48,14 @@ impl Principal {
 }
 
 fn s3(method: Method, target: &str) -> HttpRequest {
-    HttpRequest::new(method, "s3.us-east-1.amazonaws.com", target).with_header(
-        "Authorization",
-        "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20260101/us-east-1/s3/aws4_request, \
+    HttpRequest::new(method, "s3.us-east-1.amazonaws.com", target)
+        .unwrap()
+        .with_header(
+            "Authorization",
+            "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20260101/us-east-1/s3/aws4_request, \
          SignedHeaders=host, Signature=00",
-    )
+        )
+        .unwrap()
 }
 
 fn resolve(request: &HttpRequest) -> ResolvedRequest {
@@ -94,7 +102,9 @@ fn a_header_can_require_a_second_action() {
     );
     let plain = s3(Method::PUT, "/uploads/a.txt");
     assert_eq!(alice.decide(&resolve(&plain)), Decision::Allow);
-    let with_acl = s3(Method::PUT, "/uploads/a.txt").with_header("x-amz-acl", "public-read");
+    let with_acl = s3(Method::PUT, "/uploads/a.txt")
+        .with_header("x-amz-acl", "public-read")
+        .unwrap();
     assert_eq!(alice.decide(&resolve(&with_acl)), Decision::ImplicitDeny);
 }
 

@@ -11,7 +11,7 @@ use aws_sigv4::sign::v4;
 use http::header::{
     AUTHORIZATION, CONNECTION, CONTENT_LENGTH, HOST, HeaderMap, HeaderName, TRANSFER_ENCODING,
 };
-use http::{Method, Request, Response, StatusCode};
+use http::{HeaderValue, Method, Request, Response, StatusCode};
 use iam_analyzer_resolve::{CredentialScope, HttpRequest};
 
 use crate::credentials::UpstreamCredentials;
@@ -151,14 +151,16 @@ impl Upstream {
     ) -> Response<Vec<u8>> {
         match self.send(request, scope).await {
             Ok(response) => response,
-            Err(message) => Response::builder()
-                .status(StatusCode::BAD_GATEWAY)
-                .header("x-iam-analyzer-proxy", "upstream-error")
-                .body(
-                    format!("iam-analyzer-proxy: upstream request failed: {message}\n")
-                        .into_bytes(),
-                )
-                .expect("static header and status are valid"),
+            Err(message) => {
+                let body = format!("iam-analyzer-proxy: upstream request failed: {message}\n");
+                let mut response = Response::new(body.into_bytes());
+                *response.status_mut() = StatusCode::BAD_GATEWAY;
+                response.headers_mut().insert(
+                    "x-iam-analyzer-proxy",
+                    HeaderValue::from_static("upstream-error"),
+                );
+                response
+            }
         }
     }
 
@@ -348,7 +350,9 @@ mod tests {
 
     fn upload(payload: &str) -> HttpRequest {
         HttpRequest::new(Method::PUT, "localhost", "/bucket/key")
+            .unwrap()
             .with_header("x-amz-content-sha256", payload)
+            .unwrap()
     }
 
     #[test]

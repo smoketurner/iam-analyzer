@@ -100,12 +100,6 @@ impl ServiceFetcher {
     }
 }
 
-impl Default for ServiceFetcher {
-    fn default() -> Self {
-        Self::new().expect("Failed to create HTTP client")
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

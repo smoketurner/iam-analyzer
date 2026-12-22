@@ -105,10 +105,10 @@ impl<'a> PolicyLoader<'a> {
             source: e,
         })?;
 
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy().to_string())
-            .unwrap_or_else(|| path.display().to_string());
+        let name = path.file_name().map_or_else(
+            || path.display().to_string(),
+            |n| n.to_string_lossy().to_string(),
+        );
         Ok((name, content))
     }
 

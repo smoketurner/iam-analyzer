@@ -274,6 +274,10 @@ impl EvaluationEngine {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "AWS's evaluation order reads as one sequence of steps"
+    )]
     fn evaluate_impl(
         &self,
         context: &RequestContext,

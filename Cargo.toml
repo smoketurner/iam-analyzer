@@ -53,6 +53,85 @@ tokio = { version = "1.55.0", default-features = false }
 url = { version = "2.5.9", default-features = false }
 zeroize = { version = "1.9.2", default-features = false }
 
+# Production code must not panic. Crates inherit these with
+# `[lints] workspace = true`; thresholds are in `.clippy.toml`.
+[workspace.lints.rust]
+unsafe_code = "deny"
+unreachable_pub = "warn"
+non_ascii_idents = "deny"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unused_lifetimes = "warn"
+single_use_lifetimes = "warn"
+
+[workspace.lints.clippy]
+# Own-crate items are imported with `use`, not spelled inline as deep paths.
+# `.clippy.toml` lists the external crates, so only our own paths are reported.
+absolute_paths = "deny"
+
+# Panics
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+exit = "deny"
+unwrap_in_result = "deny"
+panic_in_result_fn = "deny"
+get_unwrap = "deny"
+
+# Indexing and slicing panic out of bounds; use .get()
+indexing_slicing = "deny"
+string_slice = "deny"
+
+# Arithmetic that panics on zero or on overflow
+modulo_arithmetic = "deny"
+integer_division = "deny"
+arithmetic_side_effects = "deny"
+unchecked_time_subtraction = "deny"
+
+# `as` casts that truncate, wrap, or lose sign or precision
+cast_possible_truncation = "deny"
+cast_sign_loss = "deny"
+cast_possible_wrap = "deny"
+cast_precision_loss = "deny"
+checked_conversions = "deny"
+
+# Floats
+float_cmp = "deny"
+float_cmp_const = "deny"
+lossy_float_literal = "deny"
+zero_divided_by_zero = "deny"
+
+# Panics and overflows hidden in trait impls, the stack, or iteration
+fallible_impl_from = "deny"
+recursive_format_impl = "deny"
+large_stack_arrays = "deny"
+large_stack_frames = "deny"
+infinite_iter = "deny"
+
+# Undefined behavior
+mem_replace_with_uninit = "deny"
+uninit_assumed_init = "deny"
+uninit_vec = "deny"
+
+# Async and concurrency
+await_holding_lock = "deny"
+large_futures = "deny"
+mem_forget = "deny"
+mutex_atomic = "deny"
+
+# Hygiene
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+rc_buffer = "deny"
+map_unwrap_or = "deny"
+let_underscore_must_use = "deny"
+too_many_lines = "warn"
+allow_attributes_without_reason = "deny"
+
 [profile.release]
 lto = true
 codegen-units = 1

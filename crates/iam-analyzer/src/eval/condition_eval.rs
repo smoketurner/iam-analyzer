@@ -11,6 +11,7 @@
 //! - Set operators (ForAllValues, ForAnyValue)
 //! - IfExists modifier
 
+use crate::arn::Arn;
 use crate::arn::pattern::Glob;
 use crate::error::{Error, Result};
 use crate::policy::{BaseOperator, ConditionOperator};
@@ -175,7 +176,7 @@ impl ConditionEvaluator {
             )
         ) && context_values
             .iter()
-            .any(|value| crate::arn::Arn::parse(value).is_err())
+            .any(|value| Arn::parse(value).is_err())
         {
             return Ok(false);
         }
@@ -334,10 +335,9 @@ impl ConditionEvaluator {
     ) -> Result<bool> {
         let expect_null = policy_values
             .first()
-            .map(|v| v.text().eq_ignore_ascii_case("true"))
-            .unwrap_or(true);
+            .is_none_or(|v| v.text().eq_ignore_ascii_case("true"));
 
-        let key_exists = context_values.is_some() && !context_values.unwrap().is_empty();
+        let key_exists = context_values.is_some_and(|values| !values.is_empty());
 
         // Null: true means key should NOT exist
         // Null: false means key should exist
@@ -363,6 +363,10 @@ impl ConditionEvaluator {
 
     /// Compare a single context value against a single policy value with a
     /// known base operator.
+    #[expect(
+        clippy::float_cmp,
+        reason = "NumericEquals and NumericNotEquals compare exact values"
+    )]
     fn compare(operator: BaseOperator, context_val: &str, policy: &PolicyValue) -> Result<bool> {
         use BaseOperator as Op;
         if policy.is_null() {
@@ -418,12 +422,12 @@ impl ConditionEvaluator {
             // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_condition_operators.html
             Op::ArnEquals | Op::ArnLike => {
                 // Match segment by segment as an ARN pattern
-                match crate::arn::Arn::parse(context_val) {
+                match Arn::parse(context_val) {
                     Ok(arn) => Ok(policy.glob().matches_arn(&arn).unwrap_or(false)),
                     Err(_) => Ok(false),
                 }
             }
-            Op::ArnNotEquals | Op::ArnNotLike => match crate::arn::Arn::parse(context_val) {
+            Op::ArnNotEquals | Op::ArnNotLike => match Arn::parse(context_val) {
                 Ok(arn) => Ok(policy.glob().matches_arn(&arn).is_none_or(|m| !m)),
                 Err(_) => Ok(false),
             },
@@ -466,7 +470,7 @@ impl ConditionEvaluator {
     /// [`Self::parse_w3c_datetime`]).
     fn parse_date_to_epoch(s: &str) -> Result<i128> {
         if let Ok(epoch) = s.parse::<i64>() {
-            return Ok(i128::from(epoch) * Self::NANOS_PER_SECOND);
+            return Ok(i128::from(epoch).saturating_mul(Self::NANOS_PER_SECOND));
         }
         Self::parse_w3c_datetime(s).ok_or_else(|| Error::InvalidConditionValue {
             operator: "Date".to_string(),
@@ -504,10 +508,15 @@ impl ConditionEvaluator {
     fn parse_w3c_datetime(s: &str) -> Option<i128> {
         let b = s.as_bytes();
         let digits = |start: usize, len: usize| -> Option<i64> {
-            let field = b.get(start..start + len)?;
+            let field = b.get(start..)?.get(..len)?;
             field.iter().try_fold(0i64, |n, d| {
-                d.is_ascii_digit().then(|| n * 10 + i64::from(d - b'0'))
+                let digit = char::from(*d).to_digit(10)?;
+                n.checked_mul(10)?.checked_add(i64::from(digit))
             })
+        };
+        let clock = |hours: i64, minutes: i64, seconds: i64| -> Option<i64> {
+            let minutes = hours.checked_mul(60)?.checked_add(minutes)?;
+            minutes.checked_mul(60)?.checked_add(seconds)
         };
         let expect = |at: usize, c: u8| (b.get(at) == Some(&c)).then_some(());
 
@@ -536,10 +545,10 @@ impl ConditionEvaluator {
             .since(jiff::civil::Date::constant(1970, 1, 1))
             .ok()?
             .get_days();
-        let midnight = i64::from(days) * 86_400;
+        let midnight = i64::from(days).checked_mul(86_400)?;
         // YYYY, YYYY-MM and YYYY-MM-DD end here; anything longer has a time
         if matches!(b.len(), 4 | 7 | 10) {
-            return Some(i128::from(midnight) * Self::NANOS_PER_SECOND);
+            return i128::from(midnight).checked_mul(Self::NANOS_PER_SECOND);
         }
 
         expect(10, b'T')?;
@@ -553,37 +562,47 @@ impl ConditionEvaluator {
             second = digits(17, 2)?;
             at = 19;
             if b.get(at) == Some(&b'.') {
-                let fraction = b[at + 1..]
-                    .iter()
-                    .take_while(|d| d.is_ascii_digit())
-                    .count();
+                let fraction = b.get(20..)?;
+                let fraction = fraction.iter().take_while(|d| d.is_ascii_digit()).count();
                 if fraction == 0 {
                     return None;
                 }
                 let kept = fraction.min(9);
-                nanos = digits(at + 1, kept)? * 10_i64.pow(9 - u32::try_from(kept).ok()?);
-                at += 1 + fraction;
+                let dropped_zeros = 9_u32.checked_sub(u32::try_from(kept).ok()?)?;
+                nanos = digits(20, kept)?.checked_mul(10_i64.checked_pow(dropped_zeros)?)?;
+                at = fraction.checked_add(20)?;
             }
         }
         if hour > 23 || minute > 59 || second > 59 {
             return None;
         }
 
-        let offset = match &b[at..] {
+        let offset = match b.get(at..)? {
             b"Z" => 0,
             [sign @ (b'+' | b'-'), _, _, b':', _, _] => {
-                let (hours, minutes) = (digits(at + 1, 2)?, digits(at + 4, 2)?);
+                let (hours, minutes) = (
+                    digits(at.checked_add(1)?, 2)?,
+                    digits(at.checked_add(4)?, 2)?,
+                );
                 if hours > 23 || minutes > 59 {
                     return None;
                 }
-                let offset = hours * 3_600 + minutes * 60;
-                if *sign == b'-' { -offset } else { offset }
+                let offset = clock(hours, minutes, 0)?;
+                if *sign == b'-' {
+                    offset.checked_neg()?
+                } else {
+                    offset
+                }
             }
             _ => return None,
         };
 
-        let seconds = midnight + hour * 3_600 + minute * 60 + second - offset;
-        Some(i128::from(seconds) * Self::NANOS_PER_SECOND + i128::from(nanos))
+        let seconds = midnight
+            .checked_add(clock(hour, minute, second)?)?
+            .checked_sub(offset)?;
+        i128::from(seconds)
+            .checked_mul(Self::NANOS_PER_SECOND)?
+            .checked_add(i128::from(nanos))
     }
 
     /// Compare two date values.

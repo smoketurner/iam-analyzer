@@ -8,14 +8,19 @@
 //! - 2: EXPLICIT_DENY
 //! - 3: IMPLICIT_DENY
 
+#![expect(
+    clippy::print_stdout,
+    clippy::print_stderr,
+    reason = "the command's output"
+)]
+
 mod cli;
 
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
     match cli::run() {
-        Ok(Some(decision)) => decision.into(),
-        Ok(None) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(e) => {
             eprintln!("Error: {e}");
             ExitCode::FAILURE

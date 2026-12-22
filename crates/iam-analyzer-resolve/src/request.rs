@@ -1,5 +1,7 @@
 //! A wire-level HTTP request, built on the `http` crate's types.
 
+use std::collections::HashSet;
+
 use http::header::{HOST, HeaderName, HeaderValue};
 use percent_encoding::percent_decode_str;
 
@@ -48,8 +50,9 @@ impl Parameters {
     /// A repeated name is ambiguous: this parser and the service could each
     /// pick a different occurrence, so the request is rejected.
     fn without_repeats(pairs: Vec<(String, String)>) -> Result<Self, ResolveError> {
-        for (i, (name, _)) in pairs.iter().enumerate() {
-            if pairs[..i].iter().any(|(earlier, _)| earlier == name) {
+        let mut seen = HashSet::new();
+        for (name, _) in &pairs {
+            if !seen.insert(name) {
                 return Err(ResolveError::malformed(format!(
                     "parameter '{name}' is repeated"
                 )));
@@ -88,8 +91,8 @@ impl Parameters {
 /// ```
 /// use iam_analyzer_resolve::{HttpRequest, Method};
 ///
-/// let request = HttpRequest::new(Method::GET, "s3.us-east-1.amazonaws.com", "/my-bucket/a.txt?versionId=3")
-///     .with_header("User-Agent", "example/1.0");
+/// let request = HttpRequest::new(Method::GET, "s3.us-east-1.amazonaws.com", "/my-bucket/a.txt?versionId=3").unwrap()
+///     .with_header("User-Agent", "example/1.0").unwrap();
 ///
 /// assert_eq!(request.path(), "/my-bucket/a.txt");
 /// assert_eq!(request.raw_query(), "versionId=3");
@@ -132,30 +135,23 @@ impl HttpRequest {
     /// tests and examples. A server should convert the `http::Request` it
     /// already has.
     ///
-    /// # Panics
-    ///
-    /// If `host` is not a valid header value or `target` is not a valid
+    /// Fails if `host` is not a valid header value or `target` is not a valid
     /// request target.
-    pub fn new(method: Method, host: &str, target: &str) -> Self {
-        let inner = http::Request::builder()
+    pub fn new(method: Method, host: &str, target: &str) -> Result<Self, http::Error> {
+        http::Request::builder()
             .method(method)
             .uri(target)
             .header(HOST, host)
             .body(Vec::new())
-            .expect("valid host and request target");
-        Self::from(inner)
+            .map(Self::from)
     }
 
-    /// Add a header.
-    ///
-    /// # Panics
-    ///
-    /// If `name` or `value` is not valid in an HTTP header.
-    pub fn with_header(mut self, name: &str, value: impl AsRef<str>) -> Self {
-        let name = HeaderName::try_from(name).expect("valid header name");
-        let value = HeaderValue::try_from(value.as_ref()).expect("valid header value");
+    /// Add a header. Fails if `name` or `value` is not valid in an HTTP header.
+    pub fn with_header(mut self, name: &str, value: impl AsRef<str>) -> Result<Self, http::Error> {
+        let name = HeaderName::try_from(name)?;
+        let value = HeaderValue::try_from(value.as_ref())?;
         self.inner.headers_mut().append(name, value);
-        self
+        Ok(self)
     }
 
     /// Set the request body.
@@ -261,7 +257,7 @@ mod tests {
 
     #[test]
     fn host_comes_from_the_header_or_the_uri() {
-        let r = HttpRequest::new(Method::GET, "LocalHost:4566", "/");
+        let r = HttpRequest::new(Method::GET, "LocalHost:4566", "/").unwrap();
         assert_eq!(r.host(), "localhost:4566");
         assert_eq!(r.host_without_port(), "localhost");
         assert_eq!(r.raw_query(), "");
@@ -279,8 +275,11 @@ mod tests {
     #[test]
     fn repeated_headers_are_all_visible() {
         let r = HttpRequest::new(Method::PUT, "h", "/")
+            .unwrap()
             .with_header("x-amz-acl", "private")
-            .with_header("X-Amz-Acl", "public-read");
+            .unwrap()
+            .with_header("X-Amz-Acl", "public-read")
+            .unwrap();
         let values: Vec<_> = r
             .headers()
             .filter(|(name, _)| *name == "x-amz-acl")

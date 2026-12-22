@@ -365,7 +365,7 @@ impl ContextFile for RequestContextFile {
                 builder = builder.mfa_present(mfa);
             }
             if let Some(age) = session.mfa_auth_age {
-                builder = builder.mfa_auth_age(age as u64);
+                builder = builder.mfa_auth_age(age.cast_unsigned());
             }
             if let Some(time) = &session.token_issue_time {
                 builder = builder.token_issue_time(time);
@@ -477,6 +477,7 @@ impl ContextFile for RequestContextFile {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::eval;
 
     #[test]
     fn test_principal_context_deserialize() {
@@ -610,7 +611,7 @@ mod tests {
             Some(vec!["CostCenter".to_string(), "Project".to_string()]),
             None,
         );
-        let builder = crate::eval::RequestContext::builder()
+        let builder = eval::RequestContext::builder()
             .action("ec2:CreateTags")
             .resource("arn:aws:ec2:us-east-1:123456789012:instance/i-1234567890abcdef0");
 
@@ -630,7 +631,7 @@ mod tests {
         tags.insert("CostCenter".to_string(), "12345".to_string());
 
         let rcf = make_rcf_with_tag_keys(Some(vec!["Project".to_string()]), Some(tags));
-        let builder = crate::eval::RequestContext::builder()
+        let builder = eval::RequestContext::builder()
             .action("ec2:CreateTags")
             .resource("arn:aws:ec2:us-east-1:123456789012:instance/i-1234567890abcdef0");
 

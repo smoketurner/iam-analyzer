@@ -60,7 +60,7 @@ pub enum Error {
     InvalidContext(String),
 
     /// Unknown AWS action.
-    #[error("Unknown action '{action}'{}", suggestion.as_ref().map(|s| format!(" - did you mean '{}'?", s)).unwrap_or_default())]
+    #[error("Unknown action '{action}'{}", suggestion.as_ref().map_or_default(|s| format!(" - did you mean '{}'?", s)))]
     UnknownAction {
         action: String,
         suggestion: Option<String>,

@@ -17,7 +17,7 @@ use crate::error::GenerateError;
 
 /// The traits of a shape or member, by trait ID.
 #[derive(Debug, Default, Deserialize)]
-pub struct Traits {
+pub(crate) struct Traits {
     /// Read on its own so its resource types keep the model's order.
     #[serde(default, rename = "aws.iam#iamAction")]
     iam_action: Option<IamAction>,
@@ -27,29 +27,29 @@ pub struct Traits {
 
 impl Traits {
     /// Whether the trait is applied.
-    pub fn has(&self, id: &str) -> bool {
+    pub(crate) fn has(&self, id: &str) -> bool {
         self.others.contains_key(id)
     }
 
     /// A trait whose value is a string.
-    pub fn string(&self, id: &str) -> Option<&str> {
+    pub(crate) fn string(&self, id: &str) -> Option<&str> {
         self.others.get(id).and_then(Value::as_str)
     }
 
     /// A string property of a trait whose value is an object.
-    pub fn property(&self, id: &str, property: &str) -> Option<&str> {
+    pub(crate) fn property(&self, id: &str, property: &str) -> Option<&str> {
         self.others.get(id)?.get(property)?.as_str()
     }
 
     /// The `aws.iam#iamAction` trait, when the model has one.
-    pub fn iam_action(&self) -> Option<&IamAction> {
+    pub(crate) fn iam_action(&self) -> Option<&IamAction> {
         self.iam_action.as_ref()
     }
 }
 
 /// The `aws.iam#iamAction` trait of an operation.
 #[derive(Debug, Default, Deserialize)]
-pub struct IamAction {
+pub(crate) struct IamAction {
     /// The action's name, when it differs from the operation's.
     pub name: Option<String>,
     /// The resource types, under `required` and `optional`, in the model's
@@ -61,7 +61,7 @@ pub struct IamAction {
 impl IamAction {
     /// The resource types the model declares for the action, or `None`
     /// when it declares none and the Service Reference's apply.
-    pub fn resource_types(&self) -> Option<Vec<String>> {
+    pub(crate) fn resource_types(&self) -> Option<Vec<String>> {
         if self.resources.is_empty() {
             return None;
         }
@@ -77,7 +77,7 @@ impl IamAction {
 
 /// A reference from one shape to another.
 #[derive(Debug, Deserialize)]
-pub struct MemberShape {
+pub(crate) struct MemberShape {
     target: String,
     #[serde(default)]
     traits: Traits,
@@ -85,7 +85,7 @@ pub struct MemberShape {
 
 /// A shape of a model. Only the parts the generator reads are kept.
 #[derive(Debug, Deserialize)]
-pub struct Shape {
+pub(crate) struct Shape {
     #[serde(rename = "type")]
     kind: String,
     #[serde(default)]
@@ -125,7 +125,7 @@ impl Location {
 /// A top-level input member that can carry a resource name or ARN: a
 /// string, or a list of strings.
 #[derive(Debug)]
-pub struct Member {
+pub(crate) struct Member {
     /// `b:KeyId` is the body member `KeyId`; `b:InstanceId[]` is a list.
     pub reference: String,
     is_arn: bool,
@@ -147,7 +147,7 @@ impl Member {
     }
 
     /// A name in lower case without punctuation, for comparing.
-    pub fn normalize(name: &str) -> String {
+    pub(crate) fn normalize(name: &str) -> String {
         name.chars()
             .flat_map(char::to_lowercase)
             .filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
@@ -156,7 +156,7 @@ impl Member {
 
     /// The reference without its list marker or value part: what the
     /// operation declares.
-    pub fn declared(&self) -> &str {
+    pub(crate) fn declared(&self) -> &str {
         self.reference.trim_end_matches(['[', ']'])
     }
 
@@ -165,7 +165,7 @@ impl Member {
     /// `only_variable` says the resource type has no other variable to
     /// fill, and `only_resource` that the action has no other resource
     /// type; the weaker rules apply only then.
-    pub fn score(
+    pub(crate) fn score(
         &self,
         variable: &str,
         resource: &str,
@@ -201,7 +201,7 @@ impl Member {
     }
 
     /// How likely this member is to carry the ARN of a resource type.
-    pub fn arn_score(&self, resource: &str) -> u8 {
+    pub(crate) fn arn_score(&self, resource: &str) -> u8 {
         let (r, n) = (Self::normalize(resource), self.normalized.as_str());
         let named = ["arn", "name", "id", "identifier", ""]
             .iter()
@@ -220,7 +220,7 @@ impl Member {
 /// parameters of its URI, the query parameters and headers it requires,
 /// and its other query parameters (`None` when it takes any,
 /// `smithy.api#httpQueryParams`).
-pub type Route = (
+pub(crate) type Route = (
     String,
     String,
     Vec<String>,
@@ -231,7 +231,7 @@ pub type Route = (
 
 /// One Smithy service model.
 #[derive(Debug)]
-pub struct Service {
+pub(crate) struct Service {
     /// The model's directory name, such as `dynamodb-streams`.
     pub id: String,
     /// The service shape's name, which awsJson targets start with.
@@ -257,7 +257,7 @@ impl Service {
     ];
 
     /// Load the newest version of the model in `models/<id>`.
-    pub fn load(directory: &Path) -> Result<Self, GenerateError> {
+    pub(crate) fn load(directory: &Path) -> Result<Self, GenerateError> {
         let id = directory
             .file_name()
             .and_then(|name| name.to_str())
@@ -311,7 +311,9 @@ impl Service {
     }
 
     /// The entries of a directory, sorted by path.
-    pub fn sorted_entries(directory: &Path) -> Result<Vec<std::path::PathBuf>, GenerateError> {
+    pub(crate) fn sorted_entries(
+        directory: &Path,
+    ) -> Result<Vec<std::path::PathBuf>, GenerateError> {
         let mut entries = std::fs::read_dir(directory)
             .map_err(GenerateError::io(directory))?
             .map(|entry| entry.map(|entry| entry.path()))
@@ -336,7 +338,7 @@ impl Service {
     }
 
     /// The service's operations, by name, in the order of their shape IDs.
-    pub fn operations(&self) -> impl Iterator<Item = (&str, &Shape)> {
+    pub(crate) fn operations(&self) -> impl Iterator<Item = (&str, &Shape)> {
         self.shapes
             .iter()
             .filter(|(_, shape)| shape.kind == "operation")
@@ -372,7 +374,7 @@ impl Service {
 
     /// The input's top-level string members, and lists of strings, and
     /// where each is sent.
-    pub fn members(&self, operation: &Shape) -> Vec<Member> {
+    pub(crate) fn members(&self, operation: &Shape) -> Vec<Member> {
         let Some(input) = self.input(operation) else {
             return Vec::new();
         };
@@ -418,8 +420,7 @@ impl Service {
             let mut chars = name.chars();
             return chars
                 .next()
-                .map(|first| first.to_uppercase().chain(chars).collect())
-                .unwrap_or_default();
+                .map_or_default(|first| first.to_uppercase().chain(chars).collect());
         }
         if is_list && !traits.has("smithy.api#xmlFlattened") {
             let element = self
@@ -434,7 +435,7 @@ impl Service {
     }
 
     /// How a REST operation is recognised, or `None` for other protocols.
-    pub fn route(&self, operation: &Shape) -> Option<Route> {
+    pub(crate) fn route(&self, operation: &Shape) -> Option<Route> {
         if !self.is_rest() {
             return None;
         }

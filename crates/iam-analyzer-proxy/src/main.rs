@@ -1,5 +1,10 @@
 //! IAM Analyzer proxy CLI.
 
+#![expect(
+    clippy::print_stderr,
+    reason = "a command reports its status and errors on standard error"
+)]
+
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;

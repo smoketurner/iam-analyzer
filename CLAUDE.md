@@ -29,6 +29,10 @@ The resolver has one path for every service. The `iam-analyzer-catalog` crate bu
 
 Model the domain with structs, enums and named types, and put behavior in `impl` blocks on them. Avoid free-standing helper functions: a new helper belongs as a method or associated function on the type it works with (for example `PrincipalArn::is_service_linked_role`, `Statement::matches`, `BaseOperator::is_negated`). Prefer an enum over matching on strings (`BaseOperator` rather than `"StringEquals"`). The only free functions in `src/` are `main` and `cli::run`.
 
+### Lints
+
+Lint levels are set once in `[workspace.lints]` in the root `Cargo.toml`, and every crate inherits them with `[lints] workspace = true`. Code outside tests must not be able to panic: no `unwrap`, `expect`, indexing, slicing or unchecked arithmetic. Return an error, or use `.get()` and `checked_*`/`saturating_*`. Where a lint is wrong, use `#[expect(clippy::..., reason = "...")]`, never `allow`. Import items of our own crates with `use` instead of writing a path of three or more segments. `.clippy.toml` lists the external crates that are exempt, so add each new dependency there.
+
 ## Workspace Layout
 
 The repository is a Cargo workspace. Member crates live under `crates/`:
