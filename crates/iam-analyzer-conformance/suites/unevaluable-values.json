@@ -31,7 +31,8 @@
         "resource": "arn:aws:s3:::b",
         "context": {
           "s3:max-keys": 5
-        }
+        },
+        "known_difference": "AWS skips a Deny statement whose condition has a value that does not fit its operator. The engine denies on purpose, because the statement might have been meant to apply."
       }
     }
   },
@@ -170,7 +171,8 @@
         "resource": "arn:aws:s3:::b",
         "context": {
           "s3:max-keys": "ten"
-        }
+        },
+        "known_difference": "AWS skips a Deny statement whose condition has a value that does not fit its operator. The engine denies on purpose, because the statement might have been meant to apply."
       }
     }
   },
@@ -208,7 +210,8 @@
           "aws:CurrentTime": {
             "date": "2026-01-01T00:00:00Z"
           }
-        }
+        },
+        "known_difference": "AWS skips a Deny statement whose condition has a value that does not fit its operator. The engine denies on purpose, because the statement might have been meant to apply."
       }
     }
   },
@@ -246,7 +249,8 @@
           "aws:SourceIp": {
             "ip": "10.0.0.1"
           }
-        }
+        },
+        "known_difference": "AWS skips a Deny statement whose condition has a value that does not fit its operator. The engine denies on purpose, because the statement might have been meant to apply."
       }
     }
   },
@@ -282,7 +286,8 @@
         "resource": "arn:aws:s3:::b/k",
         "context": {
           "aws:SecureTransport": true
-        }
+        },
+        "known_difference": "AWS skips a Deny statement whose condition has a value that does not fit its operator. The engine denies on purpose, because the statement might have been meant to apply."
       }
     }
   },
@@ -320,6 +325,182 @@
           "aws:SourceIp": {
             "ip": "10.0.0.1"
           }
+        }
+      }
+    }
+  },
+  "operator-lower-case": {
+    "source": "Not covered by the AWS documentation: whether IAM accepts this policy at all.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "stringequals": {
+                  "s3:prefix": "a"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "a"
+        }
+      }
+    }
+  },
+  "unknown-set-operator": {
+    "source": "Not covered by the AWS documentation: whether IAM accepts this policy at all.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ForSomeValues:StringEquals": {
+                  "s3:prefix": "a"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "a"
+        }
+      }
+    }
+  },
+  "set-operator-lower-case": {
+    "source": "Not covered by the AWS documentation: whether IAM accepts this policy at all.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "foranyvalue:StringEquals": {
+                  "s3:prefix": "a"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "a"
+        }
+      }
+    }
+  },
+  "null-if-exists": {
+    "source": "Not covered by the AWS documentation: whether IAM accepts this policy at all.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "NullIfExists": {
+                  "s3:prefix": "false"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "a"
+        }
+      }
+    }
+  },
+  "unclosed-variable": {
+    "source": "Not covered by the AWS documentation: whether IAM accepts this policy at all.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3:::${s3:prefix"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "a"
+        }
+      }
+    }
+  },
+  "empty-variable": {
+    "source": "Not covered by the AWS documentation: whether IAM accepts this policy at all.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3:::${}b"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "get": {
+        "action": "s3:ListBucket",
+        "resource": "arn:aws:s3:::b",
+        "context": {
+          "s3:prefix": "a"
         }
       }
     }

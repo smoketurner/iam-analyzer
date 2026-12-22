@@ -3,12 +3,13 @@
 use std::collections::BTreeSet;
 
 use iam_analyzer::eval::PrincipalType;
+use iam_analyzer::policy::ValidationIssue;
 use iam_analyzer::{
     Arn, Decision, EvaluationEngine, NamedPolicy, OrganizationHierarchy, Policy, PolicySet,
     RequestContext, eval::OuPolicySet,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// The type of a context entry, as `SimulateCustomPolicy` names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,9 +25,26 @@ pub enum ContextType {
     IpList,
     Date,
     DateList,
+    Binary,
+    BinaryList,
 }
 
 impl ContextType {
+    /// True for a type that holds a list of values.
+    pub fn is_list(self) -> bool {
+        match self {
+            Self::StringList
+            | Self::NumericList
+            | Self::BooleanList
+            | Self::IpList
+            | Self::DateList
+            | Self::BinaryList => true,
+            Self::String | Self::Numeric | Self::Boolean | Self::Ip | Self::Date | Self::Binary => {
+                false
+            }
+        }
+    }
+
     /// The name in the API.
     pub fn as_str(self) -> &'static str {
         match self {
@@ -40,6 +58,8 @@ impl ContextType {
             Self::IpList => "ipList",
             Self::Date => "date",
             Self::DateList => "dateList",
+            Self::Binary => "binary",
+            Self::BinaryList => "binaryList",
         }
     }
 }
@@ -54,6 +74,46 @@ pub struct ContextEntry {
     pub kind: ContextType,
     /// Its values.
     pub values: Vec<String>,
+}
+
+impl ContextEntry {
+    /// This entry's value as a suite writes it.
+    pub(crate) fn document(&self) -> Value {
+        let mut values = Vec::new();
+        for value in &self.values {
+            values.push(match self.kind {
+                ContextType::Numeric
+                | ContextType::NumericList
+                | ContextType::Boolean
+                | ContextType::BooleanList => {
+                    serde_json::from_str(value).unwrap_or_else(|_| json!(value))
+                }
+                ContextType::String
+                | ContextType::StringList
+                | ContextType::Ip
+                | ContextType::IpList
+                | ContextType::Date
+                | ContextType::DateList
+                | ContextType::Binary
+                | ContextType::BinaryList => json!(value),
+            });
+        }
+        let value = match values.as_slice() {
+            [value] if !self.kind.is_list() => value.clone(),
+            values => json!(values),
+        };
+        match self.kind {
+            ContextType::Date | ContextType::DateList => json!({ "date": value }),
+            ContextType::Ip | ContextType::IpList => json!({ "ip": value }),
+            ContextType::Binary | ContextType::BinaryList => json!({ "binary": value }),
+            ContextType::String
+            | ContextType::StringList
+            | ContextType::Numeric
+            | ContextType::NumericList
+            | ContextType::Boolean
+            | ContextType::BooleanList => value,
+        }
+    }
 }
 
 /// Everything one `SimulateCustomPolicy` call says. The engine evaluates this
@@ -158,6 +218,11 @@ impl Simulation {
         }
 
         let context = self.request_context()?;
+        // Without one, the simulator decides on the caller's side alone. The engine
+        // reads it as a resource that does not let the other account in.
+        if context.is_cross_account && self.resource_policy.is_none() {
+            return Err("a cross-account request needs a resource policy".into());
+        }
         for key in self.condition_keys() {
             let sent = self
                 .context
@@ -178,6 +243,34 @@ impl Simulation {
             }
         }
         self.evaluate().map(|_| ())
+    }
+
+    /// True if AWS's implicit deny is the simulator's answer to SCPs that do not
+    /// allow the request. It gives that answer even if a policy of another type
+    /// explicitly denies the request. AWS documents the opposite: "If the enforcement
+    /// code finds even one explicit deny that applies, the enforcement code returns a
+    /// final decision of Deny".
+    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html>
+    /// The request is denied either way.
+    pub(crate) fn scps_stop_first(&self, aws: Decision) -> bool {
+        let everything = json!({
+            "Statement": {"Effect": "Allow", "Principal": "*", "Action": "*", "Resource": "*"}
+        });
+        let scps_only = Self {
+            identity: vec![everything.clone()],
+            resource_policy: Some(everything),
+            boundary: None,
+            ..self.clone()
+        };
+        aws == Decision::ImplicitDeny && scps_only.evaluate() == Ok(Decision::ImplicitDeny)
+    }
+
+    /// True if the engine accepts every policy, as valid ones only are of interest.
+    pub(crate) fn policies_are_valid(&self) -> bool {
+        self.documents().all(|document| {
+            serde_json::from_value::<Policy>(document.clone())
+                .is_ok_and(|policy| !ValidationIssue::has_errors(&policy.validate()))
+        })
     }
 
     /// The condition keys and policy variables used, in lower case.
@@ -218,7 +311,7 @@ impl Simulation {
         if let Some(owner) = &self.resource_owner {
             builder = builder.resource_account(owner);
         }
-        for ContextEntry { key, values, .. } in &self.context {
+        for ContextEntry { key, kind, values } in &self.context {
             // Tags have their own builder methods, which record the tag's name.
             let tag = key.split_once('/').zip(values.first());
             builder = match tag.map(|((p, name), value)| (p.to_lowercase(), name, value)) {
@@ -229,7 +322,10 @@ impl Simulation {
                     builder.resource_tag(name, value)
                 }
                 Some((p, name, value)) if p == "aws:requesttag" => builder.request_tag(name, value),
-                _ => builder.context_key_multi(key, values.clone()),
+                _ if kind.is_list() => builder.context_key_multi(key, values.clone()),
+                _ => values
+                    .iter()
+                    .fold(builder, |builder, value| builder.context_key(key, value)),
             };
         }
         builder.build().map_err(|e| e.to_string())

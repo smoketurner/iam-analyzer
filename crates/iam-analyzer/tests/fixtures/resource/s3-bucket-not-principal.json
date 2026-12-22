@@ -4,7 +4,7 @@
             "Sid": "DenyEveryoneExceptAdmin",
             "Effect": "Deny",
             "NotPrincipal": {
-                "AWS": "arn:aws:iam::123456789012:user/admin"
+                "AWS": ["arn:aws:iam::123456789012:user/admin", "arn:aws:iam::123456789012:root"]
             },
             "Action": "s3:*",
             "Resource": [

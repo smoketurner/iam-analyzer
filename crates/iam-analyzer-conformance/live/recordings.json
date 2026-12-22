@@ -1,0 +1,2218 @@
+{
+  "allow-incomplete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "arn:aws:sqs"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "allow-inner-star": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "arn:aws:sqs:*queue*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "allow-star-over-colon": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "arn:aws:sqs:*:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "allow-trailing-star": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "arn:aws:sqs:us-*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "allow-within-fields": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "arn:aws:sqs:*:*:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "boundary-incomplete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "boundary": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "arn:aws:sqs"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "boundary-silent-queue-names-account": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "boundary": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "boundary-silent-queue-names-everyone": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "boundary": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Principal": "*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "boundary-silent-queue-names-user": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "boundary": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/conformance/caller"
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "condition-arn-not-like-not-an-arn": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Condition": {
+              "ArnNotLike": {
+                "aws:PrincipalType": "arn:aws:iam::*:user/*"
+              }
+            },
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "condition-deny-bool-not-a-bool": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "lambda:GetFunction",
+            "Condition": {
+              "Bool": {
+                "aws:SecureTransport": "maybe"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "condition-deny-date-not-a-date": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "rejected": "MalformedPolicyDocument"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "lambda:GetFunction",
+            "Condition": {
+              "DateLessThan": {
+                "aws:CurrentTime": "tomorrow"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "condition-deny-ip-not-an-address": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "rejected": "MalformedPolicyDocument"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "lambda:GetFunction",
+            "Condition": {
+              "IpAddress": {
+                "aws:SourceIp": "10.0.0.0/99"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "condition-deny-numeric-not-a-number": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "rejected": "MalformedPolicyDocument"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "lambda:GetFunction",
+            "Condition": {
+              "NumericLessThan": {
+                "aws:EpochTime": "ten"
+              }
+            },
+            "Effect": "Deny",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "condition-for-all-values-absent": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Condition": {
+              "ForAllValues:StringEquals": {
+                "aws:TagKeys": "a"
+              }
+            },
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "condition-for-any-value-if-exists-absent": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Condition": {
+              "ForAnyValue:StringEqualsIfExists": {
+                "aws:TagKeys": "a"
+              }
+            },
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "condition-list-with-set-operator": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Condition": {
+              "ForAnyValue:StringLike": {
+                "aws:PrincipalOrgPaths": "*"
+              }
+            },
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "condition-list-without-set-operator": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Condition": {
+              "StringLike": {
+                "aws:PrincipalOrgPaths": "*"
+              }
+            },
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "condition-list-without-set-operator-negated": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Condition": {
+              "StringNotLike": {
+                "aws:PrincipalOrgPaths": "x"
+              }
+            },
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "deny-incomplete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "explicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Deny",
+            "Resource": "arn:aws:sqs"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "deny-inner-star": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Deny",
+            "Resource": "arn:aws:sqs:*queue*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "deny-star-over-colon": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Deny",
+            "Resource": "arn:aws:sqs:*:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "deny-trailing-star": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "explicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Deny",
+            "Resource": "arn:aws:sqs:us-*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "deny-within-fields": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "explicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Deny",
+            "Resource": "arn:aws:sqs:*:*:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-allow-and-deny-star-over-colon": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          },
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Deny",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-allow-inner-star": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "arn:aws:lambda:*111122223333:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-allow-not-inner-star": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "NotResource": "arn:aws:lambda:*111122223333:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-allow-not-question-mark": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "NotResource": "arn:aws:lambda:us-east-1?111122223333:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-allow-not-star-in-resource": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "NotResource": "arn:aws:lambda:us-east-1:111122223333:*conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-allow-not-star-over-colon": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "NotResource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-allow-not-star-segment-prefix": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "NotResource": "arn:aws:lambda:us-*:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-allow-not-within-fields": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "NotResource": "arn:aws:lambda:*:*:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-allow-question-mark": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "arn:aws:lambda:us-east-1?111122223333:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-allow-star-in-resource": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "arn:aws:lambda:us-east-1:111122223333:*conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-allow-star-over-colon": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-allow-star-segment-prefix": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "arn:aws:lambda:us-*:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-allow-within-fields": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "arn:aws:lambda:*:*:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-boundary-deny-loose-identity-loose": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "boundary": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Deny",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-boundary-loose": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "boundary": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-boundary-loose-identity-deny-loose": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Deny",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "boundary": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-deny-inner-star": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Deny",
+            "Resource": "arn:aws:lambda:*111122223333:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-deny-question-mark": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Deny",
+            "Resource": "arn:aws:lambda:us-east-1?111122223333:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-deny-star-in-resource": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "explicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Deny",
+            "Resource": "arn:aws:lambda:us-east-1:111122223333:*conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-deny-star-over-colon": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Deny",
+            "Resource": "arn:aws:lambda:*:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-deny-star-segment-prefix": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Deny",
+            "Resource": "arn:aws:lambda:us-*:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "function-deny-within-fields": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "explicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "function",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "lambda:GetFunction",
+            "Effect": "Deny",
+            "Resource": "arn:aws:lambda:*:*:function:conformance-function"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "key-names-account-identity-allows": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "key",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "kms:DescribeKey",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "kms:DescribeKey",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "key-names-account-identity-silent": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "key",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "kms:DescribeKey",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "key-names-nobody-identity-allows": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "key",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "kms:DescribeKey",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "kms:CreateGrant",
+            "Effect": "Deny",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "no-boundary-queue-names-account": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "no-boundary-queue-names-everyone": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Principal": "*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "no-boundary-queue-names-user": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/conformance/caller"
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "not-principal-names-account": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "explicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "not-principal-names-user": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "explicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": "arn:aws:iam::111122223333:user/conformance/caller"
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "not-principal-names-user-and-account": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:iam::111122223333:user/conformance/caller",
+                "arn:aws:iam::111122223333:root"
+              ]
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "not-resource-incomplete": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "NotResource": "arn:aws:sqs"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "role-boundary-silent-queue-names-account": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "boundary": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "role-boundary-silent-queue-names-everyone": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "boundary": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Principal": "*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "role-boundary-silent-queue-names-role": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "boundary": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:role/conformance/caller"
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "role-not-principal-names-account": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "explicitDeny"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:iam::111122223333:root"
+              ]
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "role-not-principal-names-role": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "explicitDeny"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:iam::111122223333:role/conformance/caller"
+              ]
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "role-not-principal-names-role-and-account": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "explicitDeny"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:iam::111122223333:role/conformance/caller",
+                "arn:aws:iam::111122223333:root"
+              ]
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "role-not-principal-names-session-and-account": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "explicitDeny"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:sts::111122223333:assumed-role/caller/session",
+                "arn:aws:iam::111122223333:root"
+              ]
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "role-not-principal-names-session-and-role": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "explicitDeny"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:sts::111122223333:assumed-role/caller/session",
+                "arn:aws:iam::111122223333:role/conformance/caller"
+              ]
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "role-not-principal-names-session-role-and-account": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Deny",
+            "NotPrincipal": {
+              "AWS": [
+                "arn:aws:sts::111122223333:assumed-role/caller/session",
+                "arn:aws:iam::111122223333:role/conformance/caller",
+                "arn:aws:iam::111122223333:root"
+              ]
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "role-queue-names-account": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "role-queue-names-everyone": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Principal": "*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "role-queue-names-role": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:role/conformance/caller"
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "role-session-policy-silent-queue-names-account": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "session": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "role-session-policy-silent-queue-names-everyone": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "session": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Principal": "*",
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "role-session-policy-silent-queue-names-role": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "session": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "resource_policy": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:role/conformance/caller"
+            },
+            "Resource": "arn:aws:sqs:us-east-1:111122223333:conformance-queue"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "session-policy-allows": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "session": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "session-policy-denies": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "explicitDeny"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "session": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          },
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Deny",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "session-policy-incomplete-arn": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "rejected": "MalformedPolicyDocument"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "session": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "arn:aws:sqs"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "session-policy-silent": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "session",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      },
+      "session": {
+        "Statement": [
+          {
+            "Action": "sqs:ListQueues",
+            "Effect": "Allow",
+            "Resource": "*"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "variable-default-has-wildcard": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "implicitDeny"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "arn:aws:sqs:*:*:${aws:PrincipalTag/none, '*'}"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  },
+  "variable-value-is-used": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": "allowed"
+    },
+    "question": {
+      "caller": "user",
+      "target": "queue",
+      "identity": {
+        "Statement": [
+          {
+            "Action": "sqs:GetQueueAttributes",
+            "Effect": "Allow",
+            "Resource": "arn:aws:sqs:*:*:${aws:PrincipalTag/none, 'conformance-queue'}"
+          }
+        ],
+        "Version": "2012-10-17"
+      }
+    }
+  }
+}

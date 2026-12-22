@@ -2,6 +2,7 @@
 
 use rustc_hash::FxHashMap;
 
+use super::matchers::ResourceMatching;
 use super::principal::PrincipalArn;
 
 use super::context_bags::{
@@ -47,6 +48,8 @@ use super::context_bags::{
 /// ```
 #[derive(Debug, Clone)]
 pub struct RequestContext {
+    /// How resource patterns are compared with `resource`; the engine tries both ways.
+    pub(crate) resource_matching: ResourceMatching,
     /// The IAM action being requested (e.g., "s3:GetObject")
     pub action: String,
     /// The resource ARN being accessed
@@ -208,29 +211,44 @@ impl RequestContext {
                 .or_else(|| Self::tag_ignore_case(&self.request_tags, rest));
         }
 
+        self.bag_value(&lower).and_then(ConditionValue::to_strings)
+    }
+
+    /// True if the request has a list of values for this key, even a list of one:
+    /// a multivalued key such as `aws:TagKeys`, or one set with
+    /// [`RequestContextBuilder::context_key_multi`].
+    pub fn is_multivalued(&self, key: &str) -> bool {
+        matches!(
+            self.bag_value(&Self::normalize_context_key(key)),
+            Some(ConditionValue::StringList(values)) if !values.is_empty()
+        )
+    }
+
+    /// The value of a key, already normalized, from the bag it belongs to.
+    fn bag_value(&self, key: &str) -> Option<&ConditionValue> {
         // Route to appropriate bag based on key prefix
-        if lower.starts_with("aws:principal") || lower == "aws:userid" || lower == "aws:username" {
-            self.principal_ctx.get_strings(&lower)
-        } else if lower.starts_with("aws:resource") {
-            self.resource_ctx.get_strings(&lower)
-        } else if lower.starts_with("aws:sourceip")
-            || lower.starts_with("aws:sourcevpc")
-            || lower.starts_with("aws:vpce")
-            || lower.starts_with("aws:vpcsourceip")
+        if key.starts_with("aws:principal") || key == "aws:userid" || key == "aws:username" {
+            self.principal_ctx.get(key)
+        } else if key.starts_with("aws:resource") {
+            self.resource_ctx.get(key)
+        } else if key.starts_with("aws:sourceip")
+            || key.starts_with("aws:sourcevpc")
+            || key.starts_with("aws:vpce")
+            || key.starts_with("aws:vpcsourceip")
         {
-            self.network_ctx.get_strings(&lower)
-        } else if lower.starts_with("aws:multifactorauth")
-            || lower.starts_with("aws:token")
-            || lower.starts_with("aws:federated")
-            || lower.starts_with("aws:chatbot")
-            || lower.starts_with("aws:ec2instance")
-            || lower == "aws:assumedroot"
-            || lower == "aws:sourceidentity"
+            self.network_ctx.get(key)
+        } else if key.starts_with("aws:multifactorauth")
+            || key.starts_with("aws:token")
+            || key.starts_with("aws:federated")
+            || key.starts_with("aws:chatbot")
+            || key.starts_with("aws:ec2instance")
+            || key == "aws:assumedroot"
+            || key == "aws:sourceidentity"
         {
-            self.session_ctx.get_strings(&lower)
+            self.session_ctx.get(key)
         } else {
             // Default to request bag
-            self.request_ctx.get_strings(&lower)
+            self.request_ctx.get(key)
         }
     }
 
@@ -268,6 +286,14 @@ impl RequestContext {
             }
         }
         key.to_lowercase()
+    }
+
+    /// The same request, with resource patterns compared in this way.
+    pub(crate) fn with_resource_matching(&self, matching: ResourceMatching) -> Self {
+        Self {
+            resource_matching: matching,
+            ..self.clone()
+        }
     }
 
     /// True if the caller is an account root user (`arn:...:iam::ACCOUNT:root`).
@@ -1116,6 +1142,7 @@ impl RequestContextBuilder {
         }
 
         Ok(RequestContext {
+            resource_matching: ResourceMatching::default(),
             action,
             resource,
             principal_arn: self.principal_arn,

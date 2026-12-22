@@ -582,5 +582,120 @@
         }
       }
     }
+  },
+  "variable-value-has-wildcard-StringLike": {
+    "source": "Unclear in the AWS documentation: whether a * in the value of a variable is a wildcard.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "StringLike": {
+                  "aws:SourceIdentity": "x-${aws:PrincipalTag/team}"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "expanded": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "context": {
+          "aws:PrincipalTag/team": "*",
+          "aws:SourceIdentity": "x-abc"
+        }
+      },
+      "literal": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "context": {
+          "aws:PrincipalTag/team": "*",
+          "aws:SourceIdentity": "x-*"
+        }
+      },
+      "question-mark": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "context": {
+          "aws:PrincipalTag/team": "?",
+          "aws:SourceIdentity": "x-a"
+        }
+      }
+    }
+  },
+  "variable-value-has-wildcard-ArnLike": {
+    "source": "Unclear in the AWS documentation: whether a * in the value of a variable is a wildcard.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "*",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:sns:us-east-1:111122223333:${aws:PrincipalTag/team}"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "expanded": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "context": {
+          "aws:PrincipalTag/team": "*",
+          "aws:SourceArn": "arn:aws:sns:us-east-1:111122223333:abc"
+        }
+      },
+      "literal": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::b/k",
+        "context": {
+          "aws:PrincipalTag/team": "*",
+          "aws:SourceArn": "arn:aws:sns:us-east-1:111122223333:*"
+        }
+      }
+    }
+  },
+  "variable-default-has-wildcard": {
+    "source": "Unclear in the AWS documentation: whether a * in the default value of a variable is a wildcard.",
+    "policies": {
+      "identity": [
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "*",
+              "Resource": "arn:aws:s3:::team-${aws:PrincipalTag/team, '*'}/*"
+            }
+          ]
+        }
+      ]
+    },
+    "requests": {
+      "expanded": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::team-x/f"
+      },
+      "literal": {
+        "action": "s3:GetObject",
+        "resource": "arn:aws:s3:::team-*/f"
+      }
+    }
   }
 }

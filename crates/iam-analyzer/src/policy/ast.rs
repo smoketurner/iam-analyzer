@@ -18,7 +18,7 @@ use std::collections::HashMap;
 /// assert_eq!(policy.statement[0].effect, Effect::Allow);
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase", deny_unknown_fields)]
 pub struct Policy {
     /// Policy version (2012-10-17 or 2008-10-17)
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -35,6 +35,9 @@ pub struct Policy {
 
 /// A single policy statement.
 ///
+/// An element with an unknown name is an error, as it is to IAM: a misspelled
+/// `Condition` must not turn into a statement without one.
+///
 /// # Examples
 ///
 /// ```
@@ -45,7 +48,7 @@ pub struct Policy {
 /// assert_eq!(stmt.effect, Effect::Allow);
 /// ```
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "PascalCase")]
+#[serde(rename_all = "PascalCase", deny_unknown_fields)]
 pub struct Statement {
     /// Optional statement ID
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -348,6 +351,14 @@ impl ConditionOperator {
         self.kind.is_some_and(BaseOperator::is_negated)
     }
 
+    /// True for a known operator that compares the key's one value: it has no set
+    /// operator, and it is not `Null`, which only asks whether the key exists.
+    pub fn compares_single_value(&self) -> bool {
+        self.kind.is_some_and(|kind| kind != BaseOperator::Null)
+            && !self.for_all_values
+            && !self.for_any_value
+    }
+
     /// True if the operator's values can contain policy variables.
     pub fn supports_variables(&self) -> bool {
         self.kind.is_some_and(BaseOperator::supports_variables)
@@ -412,16 +423,12 @@ impl Statement {
     where
         D: serde::Deserializer<'de>,
     {
-        #[derive(Deserialize)]
-        #[serde(untagged)]
-        enum OneOrMany {
-            Many(Vec<Statement>),
-            One(Box<Statement>),
+        // Not an untagged enum, whose error would not name the unknown element.
+        match serde_json::Value::deserialize(deserializer)? {
+            statements @ serde_json::Value::Array(_) => serde_json::from_value(statements),
+            statement => serde_json::from_value(statement).map(|statement| vec![statement]),
         }
-        Ok(match OneOrMany::deserialize(deserializer)? {
-            OneOrMany::Many(v) => v,
-            OneOrMany::One(s) => vec![*s],
-        })
+        .map_err(serde::de::Error::custom)
     }
 }
 

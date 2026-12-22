@@ -10,7 +10,6 @@ use super::condition_eval::{ConditionEvaluator, PolicyValue};
 use super::context::RequestContext;
 use super::decision::PolicyType;
 use super::principal::PrincipalArn;
-use crate::arn::Arn;
 use crate::arn::pattern::Glob;
 use crate::error::Result;
 use crate::policy::action::ActionPattern;
@@ -237,8 +236,11 @@ impl Policy {
         statement.matches_with(
             context,
             MatchOptions {
+                complete_arns: matches!(
+                    usage.policy_type,
+                    PolicyType::IdentityBased | PolicyType::PermissionBoundary
+                ),
                 variables: self.supports_variables(),
-                complete_arns: usage.policy_type == PolicyType::IdentityBased,
                 principal_has_boundary: usage.principal_has_boundary,
             },
         )
@@ -250,7 +252,7 @@ impl Policy {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PolicyUsage {
     /// What the policy is attached as. Incomplete ARNs are completed only in
-    /// identity-based policies.
+    /// identity-based policies and permissions boundaries.
     pub policy_type: PolicyType,
     /// The calling IAM user or role has a permissions boundary. A `Deny`
     /// statement then ignores its `NotPrincipal` element.
@@ -269,11 +271,11 @@ impl From<PolicyType> for PolicyUsage {
 /// How to read the text of a statement, which depends on its policy.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct MatchOptions {
-    /// Substitute policy variables.
-    variables: bool,
     /// Complete incomplete ARNs in `Resource` and `NotResource`; see
     /// [`Glob::complete_arn`].
     complete_arns: bool,
+    /// Substitute policy variables.
+    variables: bool,
     /// See [`PolicyUsage::principal_has_boundary`].
     principal_has_boundary: bool,
 }
@@ -284,24 +286,24 @@ pub enum PrincipalGrant {
     /// Matched only through the account principal (account ID or `:root`),
     /// which delegates to the account's identity-based policies.
     Account,
-    /// Matched some other way (role ARN, `*`, service, ...).
+    /// Matched some other way (role ARN, service, ...).
     Other,
-    /// Names the caller's own IAM user ARN or role-session ARN.
+    /// Names the caller's own IAM user ARN or role-session ARN, or everyone (`*`).
     Direct,
 }
 
 impl Statement {
     /// Check if this statement matches the request.
     ///
-    /// Policy variables are always substituted and incomplete ARNs are never
-    /// completed. Use [`Policy::statement_matches`] to honor the policy's
-    /// `Version` and type as IAM does.
+    /// Policy variables are always substituted. Use
+    /// [`Policy::statement_matches`] to honor the policy's `Version` as IAM does.
+    /// Resource ARNs are compared field by field.
     pub fn matches(&self, context: &RequestContext) -> Result<MatchResult> {
         self.matches_with(
             context,
             MatchOptions {
-                variables: true,
                 complete_arns: false,
+                variables: true,
                 principal_has_boundary: false,
             },
         )
@@ -413,7 +415,7 @@ impl Statement {
             // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html
             // The statement's other elements must still match.
             let ignored = self.effect == Effect::Deny && options.principal_has_boundary;
-            let principal_match = !ignored && not_principal.matches(context, true)?;
+            let principal_match = !ignored && not_principal.exempts(context)?;
             let principal_detail = format!(
                 "Principal {:?} vs NotPrincipal {:?}{}",
                 context.principal_arn.as_deref().unwrap_or("(none)"),
@@ -469,6 +471,13 @@ impl Statement {
         let Some(block) = &self.principal else {
             return PrincipalGrant::Other;
         };
+        // AWS documents that a boundary or session policy does not limit a grant to
+        // the caller's own ARN, or to `*` with an aws:PrincipalArn condition. Real
+        // requests show the same for `*` alone (the `*-queue-names-everyone` cases in
+        // `crates/iam-analyzer-conformance/live`).
+        if block.names_everyone() {
+            return PrincipalGrant::Direct;
+        }
         if let (PrincipalBlock::Map(map), Some(caller)) = (block, &context.principal_arn) {
             let names_caller = map.iter().any(|(t, p)| {
                 t.eq_ignore_ascii_case("AWS") && p.to_vec().iter().any(|v| *v == caller)
@@ -499,6 +508,8 @@ impl Statement {
 
         // All condition operators must match (AND logic)
         for (operator, condition_map) in conditions {
+            let parsed = ConditionOperator::parse(operator);
+            let substitute = variables && parsed.supports_variables();
             for (key, values) in condition_map {
                 // Get context values for this key
                 let context_values = context.get_condition_value(key);
@@ -506,8 +517,6 @@ impl Statement {
                 let policy_values = values.to_strings();
 
                 // Resolve variables in policy values, for the operators that allow them
-                let substitute =
-                    variables && ConditionOperator::parse(operator).supports_variables();
                 let resolved: Vec<PolicyValue> = policy_values
                     .iter()
                     .map(|v| {
@@ -519,12 +528,20 @@ impl Statement {
                     })
                     .collect();
 
-                // Evaluate the condition
-                let matched = ConditionEvaluator::evaluate_values(
-                    operator,
-                    context_values.as_ref(),
-                    &resolved,
-                )?;
+                // AWS: "Multivalued context keys require a condition set operator."
+                // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-single-vs-multi-valued-context-keys.html
+                // It does not say what happens without one. AWS's recorded decisions
+                // (`list-without-set-operator*` in `crates/iam-analyzer-conformance`)
+                // are that the condition is false, for a negated operator too.
+                let matched = if parsed.compares_single_value() && context.is_multivalued(key) {
+                    false
+                } else {
+                    ConditionEvaluator::evaluate_values(
+                        operator,
+                        context_values.as_ref(),
+                        &resolved,
+                    )?
+                };
                 let resolved_values: Vec<String> =
                     resolved.iter().map(|v| v.text().to_string()).collect();
 
@@ -578,6 +595,36 @@ impl ActionBlock {
     }
 }
 
+/// How a resource pattern is compared with the request's resource ARN.
+///
+/// AWS: "If the `*` wildcard is the last character of a resource ARN segment, it can
+/// expand to match beyond the colon boundaries."
+/// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_resource.html>
+///
+/// It does not say when it does. What follows is not AWS documentation but AWS's
+/// recorded decisions, the `colon-*` and `scp-*` cases in
+/// `crates/iam-analyzer-conformance`. They are what this gives:
+///
+/// 1. Evaluate the request with [`ResourceMatching::Fields`]. If that allows or
+///    explicitly denies it, that is the decision.
+/// 2. Otherwise evaluate it again with [`ResourceMatching::WholeText`]. If that
+///    allows it, it is allowed.
+///
+/// So `arn:aws:logs:*:log-group:app` allows access to that log group in an `Allow`
+/// statement. In a `Deny` statement it takes away only what an equally loose pattern
+/// allows, and not what `*` does.
+///
+/// Real requests confirm this for complete ARNs (the `function-*` cases in its
+/// `live` directory).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum ResourceMatching {
+    /// Field by field; see [`Glob::matches_arn_fields`].
+    #[default]
+    Fields,
+    /// The ARN is plain text, so any `*` or `?` can match colons.
+    WholeText,
+}
+
 impl ResourceBlock {
     /// Check if this resource block matches the request resource.
     ///
@@ -589,8 +636,8 @@ impl ResourceBlock {
         let patterns = self.to_vec();
 
         for pattern_str in patterns {
-            // Resolve any policy variables in the pattern. `${*}` and `${?}`
-            // resolve to a literal `*` and `?`, not wildcards.
+            // Resolve any policy variables in the pattern. A `*` or `?` in their
+            // values is literal, not a wildcard.
             let value = if options.variables {
                 match PolicyValue::resolve(pattern_str, context) {
                     Some(value) => value,
@@ -599,24 +646,13 @@ impl ResourceBlock {
             } else {
                 PolicyValue::new(pattern_str)
             };
-            let mut resolved = value.glob().clone();
+            let mut pattern = value.glob().clone();
             if options.complete_arns {
-                resolved.complete_arn();
+                pattern.complete_arn();
             }
-
-            // Handle "*" wildcard
-            if resolved.is_match_all() {
-                return Ok(true);
-            }
-
-            // Match as a Resource ARN pattern (a request resource that isn't an
-            // ARN never matches one); if the pattern isn't an ARN pattern, fall
-            // back to a simple glob match.
-            let matched = if resolved.is_arn_pattern() {
-                Arn::parse(&context.resource).is_ok()
-                    && resolved.matches_resource_arn(&context.resource)
-            } else {
-                resolved.matches(&context.resource)
+            let matched = match context.resource_matching {
+                ResourceMatching::WholeText => pattern.matches(&context.resource),
+                ResourceMatching::Fields => pattern.matches_arn_fields(&context.resource),
             };
             if matched {
                 return Ok(true);
@@ -646,6 +682,61 @@ impl PrincipalBlock {
                 Ok(false)
             }
         }
+    }
+}
+
+impl PrincipalBlock {
+    /// True for `"*"` and `{"AWS": "*"}`, which mean the same.
+    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html>
+    fn names_everyone(&self) -> bool {
+        match self {
+            Self::Wildcard(text) => text == "*",
+            Self::Map(map) => map.iter().any(|(kind, principals)| {
+                kind.eq_ignore_ascii_case("AWS") && principals.to_vec().contains(&"*")
+            }),
+        }
+    }
+
+    /// True if this block, as a `NotPrincipal`, exempts the caller.
+    ///
+    /// AWS: "When you use NotPrincipal, you must also specify the account ARN of the
+    /// not-denied principal. Otherwise, the policy might deny access to the entire
+    /// account containing the principal."
+    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_notprincipal.html>
+    /// "If an assumed-role user ... is being evaluated, AWS might validate the account
+    /// first, then the role, and then the assumed-role user." Real requests show that
+    /// each of them must be named (the `*not-principal-*` cases in
+    /// `crates/iam-analyzer-conformance/live`).
+    fn exempts(&self, context: &RequestContext) -> Result<bool> {
+        let map = match self {
+            Self::Wildcard(_) => return self.matches(context, false),
+            Self::Map(map) => map,
+        };
+        if self.names_everyone() {
+            return Ok(true);
+        }
+        let Some(account) = &context.principal_account else {
+            return self.matches(context, false);
+        };
+        let names: Vec<&str> = map.values().flat_map(Principal::to_vec).collect();
+        if !names
+            .iter()
+            .any(|name| PrincipalArn::new(name).names_account(account))
+        {
+            return Ok(false);
+        }
+        if context.is_root_user() {
+            return Ok(true);
+        }
+        let caller = PrincipalArn::new(context.principal_arn.as_deref().unwrap_or_default());
+        if caller.session_role_arn().is_none() {
+            return self.matches(context, false);
+        }
+        let names_role = names.iter().any(|name| match &context.session_role_arn {
+            Some(role_arn) => name == role_arn,
+            None => caller.is_session_of_role(name),
+        });
+        Ok(names_role && names.contains(&caller.as_str()))
     }
 }
 
@@ -778,8 +869,8 @@ mod tests {
     use super::*;
 
     const VARIABLES_ONLY: MatchOptions = MatchOptions {
-        variables: true,
         complete_arns: false,
+        variables: true,
         principal_has_boundary: false,
     };
     use crate::policy::Policy;

@@ -1,12 +1,4 @@
 {
-    "_attribution": {
-        "source": "https://github.com/aws-samples/resource-control-policy-examples",
-        "license": "Apache-2.0",
-        "copyright": "Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.",
-        "original_file": "Limit-access-to-trusted-OIDC-identity-providers/GitHub-Actions.json",
-        "modified": true,
-        "modification_notes": "Changed org placeholder to test value"
-    },
     "Version": "2012-10-17",
     "Statement": [
         {

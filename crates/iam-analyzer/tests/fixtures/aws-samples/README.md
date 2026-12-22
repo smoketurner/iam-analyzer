@@ -37,7 +37,7 @@ All policies have been modified for testing purposes:
 - Removed unnecessary statements for focused testing
 - Reduced action lists where appropriate
 
-See individual policy files for specific modification notes in the `_attribution` field.
+See `ATTRIBUTION.json` for the source, copyright, license and modification notes of each file.
 
 ## Directory Structure
 

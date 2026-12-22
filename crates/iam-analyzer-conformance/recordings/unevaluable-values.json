@@ -1,0 +1,624 @@
+{
+  "bool-policy-value/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "context": [
+        {
+          "key": "aws:SecureTransport",
+          "type": "boolean",
+          "values": [
+            "true"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": "*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "maybe"
+                }
+              },
+              "Effect": "Deny",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "date-policy-value/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "context": [
+        {
+          "key": "aws:CurrentTime",
+          "type": "date",
+          "values": [
+            "2026-01-01T00:00:00Z"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": "*",
+              "Condition": {
+                "DateLessThan": {
+                  "aws:CurrentTime": "tomorrow"
+                }
+              },
+              "Effect": "Deny",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "empty-variable/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "rejected": {
+        "code": "InvalidInput",
+        "message": "Policy input list item 1 has invalid content"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:ListBucket",
+      "resource": "arn:aws:s3:::b",
+      "context": [
+        {
+          "key": "s3:prefix",
+          "type": "string",
+          "values": [
+            "a"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::${}b"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "ip-policy-value/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "context": [
+        {
+          "key": "aws:SourceIp",
+          "type": "ip",
+          "values": [
+            "10.0.0.1"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": "*",
+              "Condition": {
+                "IpAddress": {
+                  "aws:SourceIp": "10.0.0.0/99"
+                }
+              },
+              "Effect": "Deny",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "null-if-exists/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "rejected": {
+        "code": "InvalidInput",
+        "message": "Policy input list item 1 has invalid content"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:ListBucket",
+      "resource": "arn:aws:s3:::b",
+      "context": [
+        {
+          "key": "s3:prefix",
+          "type": "string",
+          "values": [
+            "a"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "NullIfExists": {
+                  "s3:prefix": "false"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "numeric-policy-value-beside-allow/list": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:ListBucket",
+      "resource": "arn:aws:s3:::b",
+      "context": [
+        {
+          "key": "s3:max-keys",
+          "type": "numeric",
+          "values": [
+            "5"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:max-keys": "ten"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "numeric-policy-value-beside-deny/list": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "explicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:ListBucket",
+      "resource": "arn:aws:s3:::b",
+      "context": [
+        {
+          "key": "s3:max-keys",
+          "type": "numeric",
+          "values": [
+            "5"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:max-keys": "ten"
+                }
+              },
+              "Effect": "Deny",
+              "Resource": "*"
+            },
+            {
+              "Action": "*",
+              "Effect": "Deny",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "numeric-policy-value-in-allow/list": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:ListBucket",
+      "resource": "arn:aws:s3:::b",
+      "context": [
+        {
+          "key": "s3:max-keys",
+          "type": "numeric",
+          "values": [
+            "5"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:max-keys": "ten"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "numeric-policy-value-in-deny/list": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:ListBucket",
+      "resource": "arn:aws:s3:::b",
+      "context": [
+        {
+          "key": "s3:max-keys",
+          "type": "numeric",
+          "values": [
+            "5"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": "*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:max-keys": "ten"
+                }
+              },
+              "Effect": "Deny",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "numeric-request-value/list": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:ListBucket",
+      "resource": "arn:aws:s3:::b",
+      "context": [
+        {
+          "key": "s3:max-keys",
+          "type": "string",
+          "values": [
+            "ten"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": "*",
+              "Condition": {
+                "NumericLessThan": {
+                  "s3:max-keys": "10"
+                }
+              },
+              "Effect": "Deny",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "operator-lower-case/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "rejected": {
+        "code": "InvalidInput",
+        "message": "Policy input list item 1 has invalid content"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:ListBucket",
+      "resource": "arn:aws:s3:::b",
+      "context": [
+        {
+          "key": "s3:prefix",
+          "type": "string",
+          "values": [
+            "a"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "stringequals": {
+                  "s3:prefix": "a"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "set-operator-lower-case/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "rejected": {
+        "code": "InvalidInput",
+        "message": "Policy input list item 1 has invalid content"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:ListBucket",
+      "resource": "arn:aws:s3:::b",
+      "context": [
+        {
+          "key": "s3:prefix",
+          "type": "string",
+          "values": [
+            "a"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "foranyvalue:StringEquals": {
+                  "s3:prefix": "a"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "unclosed-variable/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "rejected": {
+        "code": "InvalidInput",
+        "message": "Policy input list item 1 has invalid content"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:ListBucket",
+      "resource": "arn:aws:s3:::b",
+      "context": [
+        {
+          "key": "s3:prefix",
+          "type": "string",
+          "values": [
+            "a"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::${s3:prefix"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "unknown-operator/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "rejected": {
+        "code": "InvalidInput",
+        "message": "Policy input list item 1 has invalid content"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "context": [
+        {
+          "key": "aws:SourceIp",
+          "type": "ip",
+          "values": [
+            "10.0.0.1"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Action": "*",
+              "Condition": {
+                "StringMatches": {
+                  "aws:SourceIp": "x"
+                }
+              },
+              "Effect": "Deny",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "unknown-set-operator/get": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "rejected": {
+        "code": "InvalidInput",
+        "message": "Policy input list item 1 has invalid content"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:ListBucket",
+      "resource": "arn:aws:s3:::b",
+      "context": [
+        {
+          "key": "s3:prefix",
+          "type": "string",
+          "values": [
+            "a"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "ForSomeValues:StringEquals": {
+                  "s3:prefix": "a"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  }
+}

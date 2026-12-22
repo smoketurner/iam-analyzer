@@ -3,8 +3,8 @@
 //! Implements the complete AWS IAM policy evaluation flow.
 
 use super::context::RequestContext;
-use super::decision::{EvaluationResult, PolicyType, ReasoningStep};
-use super::matchers::{PolicyUsage, PrincipalGrant};
+use super::decision::{Decision, EvaluationResult, PolicyType, ReasoningStep};
+use super::matchers::{PolicyUsage, PrincipalGrant, ResourceMatching};
 use crate::error::Result;
 use crate::policy::{Effect, Policy};
 
@@ -183,6 +183,9 @@ impl EvaluationEngine {
     /// 6. Check session policies
     /// 7. Check identity + resource policies (union same-account, intersection cross-account)
     ///
+    /// If no policy decides, the request is evaluated once more with looser matching
+    /// of resource ARNs, in which wildcards match colons.
+    ///
     /// # Examples
     ///
     /// SCP explicit deny overrides identity policy allows:
@@ -240,7 +243,20 @@ impl EvaluationEngine {
     /// assert_eq!(result.decision, Decision::ExplicitDeny);
     /// ```
     pub fn evaluate(&self, context: &RequestContext, policies: &PolicySet) -> EvaluationResult {
-        match self.evaluate_impl(context, policies) {
+        let result = self.evaluate_impl(context, policies).and_then(|result| {
+            if result.decision != Decision::ImplicitDeny {
+                return Ok(result);
+            }
+            // See `ResourceMatching` for why there is a second evaluation. An error
+            // in the first one is final: a Deny statement might have applied.
+            let as_text = context.with_resource_matching(ResourceMatching::WholeText);
+            let second = self.evaluate_impl(&as_text, policies)?;
+            Ok(match second.decision {
+                Decision::Allow => second,
+                Decision::ImplicitDeny | Decision::ExplicitDeny => result,
+            })
+        });
+        match result {
             Ok(result) => result,
             Err(e) => {
                 // Return an error result
@@ -394,8 +410,17 @@ impl EvaluationEngine {
         // the IAM user ARN or the role-session ARN is "not limited by an implicit
         // deny in an identity-based policy, a permissions boundary, or session policy".
         // https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html
+        let action_lower = context.action.to_lowercase();
         let direct_grant =
             !context.is_cross_account && resource_grant == Some(PrincipalGrant::Direct);
+
+        // Naming the account only delegates to its identity policies, which the
+        // boundary limits. AWS: "When you specify an AWS account as a principal in a
+        // policy, you delegate authority to the account."
+        // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html
+        let delegates = resource_grant == Some(PrincipalGrant::Account);
+        let must_allow_explicitly =
+            action_lower.starts_with("sts:assumerole") || action_lower.starts_with("kms:");
 
         // Step 5: Check permission boundaries (if present)
         // Anonymous requests bypass permission boundaries (no principal to attach boundary to)
@@ -448,7 +473,6 @@ impl EvaluationEngine {
             || context.is_root_user();
         all_reasoning.extend(resource_reasoning);
 
-        let action_lower = context.action.to_lowercase();
         if context.is_cross_account {
             // Special case: federated sts:AssumeRoleWith* actions - trust policy alone
             // grants access. Plain sts:AssumeRole is a standard cross-account action that
@@ -498,8 +522,7 @@ impl EvaluationEngine {
                         all_reasoning,
                     ))
                 }
-            } else if action_lower.starts_with("sts:assumerole") || action_lower.starts_with("kms:")
-            {
+            } else if must_allow_explicitly {
                 // AWS: "IAM role trust policies and KMS key policies are exceptions
                 // to this logic, because they must explicitly allow access for
                 // principals." (https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html)
@@ -525,7 +548,7 @@ impl EvaluationEngine {
                         all_reasoning,
                     ))
                 }
-            } else if identity_allow || resource_allow {
+            } else if identity_allow || (resource_allow && !delegates) {
                 Ok(EvaluationResult::allow(all_reasoning))
             } else {
                 // Neither allows - implicit deny

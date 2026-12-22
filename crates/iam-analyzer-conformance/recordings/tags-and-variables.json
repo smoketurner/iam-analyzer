@@ -1,0 +1,1577 @@
+{
+  "escaped-wildcards/other": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny",
+        "missing_context": [
+          "*"
+        ]
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::b/${*}"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "escaped-wildcards/star": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/*",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::b/${*}"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "key-case-PrincipalTag/absent": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny",
+        "missing_context": [
+          "aws:PrincipalTag/Team"
+        ]
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "ec2:CreateTags",
+      "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:PrincipalTag/Team": "x"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "key-case-PrincipalTag/other-case": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "ec2:CreateTags",
+      "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+      "context": [
+        {
+          "key": "aws:PrincipalTag/team",
+          "type": "string",
+          "values": [
+            "x"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:PrincipalTag/Team": "x"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "key-case-PrincipalTag/same-case": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "ec2:CreateTags",
+      "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+      "context": [
+        {
+          "key": "aws:PrincipalTag/Team",
+          "type": "string",
+          "values": [
+            "x"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:PrincipalTag/Team": "x"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "key-case-PrincipalTag/value-case": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "ec2:CreateTags",
+      "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+      "context": [
+        {
+          "key": "aws:PrincipalTag/Team",
+          "type": "string",
+          "values": [
+            "X"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:PrincipalTag/Team": "x"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "key-case-RequestTag/absent": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny",
+        "missing_context": [
+          "aws:RequestTag/Team"
+        ]
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "ec2:CreateTags",
+      "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:RequestTag/Team": "x"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "key-case-RequestTag/other-case": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "ec2:CreateTags",
+      "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+      "context": [
+        {
+          "key": "aws:RequestTag/team",
+          "type": "string",
+          "values": [
+            "x"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:RequestTag/Team": "x"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "key-case-RequestTag/same-case": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "ec2:CreateTags",
+      "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+      "context": [
+        {
+          "key": "aws:RequestTag/Team",
+          "type": "string",
+          "values": [
+            "x"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:RequestTag/Team": "x"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "key-case-RequestTag/value-case": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "ec2:CreateTags",
+      "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+      "context": [
+        {
+          "key": "aws:RequestTag/Team",
+          "type": "string",
+          "values": [
+            "X"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:RequestTag/Team": "x"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "key-case-ResourceTag/absent": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny",
+        "missing_context": [
+          "aws:ResourceTag/Team"
+        ]
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "ec2:CreateTags",
+      "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:ResourceTag/Team": "x"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "key-case-ResourceTag/other-case": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "ec2:CreateTags",
+      "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+      "context": [
+        {
+          "key": "aws:ResourceTag/team",
+          "type": "string",
+          "values": [
+            "x"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:ResourceTag/Team": "x"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "key-case-ResourceTag/same-case": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "ec2:CreateTags",
+      "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+      "context": [
+        {
+          "key": "aws:ResourceTag/Team",
+          "type": "string",
+          "values": [
+            "x"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:ResourceTag/Team": "x"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "key-case-ResourceTag/value-case": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "ec2:CreateTags",
+      "resource": "arn:aws:ec2:us-east-1:111122223333:instance/i-1",
+      "context": [
+        {
+          "key": "aws:ResourceTag/Team",
+          "type": "string",
+          "values": [
+            "X"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:ResourceTag/Team": "x"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "null-variable-in-StringEquals/tagged": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "context": [
+        {
+          "key": "aws:PrincipalTag/team",
+          "type": "string",
+          "values": [
+            "x"
+          ]
+        },
+        {
+          "key": "aws:ResourceTag/team",
+          "type": "string",
+          "values": [
+            "x"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:ResourceTag/team": "${aws:PrincipalTag/team}"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "null-variable-in-StringEquals/untagged": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny",
+        "missing_context": [
+          "aws:PrincipalTag/team"
+        ]
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "context": [
+        {
+          "key": "aws:ResourceTag/team",
+          "type": "string",
+          "values": [
+            "x"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:ResourceTag/team": "${aws:PrincipalTag/team}"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "null-variable-in-StringNotEquals/tagged": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "context": [
+        {
+          "key": "aws:PrincipalTag/team",
+          "type": "string",
+          "values": [
+            "x"
+          ]
+        },
+        {
+          "key": "aws:ResourceTag/team",
+          "type": "string",
+          "values": [
+            "x"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringNotEquals": {
+                  "aws:ResourceTag/team": "${aws:PrincipalTag/team}"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "null-variable-in-StringNotEquals/untagged": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "context": [
+        {
+          "key": "aws:ResourceTag/team",
+          "type": "string",
+          "values": [
+            "x"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringNotEquals": {
+                  "aws:ResourceTag/team": "${aws:PrincipalTag/team}"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "principal-arn/alice": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "ArnLike": {
+                  "aws:PrincipalArn": "arn:aws:iam::*:user/al*"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "principal-arn/bob": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/bob",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "ArnLike": {
+                  "aws:PrincipalArn": "arn:aws:iam::*:user/al*"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "principal-type/role": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:role/R",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:PrincipalType": "User"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "principal-type/user": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringEquals": {
+                  "aws:PrincipalType": "User"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "username-for-role/role": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:role/R",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "Null": {
+                  "aws:username": "true"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "username-for-role/user": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "Null": {
+                  "aws:username": "true"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "username-version-2008/other": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::home/bob/f",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::home/${aws:username}/*"
+            }
+          ],
+          "Version": "2008-10-17"
+        }
+      ]
+    }
+  },
+  "username-version-2008/own": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::home/alice/f",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::home/${aws:username}/*"
+            }
+          ],
+          "Version": "2008-10-17"
+        }
+      ]
+    }
+  },
+  "username-version-2012/other": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::home/bob/f",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::home/${aws:username}/*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "username-version-2012/own": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::home/alice/f",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::home/${aws:username}/*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "username-version-none/other": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::home/bob/f",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::home/${aws:username}/*"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "username-version-none/own": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::home/alice/f",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::home/${aws:username}/*"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "username-with-path/own": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/eng/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::home/alice/f",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::home/${aws:username}/*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "variable-default-has-wildcard/expanded": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny",
+        "missing_context": [
+          "aws:PrincipalTag/team"
+        ]
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::team-x/f",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::team-${aws:PrincipalTag/team, '*'}/*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "variable-default-has-wildcard/literal": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::team-*/f",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::team-${aws:PrincipalTag/team, '*'}/*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "variable-default/tagged": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::team-x/f",
+      "context": [
+        {
+          "key": "aws:PrincipalTag/team",
+          "type": "string",
+          "values": [
+            "x"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::team-${aws:PrincipalTag/team, 'all'}/*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "variable-default/untagged": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::team-all/f",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::team-${aws:PrincipalTag/team, 'all'}/*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "variable-in-numeric/number": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:ListBucket",
+      "resource": "arn:aws:s3:::b",
+      "context": [
+        {
+          "key": "aws:PrincipalTag/n",
+          "type": "string",
+          "values": [
+            "5"
+          ]
+        },
+        {
+          "key": "s3:max-keys",
+          "type": "numeric",
+          "values": [
+            "5"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "NumericEquals": {
+                  "s3:max-keys": "${aws:PrincipalTag/n}"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "variable-value-has-wildcard-ArnLike/expanded": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "context": [
+        {
+          "key": "aws:PrincipalTag/team",
+          "type": "string",
+          "values": [
+            "*"
+          ]
+        },
+        {
+          "key": "aws:SourceArn",
+          "type": "string",
+          "values": [
+            "arn:aws:sns:us-east-1:111122223333:abc"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:sns:us-east-1:111122223333:${aws:PrincipalTag/team}"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "variable-value-has-wildcard-ArnLike/literal": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "context": [
+        {
+          "key": "aws:PrincipalTag/team",
+          "type": "string",
+          "values": [
+            "*"
+          ]
+        },
+        {
+          "key": "aws:SourceArn",
+          "type": "string",
+          "values": [
+            "arn:aws:sns:us-east-1:111122223333:*"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "ArnLike": {
+                  "aws:SourceArn": "arn:aws:sns:us-east-1:111122223333:${aws:PrincipalTag/team}"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "variable-value-has-wildcard-StringLike/expanded": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "context": [
+        {
+          "key": "aws:PrincipalTag/team",
+          "type": "string",
+          "values": [
+            "*"
+          ]
+        },
+        {
+          "key": "aws:SourceIdentity",
+          "type": "string",
+          "values": [
+            "x-abc"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringLike": {
+                  "aws:SourceIdentity": "x-${aws:PrincipalTag/team}"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "variable-value-has-wildcard-StringLike/literal": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "context": [
+        {
+          "key": "aws:PrincipalTag/team",
+          "type": "string",
+          "values": [
+            "*"
+          ]
+        },
+        {
+          "key": "aws:SourceIdentity",
+          "type": "string",
+          "values": [
+            "x-*"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringLike": {
+                  "aws:SourceIdentity": "x-${aws:PrincipalTag/team}"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "variable-value-has-wildcard-StringLike/question-mark": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::b/k",
+      "context": [
+        {
+          "key": "aws:PrincipalTag/team",
+          "type": "string",
+          "values": [
+            "?"
+          ]
+        },
+        {
+          "key": "aws:SourceIdentity",
+          "type": "string",
+          "values": [
+            "x-a"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Condition": {
+                "StringLike": {
+                  "aws:SourceIdentity": "x-${aws:PrincipalTag/team}"
+                }
+              },
+              "Effect": "Allow",
+              "Resource": "*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "variable-value-has-wildcard/expanded": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::team-x/f",
+      "context": [
+        {
+          "key": "aws:PrincipalTag/team",
+          "type": "string",
+          "values": [
+            "*"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::team-${aws:PrincipalTag/team}/*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "variable-value-has-wildcard/literal": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::team-*/f",
+      "context": [
+        {
+          "key": "aws:PrincipalTag/team",
+          "type": "string",
+          "values": [
+            "*"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::team-${aws:PrincipalTag/team}/*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "variable-without-value/tagged": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "allowed"
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::team-x/f",
+      "context": [
+        {
+          "key": "aws:PrincipalTag/team",
+          "type": "string",
+          "values": [
+            "x"
+          ]
+        }
+      ],
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::team-${aws:PrincipalTag/team}/*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "variable-without-value/untagged": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny",
+        "missing_context": [
+          "aws:PrincipalTag/team"
+        ]
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::team-x/f",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::team-${aws:PrincipalTag/team}/*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  },
+  "variable-without-value/untagged-literal": {
+    "recorded_on": "2026-12-22",
+    "answer": {
+      "decided": {
+        "decision": "implicitDeny",
+        "missing_context": [
+          "aws:PrincipalTag/team"
+        ]
+      }
+    },
+    "simulation": {
+      "caller": "arn:aws:iam::111122223333:user/alice",
+      "action": "s3:GetObject",
+      "resource": "arn:aws:s3:::team-/f",
+      "identity": [
+        {
+          "Statement": [
+            {
+              "Action": "*",
+              "Effect": "Allow",
+              "Resource": "arn:aws:s3:::team-${aws:PrincipalTag/team}/*"
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      ]
+    }
+  }
+}

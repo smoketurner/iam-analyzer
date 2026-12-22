@@ -4,11 +4,14 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
-use crate::{ContextEntry, ContextType, Error, Recordings, Simulation};
+use crate::{
+    ContextEntry, ContextType, Error, LiveCase, LiveRecordings, PolicyCase, Recordings, Simulation,
+    Validations,
+};
 
 /// A policy in a case: written out, or the path of a file.
 #[derive(Debug, Clone, Deserialize)]
@@ -50,7 +53,8 @@ pub struct Request {
     /// caller's.
     pub resource_owner: Option<String>,
     /// Condition keys. A value is a boolean, number, string or an array of one of
-    /// these; `{"date": ...}` and `{"ip": ...}` give the types JSON lacks.
+    /// these; `{"date": ...}`, `{"ip": ...}` and `{"binary": ...}` give the types JSON
+    /// lacks.
     #[serde(default)]
     pub context: BTreeMap<String, Value>,
     /// Set when AWS and the engine are known to disagree: why that is accepted.
@@ -68,7 +72,8 @@ impl Request {
             Value::Object(typed) => match typed.iter().next() {
                 Some((name, value)) if name == "date" => (value, Type::Date, Type::DateList),
                 Some((name, value)) if name == "ip" => (value, Type::Ip, Type::IpList),
-                _ => return Err(format!("{key}: expected \"date\" or \"ip\"")),
+                Some((name, value)) if name == "binary" => (value, Type::Binary, Type::BinaryList),
+                _ => return Err(format!("{key}: expected \"date\", \"ip\" or \"binary\"")),
             },
             value => {
                 let first = value
@@ -107,6 +112,35 @@ pub struct Case {
     pub policies: Policies,
     /// The requests, by name.
     pub requests: BTreeMap<String, Request>,
+}
+
+impl Case {
+    /// A question as a case of a suite, ready to paste into one.
+    pub fn document(simulation: &Simulation) -> Value {
+        let mut context = serde_json::Map::new();
+        for entry in &simulation.context {
+            context.insert(entry.key.clone(), entry.document());
+        }
+        let mut request = json!({
+            "action": simulation.action,
+            "resource": simulation.resource,
+            "caller": simulation.caller,
+            "context": context,
+        });
+        if let Some(owner) = &simulation.resource_owner {
+            request["resource_owner"] = json!(owner);
+        }
+        json!({
+            "source": "",
+            "policies": {
+                "identity": simulation.identity,
+                "resource": simulation.resource_policy,
+                "boundary": simulation.boundary,
+                "scps": simulation.scps,
+            },
+            "requests": { "request": request },
+        })
+    }
 }
 
 /// A file of cases, by name.
@@ -239,18 +273,69 @@ impl Corpus {
 
     /// Replace the recordings of a suite.
     pub fn save(&self, suite: &Suite, recordings: &Recordings) -> Result<(), Error> {
-        let path = self.recordings_path(suite);
-        let json = serde_json::to_string_pretty(recordings).map_err(|source| Error::Json {
-            path: path.clone(),
-            source,
-        })?;
-        fs::write(&path, json + "\n").map_err(|source| Error::Io { path, source })
+        Self::write(self.recordings_path(suite), recordings)
+    }
+
+    /// The policies to validate, by name.
+    pub fn policies(&self) -> Result<BTreeMap<String, PolicyCase>, Error> {
+        Self::read(&self.root.join("validation/policies.json"))
+    }
+
+    /// What Access Analyzer said about them; empty if it has not been asked yet.
+    pub fn validations(&self) -> Result<Validations, Error> {
+        let path = self.validations_path();
+        if path.exists() {
+            Self::read(&path)
+        } else {
+            Ok(Validations::default())
+        }
+    }
+
+    /// Replace what Access Analyzer said.
+    pub fn save_validations(&self, validations: &Validations) -> Result<(), Error> {
+        Self::write(self.validations_path(), validations)
+    }
+
+    /// The questions for real requests, by name.
+    pub fn live_cases(&self) -> Result<BTreeMap<String, LiveCase>, Error> {
+        Self::read(&self.root.join("live/cases.json"))
+    }
+
+    /// The answers to real requests; empty if there are none yet.
+    pub fn live_recordings(&self) -> Result<LiveRecordings, Error> {
+        let path = self.live_recordings_path();
+        if path.exists() {
+            Self::read(&path)
+        } else {
+            Ok(LiveRecordings::default())
+        }
+    }
+
+    /// Replace the answers to real requests.
+    pub fn save_live(&self, recordings: &LiveRecordings) -> Result<(), Error> {
+        Self::write(self.live_recordings_path(), recordings)
+    }
+
+    fn live_recordings_path(&self) -> PathBuf {
+        self.root.join("live/recordings.json")
+    }
+
+    fn validations_path(&self) -> PathBuf {
+        self.root.join("validation/findings.json")
     }
 
     fn recordings_path(&self, suite: &Suite) -> PathBuf {
         self.root
             .join("recordings")
             .join(format!("{}.json", suite.name))
+    }
+
+    fn write<T: Serialize>(path: PathBuf, value: &T) -> Result<(), Error> {
+        let json = serde_json::to_string_pretty(value).map_err(|source| Error::Json {
+            path: path.clone(),
+            source,
+        })?;
+        fs::write(&path, json + "\n").map_err(|source| Error::Io { path, source })
     }
 
     fn read<T: DeserializeOwned>(path: &Path) -> Result<T, Error> {
@@ -260,5 +345,38 @@ impl Corpus {
             source,
         })?;
         serde_json::from_str(&text).map_err(|source| Error::Json { path, source })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    proptest! {
+        /// A random question, written as a case, is the same question, and so are
+        /// the smaller ones made from it.
+        #[test]
+        fn a_question_survives_being_written_as_a_case(simulation in Simulation::random()) {
+            let suite = Suite {
+                name: String::new(),
+                cases: BTreeMap::new(),
+                fixtures: PathBuf::new(),
+            };
+            let mut simulations = simulation.smaller();
+            for smaller in &simulations {
+                prop_assert!(smaller.check().is_ok());
+                prop_assert_ne!(smaller, &simulation);
+            }
+            simulations.push(simulation);
+            for mut simulation in simulations {
+                // A case holds its context by key, so in that order.
+                simulation.context.sort_by(|a, b| a.key.cmp(&b.key));
+                let case: Case = serde_json::from_value(Case::document(&simulation)).unwrap();
+                let read = suite.simulation(&case, &case.requests["request"]).unwrap();
+                prop_assert_eq!(read, simulation);
+            }
+        }
     }
 }

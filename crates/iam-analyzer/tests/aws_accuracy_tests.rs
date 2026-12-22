@@ -16,6 +16,9 @@
 //! - id_root-user.html (root user access)
 //! - reference_policies_elements_statement.html (Statement object or array)
 //! - reference_policies_elements_resource.html (a `*` that ends an ARN segment)
+//! - Not AWS documentation: AWS's recorded decisions in `crates/iam-analyzer-conformance`
+//!   (other wildcards and colons, wildcards in variable values, lists without a set
+//!   operator, boundaries and grants to everyone)
 //! - reference_policies_evaluation-logic_policy-eval-denyallow.html (one applicable Deny is enough)
 //! - reference-arns.html (incomplete ARNs in identity-based and session policies)
 //! - reference-arns.html, the fault-isolation whitepaper's partitions.html, and the
@@ -458,65 +461,231 @@ fn trailing_star_in_arn_segment_expands_past_colon() {
 }
 
 /// "If the * wildcard is the last character of a resource ARN segment, it can
-/// expand to match beyond the colon boundaries", also with segments after it.
+/// expand to match beyond the colon boundaries." AWS's recorded decisions are that
+/// any wildcard can in the Resource of an Allow, and that otherwise only a `*` at the
+/// end of the pattern does.
 #[test]
-fn star_ending_a_middle_arn_segment_expands_past_colon() {
+fn wildcards_match_colons_in_the_resource_of_an_allow_only() {
     let group = "arn:aws:logs:us-east-1:111122223333:log-group:app";
-    for (pattern, expected) in [
-        ("arn:aws:logs:*:log-group:app", Decision::Allow),
-        ("arn:aws:logs:us-*:log-group:app", Decision::Allow),
-        // The star does not end its segment, so it stays within it.
-        ("arn:aws:logs:*3:log-group:app", Decision::ImplicitDeny),
-        ("arn:aws:logs:*:log-group:other", Decision::ImplicitDeny),
+    for (pattern, allow, elsewhere) in [
+        ("arn:aws:logs:*:log-group:app", true, false),
+        ("arn:aws:logs:us-*:log-group:app", true, false),
+        ("arn:aws:logs:*3:log-group:app", true, false),
+        // Completed to `arn:*:log-group:app:*:*` first.
+        ("arn:*:log-group:app", false, false),
+        ("arn:aws:logs:us-east-1?111122223333:*:app", true, false),
+        ("arn:aws:logs:us-*", true, true),
+        ("arn:aws:logs:*:*:log-group:app", true, true),
+        ("arn:aws:logs:*:*:log-group?*", true, true),
+        ("arn:aws:logs:*:log-group:other", false, false),
     ] {
-        let p = format!(
-            r#"{{"Version":"2012-10-17","Statement":[{{"Effect":"Allow","Action":"*","Resource":"{pattern}"}}]}}"#
-        );
-        assert_eq!(
-            decide(request("logs:PutLogEvents", group, USER), identity(&[&p])),
-            expected,
-            "{pattern}"
-        );
+        let statement = |effect: &str, element: &str| {
+            format!(
+                r#"{{"Version":"2012-10-17","Statement":[{{"Effect":"{effect}","Action":"*","{element}":"{pattern}"}}]}}"#
+            )
+        };
+        let decision = |policies: &[&str]| {
+            decide(
+                request("logs:PutLogEvents", group, USER),
+                identity(policies),
+            )
+        };
+        for (effect, element, applies) in [
+            ("Allow", "Resource", allow),
+            ("Allow", "NotResource", !elsewhere),
+            ("Deny", "Resource", elsewhere),
+            ("Deny", "NotResource", !elsewhere),
+        ] {
+            let p = statement(effect, element);
+            let expected = match (effect, applies) {
+                ("Allow", true) => Decision::Allow,
+                ("Allow", _) => Decision::ImplicitDeny,
+                (_, true) => Decision::ExplicitDeny,
+                (_, false) => Decision::Allow,
+            };
+            let policies: &[&str] = if effect == "Deny" {
+                &[ALLOW_ALL, &p]
+            } else {
+                &[&p]
+            };
+            assert_eq!(decision(policies), expected, "{effect} {element} {pattern}");
+        }
     }
 }
 
 /// "When you specify an incomplete ARN (one with fewer than the standard six
 /// fields) in an identity-based policy, AWS automatically completes the ARN by
-/// adding wildcard characters (*) to all missing fields."
+/// adding wildcard characters (*) to all missing fields." Real requests confirm it,
+/// also for a permissions boundary.
 #[test]
-fn incomplete_arn_is_completed_in_identity_policies_only() {
+fn incomplete_arn_is_completed_and_is_a_warning() {
     let queue = "arn:aws:sqs:us-east-1:111122223333:q";
-    let document = |element: &str, arn: &str| {
-        format!(
-            r#"{{"Version":"2012-10-17","Statement":[{{"Effect":"Allow","Action":"*","{element}":"{arn}"}}]}}"#
-        )
-    };
     for (arn, matches) in [
         ("arn:aws", true),
         ("arn:aws:sqs", true),
         ("arn:aws:sqs:us-east-1", true),
         ("arn:aws:sqs:*:111122223333", true),
+        ("arn:aws:sqs:us-*", true),
         ("arn:aws:sns", false),
         ("arn:aws:sqs:eu-west-1", false),
-        // Completed to `arn:aws:sqs:*q:*:*`: no Region ends in `q`.
+        // Completed to `arn:aws:sqs:*q:*:*` and `arn:aws:sqs:*:q:*`.
         ("arn:aws:sqs:*q", false),
+        ("arn:aws:sqs:*:q", false),
     ] {
         for (element, allowed) in [("Resource", matches), ("NotResource", !matches)] {
-            let decision = decide(
-                request("sqs:SendMessage", queue, USER),
-                identity(&[&document(element, arn)]),
+            let json = format!(
+                r#"{{"Version":"2012-10-17","Statement":[{{"Effect":"Allow","Action":"*","{element}":"{arn}"}}]}}"#
             );
-            assert_eq!(decision == Decision::Allow, allowed, "{element} {arn}");
+            let mut bounded = identity(&[ALLOW_ALL]);
+            bounded.permission_boundaries = vec![policy(&json)];
+            for policies in [identity(&[&json]), bounded] {
+                let decision = decide(request("sqs:SendMessage", queue, USER), policies);
+                assert_eq!(decision == Decision::Allow, allowed, "{element} {arn}");
+            }
+            let issues = serde_json::from_str::<Policy>(&json).unwrap().validate();
+            assert!(issues.iter().any(|i| i.message.contains("ARN")), "{arn}");
         }
     }
+}
 
-    // AWS says nothing about other policy types, so there it stays plain text.
-    let mut policies = identity(&[ALLOW_ALL]);
-    policies.permission_boundaries = vec![policy(&document("Resource", "arn:aws:sqs"))];
-    assert_eq!(
-        decide(request("sqs:SendMessage", queue, USER), policies),
-        Decision::ImplicitDeny
-    );
+/// "When you specify an AWS account as a principal in a policy, you delegate
+/// authority to the account." So its identity policies must allow the request too.
+#[test]
+fn naming_the_account_only_delegates() {
+    let names = |principal: &str| {
+        policy(&format!(
+            r#"{{"Version":"2012-10-17","Statement":[{{"Effect":"Allow","Principal":{{"AWS":"{principal}"}},"Action":"*","Resource":"*"}}]}}"#
+        ))
+    };
+    for (principal, allowed) in [
+        ("111122223333", false),
+        ("arn:aws:iam::111122223333:root", false),
+        (USER, true),
+        ("*", true),
+    ] {
+        for (identities, expected) in [(&[][..], allowed), (&[ALLOW_ALL][..], true)] {
+            let mut policies = identity(identities);
+            policies.resource_policies = vec![names(principal)];
+            let decision = decide(request("s3:GetObject", OBJECT, USER), policies);
+            assert_eq!(decision == Decision::Allow, expected, "{principal}");
+        }
+    }
+}
+
+/// "When you use NotPrincipal, you must also specify the account ARN of the
+/// not-denied principal." Real requests show that either alone does not exempt.
+#[test]
+fn not_principal_must_name_the_caller_and_its_account() {
+    let root = "arn:aws:iam::111122223333:root";
+    let role = "arn:aws:iam::111122223333:role/R";
+    for (names, caller, exempt) in [
+        (vec![USER, root], USER, true),
+        (vec![USER, "111122223333"], USER, true),
+        (vec![USER], USER, false),
+        (vec![root], USER, false),
+        (vec![root], root, true),
+        (vec!["*"], USER, true),
+        (vec![role, SESSION, root], SESSION, true),
+        (vec![role, root], SESSION, false),
+        (vec![role, SESSION], SESSION, false),
+        (vec![SESSION, root], SESSION, false),
+    ] {
+        let mut policies = identity(&[ALLOW_ALL]);
+        policies.resource_policies = vec![policy(&format!(
+            r#"{{"Version":"2012-10-17","Statement":[{{"Effect":"Deny","NotPrincipal":{{"AWS":{names:?}}},"Action":"*","Resource":"*"}}]}}"#
+        ))];
+        let decision = decide(request("s3:GetObject", OBJECT, caller), policies);
+        assert_eq!(decision == Decision::Allow, exempt, "{names:?} {caller}");
+    }
+}
+
+/// AWS's recorded decisions: a principal tagged `*` does not match every team.
+#[test]
+fn wildcard_in_a_variable_value_is_literal() {
+    let p = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"*","Resource":"arn:aws:s3:::team-${aws:PrincipalTag/team}/*"}]}"#;
+    for (object, expected) in [
+        ("arn:aws:s3:::team-x/f", Decision::ImplicitDeny),
+        ("arn:aws:s3:::team-*/f", Decision::Allow),
+    ] {
+        let ctx = request("s3:GetObject", object, USER).principal_tag("team", "*");
+        assert_eq!(decide(ctx, identity(&[p])), expected, "{object}");
+    }
+}
+
+/// "Multivalued context keys require a condition set operator." AWS's recorded
+/// decisions: without one the condition is false, even negated.
+#[test]
+fn multivalued_key_without_a_set_operator_never_matches() {
+    let ctx = || request("s3:GetObject", OBJECT, USER).explicit_tag_keys(vec!["a"]);
+    for (cond, expected) in [
+        (
+            r#"{"StringEquals":{"aws:TagKeys":"a"}}"#,
+            Decision::ImplicitDeny,
+        ),
+        (
+            r#"{"StringNotEquals":{"aws:TagKeys":"b"}}"#,
+            Decision::ImplicitDeny,
+        ),
+        (
+            r#"{"ForAnyValue:StringEquals":{"aws:TagKeys":"a"}}"#,
+            Decision::Allow,
+        ),
+        (r#"{"Null":{"aws:TagKeys":"false"}}"#, Decision::Allow),
+    ] {
+        let p = condition("Allow", cond);
+        assert_eq!(decide(ctx(), identity(&[&p])), expected, "{cond}");
+    }
+}
+
+/// Real requests: a resource-based policy that names everyone is not limited by a
+/// boundary either. One that names the account only delegates to the
+/// identity policies, which the boundary limits,
+/// and a role is "limited by an implicit deny in a permissions boundary".
+#[test]
+fn boundary_does_not_limit_a_grant_to_everyone() {
+    let ec2_only = r#"{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"ec2:*","Resource":"*"}]}"#;
+    let root = r#"{"AWS":"arn:aws:iam::111122223333:root"}"#;
+    let role = r#"{"AWS":"arn:aws:iam::111122223333:role/R"}"#;
+    let foreign = "arn:aws:sqs:us-east-1:444455556666:q";
+    let key = "arn:aws:kms:us-east-1:111122223333:key/k";
+    for (principal, action, resource, caller, expected) in [
+        (root, "s3:GetObject", OBJECT, USER, Decision::ImplicitDeny),
+        (r#""*""#, "s3:GetObject", OBJECT, USER, Decision::Allow),
+        (root, "kms:Decrypt", key, USER, Decision::ImplicitDeny),
+        (
+            r#""*""#,
+            "sqs:SendMessage",
+            foreign,
+            USER,
+            Decision::ImplicitDeny,
+        ),
+        (
+            role,
+            "s3:GetObject",
+            OBJECT,
+            SESSION,
+            Decision::ImplicitDeny,
+        ),
+        (r#""*""#, "s3:GetObject", OBJECT, SESSION, Decision::Allow),
+        (
+            r#"{"AWS":"*"}"#,
+            "s3:GetObject",
+            OBJECT,
+            SESSION,
+            Decision::Allow,
+        ),
+    ] {
+        let mut policies = identity(&[ALLOW_ALL]);
+        policies.permission_boundaries = vec![policy(ec2_only)];
+        policies.resource_policies = vec![policy(&format!(
+            r#"{{"Version":"2012-10-17","Statement":[{{"Effect":"Allow","Principal":{principal},"Action":"*","Resource":"*"}}]}}"#
+        ))];
+        assert_eq!(
+            decide(request(action, resource, caller), policies),
+            expected,
+            "{principal} {action} {caller}"
+        );
+    }
 }
 
 /// "Using an incomplete ARN in a session policy will result in a
@@ -606,7 +775,13 @@ fn not_principal_deny_always_applies_to_a_principal_with_a_boundary() {
             policies,
         )
     };
-    for (principal, named) in [(USER, USER), (SESSION, "arn:aws:iam::111122223333:role/R")] {
+    for (principal, named) in [
+        (USER, USER),
+        (
+            SESSION,
+            r#"arn:aws:iam::111122223333:role/R","arn:aws:sts::111122223333:assumed-role/R/sess"#,
+        ),
+    ] {
         for endpoint in [false, true] {
             let decision = |boundary| decision(principal, deny(named, ""), endpoint, boundary);
             assert_eq!(decision(false), Decision::Allow, "{principal}");

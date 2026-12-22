@@ -6,6 +6,8 @@ Checks that `iam-analyzer` decides what AWS decides.
 - `recordings/*.json`: AWS's answer to each request, with exactly what was asked.
 - `tests/replay_tests.rs`: replays the recordings against the engine. It needs no
   AWS access and runs with the workspace tests.
+- `validation/`: policies, and what IAM Access Analyzer finds wrong with them.
+- `live/`: questions for real requests in a throwaway account.
 
 A request with no recording is not checked, and the test does not fail for it.
 `compare` shows how many there are:
@@ -65,8 +67,11 @@ resource-based policy, one permissions boundary, and SCPs. Its `allowed`,
 decided is not compared.
 
 It is AWS's answer, but not a live request: "The policy simulator results can differ
-from your live AWS environment." If a recording contradicts the AWS documentation,
-check with a real request before changing the engine.
+from your live AWS environment." Real requests (`live/`) show that it does: it does not
+complete incomplete ARNs, treats a resource policy that names the account as a grant to
+its users, ignores the special rules of key policies, and applies a `Deny` with
+`NotPrincipal` to everyone. If a recording contradicts the AWS documentation or a real
+request, the engine follows those and the request gets a `known_difference`.
 
 It cannot answer these, so they are still checked only against the documentation:
 
@@ -83,8 +88,61 @@ would ask the two sides different questions: a policy that uses a key the engine
 always has, such as `aws:SecureTransport`, must send that key in `context`, and a key
 the simulator fills in with its own value, such as `aws:userid`, cannot be used.
 
+It also answers a different question in these cases, so a suite refuses them or
+`fuzz` does not generate them:
+
+- Across accounts without a resource-based policy, it decides on the caller's side
+  alone.
+- It ignores a condition key that the action does not support, such as `s3:prefix`
+  for `s3:GetObject`.
+- If the SCPs do not allow the request, it reports an implicit deny, even if another
+  policy explicitly denies the request.
+
 Access Analyzer's custom policy checks are not used. `CheckAccessNotGranted` takes a
 single policy and no request context, and answers whether access "might" be allowed.
+
+## Random questions
+
+```bash
+cargo run --release -p iam-analyzer-conformance -- fuzz --count 5000
+```
+
+This makes up policies and requests, asks the simulator, and prints each question the
+engine answers differently, reduced to the smallest one that still differs and written
+as a case. Give it a name and a source, add it to a suite, and record it. `--seed`
+repeats a run. It needs the same permission as `record`.
+
+## Policy validation
+
+```bash
+cargo run -p iam-analyzer-conformance -- validate            # compare
+cargo run -p iam-analyzer-conformance -- validate --record   # ask AWS first
+```
+
+`validation/policies.json` holds valid and broken policies, and `findings.json` what
+Access Analyzer's `ValidatePolicy` reports. The engine must report an error or a
+warning for each policy with an `ERROR` finding, and must not refuse a policy without
+one. It need not refuse every one, because Access Analyzer is stricter than IAM.
+Recording needs `access-analyzer:ValidatePolicy`.
+
+## Real requests
+
+```bash
+cargo run -p iam-analyzer-conformance -- live --account <throwaway account ID>
+```
+
+**Use an account that holds nothing else.** For each case in `live/cases.json` this
+creates an IAM user or role, and a queue or KMS key, sends real requests until the
+answer settles, and deletes them again. It stops if the credentials are for another
+account. The names all start with `iam-analyzer-conformance-`; `--clean-up` deletes
+what an interrupted run left, except keys. A key is scheduled for deletion after 7
+days. A case takes about half a minute, and eight run at once (`--jobs`). Answers go to `live/recordings.json`, which the
+tests replay.
+
+It covers what the simulator cannot answer or is suspected to get wrong: wildcards in a
+`Deny`, boundaries, `NotPrincipal`, key policies, and role sessions with a session
+policy. RCPs and VPC endpoint policies are not covered; they need an organization and a
+VPC.
 
 ## Adding a case
 
@@ -113,7 +171,7 @@ A policy is a document or the path of a file in `crates/iam-analyzer/tests/fixtu
 `scps` lists the levels from the organization root to the account. `caller` defaults
 to the user `alice`; `resource_owner` is the account that owns a resource whose ARN
 does not say. In `context`, booleans, numbers, strings and arrays of them get the
-matching type; `{"date": ...}` and `{"ip": ...}` give the two types JSON lacks.
+matching type; `{"date": ...}`, `{"ip": ...}` and `{"binary": ...}` give the types JSON lacks.
 
 [api]: https://docs.aws.amazon.com/IAM/latest/APIReference/API_SimulateCustomPolicy.html
 [guide]: https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html
