@@ -148,6 +148,8 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo fmt --all -- --check
 ```
 
+`prek install` sets up git hooks ([prek](https://github.com/j178/prek)) that check formatting, scripts and workflows on every commit, and run Clippy, the tests and `cargo deny` on every push. They need `shellcheck`, `shfmt`, `actionlint` and `zizmor` on the `PATH`.
+
 To build the static musl Linux binaries on Linux or macOS, with Docker (use `x86_64-unknown-linux-musl` on an Intel host):
 
 ```bash
