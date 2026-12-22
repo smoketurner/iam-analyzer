@@ -133,6 +133,8 @@ too_many_lines = "warn"
 allow_attributes_without_reason = "deny"
 
 [profile.release]
-lto = true
-codegen-units = 1
-strip = true
+strip = true      # Automatically strip symbols from the binary
+lto = true        # Enable full link time optimization for better size reduction
+codegen-units = 1 # Maximize size reduction optimizations
+panic = "abort"   # Terminate process upon panic
+opt-level = "z"   # Optimize for size (more aggressive than "s")
