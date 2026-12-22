@@ -55,6 +55,17 @@ impl ServiceLoader {
         }
     }
 
+    /// An offline loader of the definitions in `directory`, which does not depend on
+    /// what the user has cached.
+    #[cfg(test)]
+    pub(crate) fn from_directory(directory: &str) -> Self {
+        Self {
+            cache: Some(ServiceCache::at(directory)),
+            fetcher: None,
+            offline: true,
+        }
+    }
+
     /// Check if the loader is in offline mode.
     pub fn is_offline(&self) -> bool {
         self.offline
