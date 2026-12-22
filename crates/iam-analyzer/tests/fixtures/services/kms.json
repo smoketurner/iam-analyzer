@@ -1,0 +1,33 @@
+{
+  "Name": "kms",
+  "Actions": [
+    {
+      "Name": "Decrypt",
+      "ActionConditionKeys": [
+        "kms:EncryptionContext:${EncryptionContextKey}",
+        "kms:ViaService"
+      ]
+    },
+    {
+      "Name": "GenerateDataKey",
+      "ActionConditionKeys": [
+        "kms:EncryptionContext:${EncryptionContextKey}",
+        "kms:ViaService"
+      ]
+    }
+  ],
+  "ConditionKeys": [
+    {
+      "Name": "kms:EncryptionContext:${EncryptionContextKey}",
+      "Types": [
+        "String"
+      ]
+    },
+    {
+      "Name": "kms:ViaService",
+      "Types": [
+        "String"
+      ]
+    }
+  ]
+}

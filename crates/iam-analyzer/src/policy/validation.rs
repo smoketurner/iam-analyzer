@@ -719,12 +719,7 @@ impl<'a> ServiceValidator<'a> {
         };
 
         // Valid for this action, or a service-level condition key
-        if action_def.has_condition_key(key)
-            || service
-                .all_condition_keys()
-                .iter()
-                .any(|k| k.eq_ignore_ascii_case(key))
-        {
+        if action_def.has_condition_key(key) || service.has_condition_key(key) {
             return Ok(ConditionKeyValidationResult::valid());
         }
 
@@ -1146,6 +1141,22 @@ mod tests {
         assert!(issues[0].location.contains("MyStatement"));
     }
 
+    /// A key with a part the author chooses is valid, and a wrong key is still found.
+    #[test]
+    fn test_condition_keys_with_a_variable_part() {
+        let loader = ServiceLoader::from_directory("tests/fixtures/services");
+        let validator = ServiceValidator::new(&loader);
+        for (action, key, valid) in [
+            ("kms:Decrypt", "kms:EncryptionContext:app", true),
+            ("kms:Decrypt", "kms:EncryptionContexts:app", false),
+            ("s3:GetObject", "s3:ExistingObjectTag/team", true),
+            ("s3:GetObject", "s3:ExistingObjectTags/team", false),
+        ] {
+            let result = validator.validate_condition_key(key, action).unwrap();
+            assert_eq!(result.valid, valid, "{action} {key}");
+        }
+    }
+
     /// Regression test for issue #12: condition keys must be validated against
     /// the statement's own actions, not against the request action.
     ///
@@ -1193,7 +1204,7 @@ mod tests {
             }"#,
         );
 
-        let loader = crate::service::ServiceLoader::new(true);
+        let loader = ServiceLoader::from_directory("tests/fixtures/services");
 
         // Requesting the S3 action: the KMS statement's condition key must not
         // be validated against S3's service definition.

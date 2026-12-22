@@ -21,6 +21,14 @@ impl ServiceCache {
         Some(Self { cache_dir })
     }
 
+    /// A cache in `cache_dir`, so that a test does not read the user's.
+    #[cfg(test)]
+    pub(crate) fn at(cache_dir: impl Into<PathBuf>) -> Self {
+        Self {
+            cache_dir: cache_dir.into(),
+        }
+    }
+
     /// Get the cache directory path.
     pub fn cache_dir(&self) -> &PathBuf {
         &self.cache_dir

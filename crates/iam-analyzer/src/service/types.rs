@@ -1,5 +1,6 @@
 //! Types for AWS service definitions from the Service Authorization Reference.
 
+use crate::arn::pattern::Glob;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -196,12 +197,11 @@ impl ServiceDefinition {
         self.actions.iter().map(|a| a.name.as_str()).collect()
     }
 
-    /// Get all condition keys for this service.
-    pub fn all_condition_keys(&self) -> Vec<&str> {
+    /// Check if this service defines a condition key.
+    pub fn has_condition_key(&self, key: &str) -> bool {
         self.condition_keys
             .iter()
-            .map(|k| k.name.as_str())
-            .collect()
+            .any(|k| ConditionKeyName(&k.name).matches(key))
     }
 }
 
@@ -210,7 +210,42 @@ impl ActionDefinition {
     pub fn has_condition_key(&self, key: &str) -> bool {
         self.action_condition_keys
             .iter()
-            .any(|k| k.eq_ignore_ascii_case(key))
+            .any(|k| ConditionKeyName(k).matches(key))
+    }
+}
+
+/// The name of a condition key as the Service Authorization Reference writes it.
+///
+/// A part that the policy author chooses is a placeholder, in one of two forms:
+/// `kms:EncryptionContext:${EncryptionContextKey}` or `s3:ExistingObjectTag/<key>`.
+struct ConditionKeyName<'a>(&'a str);
+
+impl ConditionKeyName<'_> {
+    /// True if `key`, as written in a policy, is this key. Placeholders stand for
+    /// one or more characters, and case is ignored.
+    fn matches(&self, key: &str) -> bool {
+        let name = self.0.to_lowercase();
+        let mut pattern = Glob::default();
+        let mut rest = name.as_str();
+        while let Some((before, after)) = Self::split_placeholder(rest) {
+            pattern.push_literal(before);
+            pattern.push_pattern("?*");
+            rest = after;
+        }
+        pattern.push_literal(rest);
+        pattern.matches(&key.to_lowercase())
+    }
+
+    /// The text before and after the first placeholder.
+    fn split_placeholder(name: &str) -> Option<(&str, &str)> {
+        for (open, close) in [("${", '}'), ("<", '>')] {
+            if let Some((before, after)) = name.split_once(open)
+                && let Some((_, after)) = after.split_once(close)
+            {
+                return Some((before, after));
+            }
+        }
+        None
     }
 }
 
@@ -245,5 +280,47 @@ impl ServiceRegistry {
     /// Get all loaded service names.
     pub fn service_names(&self) -> Vec<&str> {
         self.services.keys().map(|s| s.as_str()).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn condition_key_placeholders_stand_for_any_name() {
+        const CONTEXT: &str = "kms:EncryptionContext:${EncryptionContextKey}";
+        for (name, key, expected) in [
+            ("s3:prefix", "S3:Prefix", true),
+            ("s3:prefix", "s3:prefixes", false),
+            (CONTEXT, "kms:EncryptionContext:app", true),
+            (CONTEXT, "kms:encryptioncontext:aws:s3:arn", true),
+            (CONTEXT, "kms:EncryptionContext:", false),
+            (CONTEXT, "kms:EncryptionContextKeys", false),
+            (
+                "s3:ExistingObjectTag/<key>",
+                "s3:ExistingObjectTag/team",
+                true,
+            ),
+            (
+                "events:Metadata/${Key}/Matcher",
+                "events:Metadata/a/Matcher",
+                true,
+            ),
+            (
+                "events:Metadata/${Key}/Matcher",
+                "events:Metadata/a/Other",
+                false,
+            ),
+            ("agent.${Domain}.dev:branch", "agent.x.dev:branch", true),
+            // A `*` in a name is not a wildcard.
+            ("svc:a*", "svc:abc", false),
+        ] {
+            assert_eq!(
+                ConditionKeyName(name).matches(key),
+                expected,
+                "{name} {key}"
+            );
+        }
     }
 }

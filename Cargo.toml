@@ -7,7 +7,7 @@ version = "2026.12.1"
 edition = "2024"
 rust-version = "1.100.1"
 license = "MIT"
-repository = "https://github.com/jplock/iam-analyzer"
+repository = "https://github.com/smoketurner/iam-analyzer"
 
 # Every dependency version is pinned here with `default-features = false`.
 # Member crates inherit with `workspace = true` and enable only the features

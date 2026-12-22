@@ -1,0 +1,37 @@
+{
+  "Name": "s3",
+  "Actions": [
+    {
+      "Name": "GetObject",
+      "ActionConditionKeys": [
+        "s3:ExistingObjectTag/<key>"
+      ]
+    },
+    {
+      "Name": "PutObject",
+      "ActionConditionKeys": [
+        "s3:x-amz-server-side-encryption"
+      ]
+    }
+  ],
+  "ConditionKeys": [
+    {
+      "Name": "s3:ExistingObjectTag/<key>",
+      "Types": [
+        "String"
+      ]
+    },
+    {
+      "Name": "s3:prefix",
+      "Types": [
+        "String"
+      ]
+    },
+    {
+      "Name": "s3:x-amz-server-side-encryption",
+      "Types": [
+        "String"
+      ]
+    }
+  ]
+}
