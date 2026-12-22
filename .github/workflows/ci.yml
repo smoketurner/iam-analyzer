@@ -6,16 +6,34 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  actions-lock:
+    name: Verify actions lockfile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-actions-lock --pin v0.5.1
+          gh actions-lock --verify
+
   fmt:
     name: Rustfmt
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.1
           components: rustfmt
@@ -25,12 +43,14 @@ jobs:
     name: Clippy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.1
           components: clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: Swatinem/rust-cache@v2.9.3
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
   test:
@@ -41,51 +61,39 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.1
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: Swatinem/rust-cache@v2.9.3
       - run: cargo test --workspace --all-features
 
+  # Linux and macOS binaries come from release.yml.
   build:
-    name: Build Release (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    name: Build Release (windows-latest)
+    runs-on: windows-latest
     permissions:
       id-token: write
       contents: read
       attestations: write
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.1
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: Swatinem/rust-cache@v2.9.3
       - run: cargo build --release
-      - name: Upload binary (Unix)
-        if: matrix.os != 'windows-latest'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Upload binary
+        uses: actions/upload-artifact@v7.0.2
         with:
-          name: iam-analyzer-${{ matrix.os }}
-          path: target/release/iam-analyzer
-      - name: Attest binary (Unix)
-        if: matrix.os != 'windows-latest'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: target/release/iam-analyzer
-      - name: Upload binary (Windows)
-        if: matrix.os == 'windows-latest'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: iam-analyzer-${{ matrix.os }}
+          name: iam-analyzer-windows-latest
           path: target/release/iam-analyzer.exe
-      - name: Attest binary (Windows)
-        if: matrix.os == 'windows-latest'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - name: Attest binary
+        uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-path: target/release/iam-analyzer.exe
 
@@ -93,11 +101,13 @@ jobs:
     name: Run Demo
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.1
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: Swatinem/rust-cache@v2.9.3
       - run: cargo build --release
       - run: chmod +x examples/demo.sh && ./examples/demo.sh
 
@@ -109,11 +119,13 @@ jobs:
       # Versions: https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/versions.json
       AWS_EMULATOR_VERSION: 1.0.1343
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.1
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: Swatinem/rust-cache@v2.9.3
       - name: Install AWS Emulator
         run: |
           set -euo pipefail
@@ -125,8 +137,8 @@ jobs:
           curl -fsSLo aws-publishing.asc https://downloads.aws.com/keys/gpg/current.asc
           # Fingerprint from the AWS Emulator User Guide, "Getting started on Linux".
           gpg --import aws-publishing.asc
-          gpg --with-colons --fingerprint ssm-publishing@amazon.com \
-            | grep -q '^fpr:::::::::98BCF336A3BE53B734E967C52E5BF49BD940F624:$'
+          grep -q '^fpr:::::::::98BCF336A3BE53B734E967C52E5BF49BD940F624:$' \
+            <<< "$(gpg --with-colons --fingerprint ssm-publishing@amazon.com)"
           gpg --verify "$package.sig" "$package"
           sudo apt-get install -y "./$package"
           aws-emulator --version

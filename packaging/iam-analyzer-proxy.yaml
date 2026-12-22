@@ -1,0 +1,31 @@
+# The iam-analyzer-proxy .deb and .rpm; see iam-analyzer.yaml for how nfpm runs.
+# No service unit: the proxy is a testing tool, started by hand.
+name: iam-analyzer-proxy
+arch: "${ARCH}"
+platform: linux
+version: "${VERSION}"
+section: utils
+priority: optional
+maintainer: "Smoke Turner <packages@smoketurner.com>"
+description: "HTTP proxy that enforces IAM policies in front of an AWS-compatible endpoint"
+vendor: "Smoke Turner, LLC"
+homepage: "https://github.com/smoketurner/iam-analyzer"
+license: "MIT"
+
+# The binary is static, but it verifies TLS against the system's CA store.
+depends:
+  - ca-certificates
+
+rpm:
+  signature:
+    key_file: "${GPG_KEY_FILE}"
+
+contents:
+  - src: ./staging/iam-analyzer-proxy
+    dst: /usr/bin/iam-analyzer-proxy
+    file_info:
+      mode: 0755
+  - src: ./LICENSE
+    dst: /usr/share/doc/iam-analyzer-proxy/LICENSE
+    file_info:
+      mode: 0644

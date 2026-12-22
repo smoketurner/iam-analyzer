@@ -1,0 +1,325 @@
+# Builds, signs, and attests every release artifact: the Linux and macOS
+# archives and the .deb and .rpm packages. Build and attest run inside this
+# reusable workflow so the Sigstore certificate names it, not the caller, as the
+# builder. Nothing here may hold `contents: write`; release.yml publishes what
+# this workflow uploads.
+#
+# Verify a published asset:
+#   gh attestation verify iam-analyzer-<version>-<target>.tar.gz --owner smoketurner \
+#     --signer-workflow smoketurner/iam-analyzer/.github/workflows/reusable-build.yml
+name: Reusable Build
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "Release version without the v prefix (e.g. 2026.12.1)"
+        required: true
+        type: string
+    secrets:
+      # Required on a tag. A dry run without them builds unsigned artifacts.
+      GPG_PRIVATE_KEY:
+        required: false
+      GPG_PASSPHRASE:
+        required: false
+      APPLE_APPLICATION_CERTIFICATE_PEM:
+        required: false
+      APPLE_APPLICATION_KEY_PEM:
+        required: false
+      APPLE_APPLICATION_IDENTITY:
+        required: false
+      APPLE_KEYCHAIN_PASSWORD:
+        required: false
+      APPLE_NOTARY_KEY_ID:
+        required: false
+      APPLE_NOTARY_ISSUER_ID:
+        required: false
+      APPLE_NOTARY_KEY:
+        required: false
+
+permissions: {}
+
+env:
+  CARGO_TERM_COLOR: always
+  VERSION: ${{ inputs.version }}
+
+defaults:
+  run:
+    # Names bash so that pipefail is set.
+    shell: bash
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.arch }})
+    # Native runners: aws-lc-sys compiles C, and each package is installed in a
+    # container of its own architecture.
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            nfpm-asset: Linux_x86_64
+            nfpm-sha256: 494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            nfpm-asset: Linux_arm64
+            nfpm-sha256: c8fbda66464c76d0dff238ac6edbca5d818c14b333a10611f7dd9a492b7cefde
+    env:
+      ARCH: ${{ matrix.arch }}
+      TARGET: ${{ matrix.target }}
+      NFPM_VERSION: 2.49.2
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the static binaries
+        run: |
+          docker buildx build --file Dockerfile.build --build-arg "TARGET=${TARGET}" --output staging .
+          for binary in iam-analyzer iam-analyzer-proxy; do
+            "staging/${binary}" --version
+            if grep -q INTERP <<< "$(readelf --program-headers "staging/${binary}")"; then
+              echo "::error::${binary} is not statically linked"
+              exit 1
+            fi
+          done
+
+      - name: Create the archives
+        run: |
+          mkdir -p dist
+          mtime="@$(git log -1 --format=%ct)"
+          for binary in iam-analyzer iam-analyzer-proxy; do
+            tar --sort=name --mtime="${mtime}" --owner=0 --group=0 --numeric-owner \
+              -czf "dist/${binary}-${VERSION}-${TARGET}.tar.gz" \
+              -C staging "${binary}" -C .. LICENSE
+          done
+
+      - name: Generate the shell completions
+        run: |
+          mkdir -p staging/completions
+          staging/iam-analyzer --completions bash > staging/completions/iam-analyzer.bash
+          staging/iam-analyzer --completions zsh > staging/completions/_iam-analyzer
+          staging/iam-analyzer --completions fish > staging/completions/iam-analyzer.fish
+
+      - name: Install nfpm
+        env:
+          NFPM_ASSET: ${{ matrix.nfpm-asset }}
+          NFPM_SHA256: ${{ matrix.nfpm-sha256 }}
+        run: |
+          tarball="nfpm_${NFPM_VERSION}_${NFPM_ASSET}.tar.gz"
+          curl -fsSL -o "${RUNNER_TEMP}/${tarball}" \
+            "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/${tarball}"
+          echo "${NFPM_SHA256}  ${RUNNER_TEMP}/${tarball}" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/nfpm"
+          tar -xzf "${RUNNER_TEMP}/${tarball}" -C "${RUNNER_TEMP}/nfpm" nfpm
+          echo "${RUNNER_TEMP}/nfpm" >> "$GITHUB_PATH"
+
+      - name: Stage the signing key
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          if [[ -z "${GPG_PRIVATE_KEY}" ]]; then
+            if [[ "${REF_TYPE}" = "tag" ]]; then
+              echo "::error title=Missing signing key::GPG_PRIVATE_KEY is not set, and packages.smoketurner.com needs signed RPMs."
+              exit 1
+            fi
+            echo "::warning title=Unsigned RPMs::GPG_PRIVATE_KEY is not set, so this dry run's RPMs are unsigned."
+            exit 0
+          fi
+          umask 077
+          printf '%s\n' "${GPG_PRIVATE_KEY}" > "${RUNNER_TEMP}/signing-key.asc"
+          echo "GPG_KEY_FILE=${RUNNER_TEMP}/signing-key.asc" >> "$GITHUB_ENV"
+
+      - name: Build the packages
+        env:
+          NFPM_RPM_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          for package in iam-analyzer iam-analyzer-proxy; do
+            for format in deb rpm; do
+              nfpm package --config "packaging/${package}.yaml" --packager "${format}" --target dist/
+            done
+          done
+
+      - name: Verify the RPM signatures
+        if: env.GPG_KEY_FILE != ''
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq rpm
+          gpg --batch --import "${GPG_KEY_FILE}"
+          gpg --batch --armor --export > "${RUNNER_TEMP}/signing-key.pub.asc"
+          db="$(mktemp -d)"
+          rpm --dbpath "${db}" --initdb
+          rpmkeys --dbpath "${db}" --import "${RUNNER_TEMP}/signing-key.pub.asc"
+          for rpm in dist/*.rpm; do
+            # An unsigned RPM also passes --checksig, reporting only "digests OK".
+            result="$(rpmkeys --dbpath "${db}" --checksig "${rpm}")"
+            echo "${result}"
+            grep -q 'signatures OK' <<< "${result}"
+          done
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/signing-key.asc"
+
+      - name: Install each package in a clean container
+        run: |
+          for package in dist/*.deb dist/*.rpm; do
+            packaging/test-install.sh "${package}"
+          done
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release-linux-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 5
+
+      - name: Attest build provenance
+        uses: actions/attest@v4.2.2
+        with:
+          subject-path: dist/*
+
+  macos:
+    name: macOS (arm64)
+    runs-on: macos-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      TARGET: aarch64-apple-darwin
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the signing credentials
+        id: signing
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          APPLE_APPLICATION_CERTIFICATE_PEM: ${{ secrets.APPLE_APPLICATION_CERTIFICATE_PEM }}
+          APPLE_APPLICATION_KEY_PEM: ${{ secrets.APPLE_APPLICATION_KEY_PEM }}
+          APPLE_APPLICATION_IDENTITY: ${{ secrets.APPLE_APPLICATION_IDENTITY }}
+          APPLE_KEYCHAIN_PASSWORD: ${{ secrets.APPLE_KEYCHAIN_PASSWORD }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+        run: |
+          missing=()
+          for name in APPLE_APPLICATION_CERTIFICATE_PEM APPLE_APPLICATION_KEY_PEM \
+            APPLE_APPLICATION_IDENTITY APPLE_KEYCHAIN_PASSWORD APPLE_NOTARY_KEY_ID \
+            APPLE_NOTARY_ISSUER_ID APPLE_NOTARY_KEY; do
+            if [[ -z "${!name}" ]]; then
+              missing+=("${name}")
+            fi
+          done
+          if [[ "${#missing[@]}" -eq 0 ]]; then
+            echo "sign=true" >> "$GITHUB_OUTPUT"
+          elif [ "${REF_TYPE}" = "tag" ]; then
+            echo "::error title=Missing signing credentials::not set: ${missing[*]}"
+            exit 1
+          else
+            echo "::warning title=Unsigned macOS binaries::not set: ${missing[*]}"
+          fi
+
+      - name: Build
+        run: |
+          rustup show
+          cargo build --release --locked --target "${TARGET}" --package iam-analyzer --package iam-analyzer-proxy
+          mkdir -p staging dist
+          cp "target/${TARGET}/release/iam-analyzer" "target/${TARGET}/release/iam-analyzer-proxy" staging/
+
+      # macOS has no static executables, so the equivalent of the Linux musl
+      # build is a binary that loads only libraries that ship with macOS.
+      - name: Check that only system libraries are linked
+        run: |
+          for binary in iam-analyzer iam-analyzer-proxy; do
+            otool -L "staging/${binary}"
+            if otool -L "staging/${binary}" | tail -n +2 | grep -vE '^[[:space:]]+(/usr/lib|/System/Library)/'; then
+              echo "::error::${binary} links a library that does not ship with macOS"
+              exit 1
+            fi
+          done
+
+      - name: Import the Developer ID certificate
+        if: steps.signing.outputs.sign == 'true'
+        env:
+          APPLE_APPLICATION_CERTIFICATE_PEM: ${{ secrets.APPLE_APPLICATION_CERTIFICATE_PEM }}
+          APPLE_APPLICATION_KEY_PEM: ${{ secrets.APPLE_APPLICATION_KEY_PEM }}
+          APPLE_KEYCHAIN_PASSWORD: ${{ secrets.APPLE_KEYCHAIN_PASSWORD }}
+          # https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer, valid to 2031-09-17.
+          INTERMEDIATE_SHA256: f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a
+        run: |
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf "${work}"' EXIT
+          security create-keychain -p "${APPLE_KEYCHAIN_PASSWORD}" build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p "${APPLE_KEYCHAIN_PASSWORD}" build.keychain
+          curl -fsSL -o "${work}/DeveloperIDG2CA.cer" \
+            https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+          echo "${INTERMEDIATE_SHA256}  ${work}/DeveloperIDG2CA.cer" | shasum -a 256 -c -
+          security import "${work}/DeveloperIDG2CA.cer" -k build.keychain
+          printf '%s\n' "${APPLE_APPLICATION_CERTIFICATE_PEM}" > "${work}/application.crt"
+          printf '%s\n' "${APPLE_APPLICATION_KEY_PEM}" > "${work}/application.key"
+          /usr/bin/openssl pkcs12 -export -inkey "${work}/application.key" -in "${work}/application.crt" \
+            -out "${work}/application.p12" -passout env:APPLE_KEYCHAIN_PASSWORD
+          security import "${work}/application.p12" -k build.keychain \
+            -P "${APPLE_KEYCHAIN_PASSWORD}" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "${APPLE_KEYCHAIN_PASSWORD}" build.keychain > /dev/null
+
+      - name: Sign and notarize
+        if: steps.signing.outputs.sign == 'true'
+        env:
+          APPLE_APPLICATION_IDENTITY: ${{ secrets.APPLE_APPLICATION_IDENTITY }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+        run: |
+          for binary in iam-analyzer iam-analyzer-proxy; do
+            codesign --force --sign "${APPLE_APPLICATION_IDENTITY}" --options runtime --timestamp \
+              "staging/${binary}"
+            codesign --verify --strict --verbose=2 "staging/${binary}"
+          done
+          key="${RUNNER_TEMP}/notary.p8"
+          trap 'rm -f "${key}"' EXIT
+          (umask 077 && printf '%s\n' "${APPLE_NOTARY_KEY}" > "${key}")
+          # A bare binary cannot be stapled: Gatekeeper looks its ticket up online.
+          ditto -c -k staging "${RUNNER_TEMP}/notarize.zip"
+          # notarytool exits 0 for a submission Apple rejected, so read the status.
+          xcrun notarytool submit "${RUNNER_TEMP}/notarize.zip" --wait --output-format json \
+            --key "${key}" --key-id "${APPLE_NOTARY_KEY_ID}" --issuer "${APPLE_NOTARY_ISSUER_ID}" \
+            | tee "${RUNNER_TEMP}/notarize.json"
+          jq -e '.status == "Accepted"' "${RUNNER_TEMP}/notarize.json"
+
+      - name: Create the archives
+        run: |
+          for binary in iam-analyzer iam-analyzer-proxy; do
+            "staging/${binary}" --version
+            tar -czf "dist/${binary}-${VERSION}-${TARGET}.tar.gz" -C staging "${binary}" -C .. LICENSE
+          done
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release-macos-arm64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 5
+
+      - name: Attest build provenance
+        uses: actions/attest@v4.2.2
+        with:
+          subject-path: dist/*
+
+      - name: Delete the keychain
+        if: always() && steps.signing.outputs.sign == 'true'
+        run: security delete-keychain build.keychain || true
