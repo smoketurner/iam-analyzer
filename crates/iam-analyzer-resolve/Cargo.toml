@@ -4,6 +4,7 @@ description = "Resolve AWS wire requests to IAM actions, resource ARNs and condi
 keywords = ["aws", "iam", "policy", "security"]
 categories = ["authentication"]
 readme = "README.md"
+publish.workspace = true
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

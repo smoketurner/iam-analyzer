@@ -4,6 +4,7 @@ description = "HTTP proxy that enforces IAM policies on requests to an AWS-compa
 keywords = ["aws", "iam", "policy", "security", "proxy"]
 categories = ["command-line-utilities", "authentication"]
 readme = "README.md"
+publish.workspace = true
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

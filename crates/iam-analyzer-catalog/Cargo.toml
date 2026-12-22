@@ -1,7 +1,7 @@
 [package]
 name = "iam-analyzer-catalog"
 description = "Generates the catalog of AWS operations that iam-analyzer-resolve resolves requests from"
-publish = false
+publish.workspace = true
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

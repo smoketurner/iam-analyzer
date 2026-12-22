@@ -154,7 +154,7 @@ To build the static musl Linux binaries on Linux or macOS, with Docker (use `x86
 docker build -f Dockerfile.build --build-arg TARGET=aarch64-unknown-linux-musl --output staging .
 ```
 
-To release, set the three `2026.12.1`-style versions in `Cargo.toml` to the next `YYYY.M.N`, merge that, and push the tag `vYYYY.M.N` from the merged commit. Running the Release workflow by hand on a branch builds and tests every package and publishes nothing.
+To release, set `version` under `[workspace.package]` in `Cargo.toml` to the next `YYYY.M.N`, run `cargo check` to update `Cargo.lock`, merge that, and push the tag `vYYYY.M.N` from the merged commit. Running the Release workflow by hand on a branch builds and tests every package and publishes nothing.
 
 [CLAUDE.md](CLAUDE.md) describes the architecture and the rule that every IAM behavior needs an AWS source.
 
