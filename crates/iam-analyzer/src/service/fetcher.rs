@@ -50,7 +50,7 @@ impl ServiceFetcher {
     }
 
     /// Fetch a specific service definition by name.
-    pub fn fetch_service(&self, service_name: &str) -> Result<ServiceDefinition> {
+    pub(crate) fn fetch_service(&self, service_name: &str) -> Result<ServiceDefinition> {
         let url = format!(
             "{}/v1/{}/{}.json",
             SERVICE_REFERENCE_BASE_URL,

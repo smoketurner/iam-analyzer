@@ -4,13 +4,12 @@
 //! These are the formats the `iam-analyzer` CLI reads. They live in the
 //! library so other tools can load the same files.
 
-pub mod context_files;
-pub mod organization;
-pub mod policy_loader;
+mod context_files;
+mod organization;
+mod policy_loader;
 
 pub use context_files::{
-    ContextFile, NetworkContext, PrincipalContextFile, RequestContext, RequestContextFile,
-    ResourceContextFile, SessionContext,
+    ContextFile, PrincipalContextFile, RequestContextFile, ResourceContextFile,
 };
-pub use organization::{HierarchyConfig, OrganizationConfig, OuConfig};
+pub use organization::OrganizationConfig;
 pub use policy_loader::{HierarchyKind, LoadEvent, PolicyLoader};

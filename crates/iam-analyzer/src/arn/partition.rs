@@ -44,7 +44,7 @@ pub enum Partition {
 
 impl Partition {
     /// Every known partition.
-    pub const ALL: [Partition; 8] = [
+    pub(crate) const ALL: [Partition; 8] = [
         Partition::Aws,
         Partition::AwsCn,
         Partition::AwsUsGov,
@@ -101,7 +101,7 @@ impl Partition {
     /// `us-isob-*` Regions
     /// (<https://github.com/aws/aws-cdk/blob/main/packages/aws-cdk-lib/region-info/lib/default.ts>).
     /// It has no such handling for `aws-iso-e` or `aws-iso-f`.
-    pub fn service_principal_domains(self) -> &'static [&'static str] {
+    pub(crate) fn service_principal_domains(self) -> &'static [&'static str] {
         match self {
             Partition::Aws
             | Partition::AwsUsGov
@@ -124,7 +124,7 @@ impl Partition {
     }
 
     /// True if `name` is a service principal name in any partition.
-    pub fn is_service_principal(name: &str) -> bool {
+    pub(crate) fn is_service_principal(name: &str) -> bool {
         Self::ALL.into_iter().any(|p| p.has_service_principal(name))
     }
 }

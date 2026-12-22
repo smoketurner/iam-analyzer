@@ -29,7 +29,7 @@
 use super::condition_eval::PolicyValue;
 use super::context::RequestContext;
 use super::principal::PrincipalArn;
-use crate::arn::pattern::Glob;
+use crate::arn::Glob;
 
 /// One piece of a policy string, as split by [`Segment::parse`].
 #[derive(Debug, PartialEq, Eq)]
@@ -40,7 +40,6 @@ enum Segment<'a> {
     Variable {
         name: &'a str,
         default: Option<&'a str>,
-        raw: &'a str,
     },
 }
 
@@ -56,8 +55,8 @@ enum Resolved<'a> {
     /// `variable-default-has-wildcard` cases in `crates/iam-analyzer-conformance`.
     /// Otherwise a principal tagged `team=*` would match every team's resources.
     Literal(std::borrow::Cow<'a, str>),
-    /// A variable with no value and no default, kept as written.
-    Unresolved(&'a str),
+    /// A variable with no value and no default.
+    Unresolved,
 }
 
 impl<'a> Segment<'a> {
@@ -68,12 +67,12 @@ impl<'a> Segment<'a> {
     fn parse(input: &'a str) -> Vec<Self> {
         let mut segments = Vec::new();
         let mut rest = input;
-        while let Some((text, raw, body, after)) = Self::split_variable(rest) {
+        while let Some((text, body, after)) = Self::split_variable(rest) {
             if !text.is_empty() {
                 segments.push(Segment::Text(text));
             }
             let (name, default) = Self::split_default(body);
-            segments.push(Segment::Variable { name, default, raw });
+            segments.push(Segment::Variable { name, default });
             rest = after;
         }
         if !rest.is_empty() {
@@ -82,15 +81,14 @@ impl<'a> Segment<'a> {
         segments
     }
 
-    /// Split at the first variable: the text before it, the variable as written,
-    /// its body, and the text after it.
-    fn split_variable(input: &'a str) -> Option<(&'a str, &'a str, &'a str, &'a str)> {
+    /// Split at the first variable: the text before it, its body, and the text
+    /// after it.
+    fn split_variable(input: &'a str) -> Option<(&'a str, &'a str, &'a str)> {
         let (text, variable) = input.split_at_checked(input.find("${")?)?;
         let body = variable.strip_prefix("${")?;
         let body = body.get(..Self::find_variable_end(body)?)?;
-        let raw_len = body.len().checked_add("${}".len())?;
-        let (raw, after) = variable.split_at_checked(raw_len)?;
-        Some((text, raw, body, after))
+        let after = variable.get(body.len().checked_add("${}".len())?..)?;
+        Some((text, body, after))
     }
 
     /// Find the `}` that closes a variable body, skipping over a quoted default.
@@ -132,7 +130,7 @@ impl<'a> Resolved<'a> {
             .into_iter()
             .map(|segment| match segment {
                 Segment::Text(text) => Resolved::Pattern(text),
-                Segment::Variable { name, default, raw } => match name {
+                Segment::Variable { name, default } => match name {
                     "*" => Resolved::Literal("*".into()),
                     "?" => Resolved::Literal("?".into()),
                     "$" => Resolved::Literal("$".into()),
@@ -140,7 +138,7 @@ impl<'a> Resolved<'a> {
                         Some(value) => Resolved::Literal(value.into()),
                         None => match default {
                             Some(default) => Resolved::Literal(default.into()),
-                            None => Resolved::Unresolved(raw),
+                            None => Resolved::Unresolved,
                         },
                     },
                 },
@@ -150,45 +148,6 @@ impl<'a> Resolved<'a> {
 }
 
 impl RequestContext {
-    /// Resolve policy variables in a string.
-    ///
-    /// The special variables `${*}`, `${?}` and `${$}` become `*`, `?` and `$`.
-    /// Variables whose key has no value use their default if one is given, and
-    /// are otherwise kept as written.
-    ///
-    /// This is for display. To evaluate a policy string, use
-    /// [`PolicyValue::resolve`], which keeps substituted values literal in
-    /// patterns and reports variables with no value.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use iam_analyzer::RequestContext;
-    ///
-    /// let ctx = RequestContext::builder()
-    ///     .action("s3:GetObject")
-    ///     .resource("arn:aws:s3:::bucket/key")
-    ///     .principal_account("123456789012")
-    ///     .build()
-    ///     .unwrap();
-    ///
-    /// let resolved = ctx.resolve_variables("arn:aws:s3:::bucket-${aws:PrincipalAccount}/*");
-    /// assert_eq!(resolved, "arn:aws:s3:::bucket-123456789012/*");
-    ///
-    /// let resolved = ctx.resolve_variables("${aws:PrincipalTag/team, 'company-wide'}");
-    /// assert_eq!(resolved, "company-wide");
-    /// ```
-    pub fn resolve_variables(&self, input: &str) -> String {
-        let mut result = String::with_capacity(input.len());
-        for resolved in Resolved::segments(input, self) {
-            match resolved {
-                Resolved::Literal(text) => result.push_str(&text),
-                Resolved::Pattern(text) | Resolved::Unresolved(text) => result.push_str(text),
-            }
-        }
-        result
-    }
-
     /// Resolve a single variable name to its value.
     ///
     /// Uses the unified context bags lookup. All condition values are stored in
@@ -237,27 +196,7 @@ impl PolicyValue {
     /// as a [`Glob`] for patterns (`Resource`, `StringLike`, `ArnLike`), in which
     /// a `*` or `?` from `${*}`, `${?}` or the value of a variable matches only
     /// itself.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use iam_analyzer::eval::PolicyValue;
-    /// use iam_analyzer::RequestContext;
-    ///
-    /// let ctx = RequestContext::builder()
-    ///     .action("s3:GetObject")
-    ///     .resource("arn:aws:s3:::bucket/key")
-    ///     .build()
-    ///     .unwrap();
-    ///
-    /// let value = PolicyValue::resolve("reports/${*}", &ctx).unwrap();
-    /// assert_eq!(value.text(), "reports/*");
-    /// assert!(value.glob().matches("reports/*"));
-    /// assert!(!value.glob().matches("reports/2026"));
-    ///
-    /// assert!(PolicyValue::resolve("${aws:PrincipalTag/team}", &ctx).is_none());
-    /// ```
-    pub fn resolve(input: &str, context: &RequestContext) -> Option<PolicyValue> {
+    pub(crate) fn resolve(input: &str, context: &RequestContext) -> Option<PolicyValue> {
         let mut text = String::with_capacity(input.len());
         let mut glob = Glob::default();
         for resolved in Resolved::segments(input, context) {
@@ -270,7 +209,7 @@ impl PolicyValue {
                     text.push_str(&value);
                     glob.push_literal(&value);
                 }
-                Resolved::Unresolved(_) => return None,
+                Resolved::Unresolved => return None,
             }
         }
         Some(PolicyValue::with_glob(text, glob))
@@ -280,6 +219,19 @@ impl PolicyValue {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn escaped_wildcard_is_literal_in_the_pattern() {
+        let value = PolicyValue::resolve("reports/${*}", &make_context()).unwrap();
+        assert_eq!(value.text(), "reports/*");
+        assert!(value.glob().matches("reports/*"));
+        assert!(!value.glob().matches("reports/2026"));
+    }
+
+    /// The text `input` stands for, or `None` if a variable has no value.
+    fn resolved(ctx: &RequestContext, input: &str) -> Option<String> {
+        PolicyValue::resolve(input, ctx).map(|value| value.text().to_string())
+    }
 
     fn make_context() -> RequestContext {
         RequestContext::builder()
@@ -299,108 +251,118 @@ mod tests {
     #[test]
     fn test_no_variables() {
         let ctx = make_context();
-        let result = ctx.resolve_variables("arn:aws:s3:::my-bucket/*");
-        assert_eq!(result, "arn:aws:s3:::my-bucket/*");
+        let result = resolved(&ctx, "arn:aws:s3:::my-bucket/*");
+        assert_eq!(result.as_deref(), Some("arn:aws:s3:::my-bucket/*"));
     }
 
     #[test]
     fn test_principal_account() {
         let ctx = make_context();
-        let result = ctx.resolve_variables("arn:aws:s3:::bucket-${aws:PrincipalAccount}/*");
-        assert_eq!(result, "arn:aws:s3:::bucket-123456789012/*");
+        let result = resolved(&ctx, "arn:aws:s3:::bucket-${aws:PrincipalAccount}/*");
+        assert_eq!(
+            result.as_deref(),
+            Some("arn:aws:s3:::bucket-123456789012/*")
+        );
     }
 
     #[test]
     fn test_principal_arn() {
         let ctx = make_context();
-        let result = ctx.resolve_variables("${aws:PrincipalArn}");
-        assert_eq!(result, "arn:aws:iam::123456789012:user/johndoe");
+        let result = resolved(&ctx, "${aws:PrincipalArn}");
+        assert_eq!(
+            result.as_deref(),
+            Some("arn:aws:iam::123456789012:user/johndoe")
+        );
     }
 
     #[test]
     fn test_username() {
         let ctx = make_context();
-        let result = ctx.resolve_variables("users/${aws:username}/*");
-        assert_eq!(result, "users/johndoe/*");
+        let result = resolved(&ctx, "users/${aws:username}/*");
+        assert_eq!(result.as_deref(), Some("users/johndoe/*"));
     }
 
     #[test]
     fn test_source_ip() {
         let ctx = make_context();
-        let result = ctx.resolve_variables("${aws:SourceIp}");
-        assert_eq!(result, "192.168.1.100");
+        let result = resolved(&ctx, "${aws:SourceIp}");
+        assert_eq!(result.as_deref(), Some("192.168.1.100"));
     }
 
     #[test]
     fn test_secure_transport() {
         let ctx = make_context();
-        let result = ctx.resolve_variables("${aws:SecureTransport}");
-        assert_eq!(result, "true");
+        let result = resolved(&ctx, "${aws:SecureTransport}");
+        assert_eq!(result.as_deref(), Some("true"));
     }
 
     #[test]
     fn test_principal_tag() {
         let ctx = make_context();
-        let result = ctx.resolve_variables("${aws:PrincipalTag/Department}");
-        assert_eq!(result, "Engineering");
+        let result = resolved(&ctx, "${aws:PrincipalTag/Department}");
+        assert_eq!(result.as_deref(), Some("Engineering"));
     }
 
     #[test]
     fn test_resource_tag() {
         let ctx = make_context();
-        let result = ctx.resolve_variables("${aws:ResourceTag/Environment}");
-        assert_eq!(result, "Production");
+        let result = resolved(&ctx, "${aws:ResourceTag/Environment}");
+        assert_eq!(result.as_deref(), Some("Production"));
     }
 
     #[test]
     fn test_request_tag() {
         let ctx = make_context();
-        let result = ctx.resolve_variables("${aws:RequestTag/CostCenter}");
-        assert_eq!(result, "12345");
+        let result = resolved(&ctx, "${aws:RequestTag/CostCenter}");
+        assert_eq!(result.as_deref(), Some("12345"));
     }
 
     #[test]
     fn test_multiple_variables() {
         let ctx = make_context();
-        let result = ctx.resolve_variables(
+        let result = resolved(
+            &ctx,
             "arn:aws:s3:::${aws:PrincipalAccount}-${aws:PrincipalTag/Department}/*",
         );
-        assert_eq!(result, "arn:aws:s3:::123456789012-Engineering/*");
+        assert_eq!(
+            result.as_deref(),
+            Some("arn:aws:s3:::123456789012-Engineering/*")
+        );
     }
 
     #[test]
     fn test_unknown_variable() {
         let ctx = make_context();
-        let result = ctx.resolve_variables("${unknown:variable}");
-        // Unknown variables are kept as-is
-        assert_eq!(result, "${unknown:variable}");
+        let result = resolved(&ctx, "${unknown:variable}");
+        // Unknown variables have no value
+        assert_eq!(result, None);
     }
 
     #[test]
     fn test_partial_variable_syntax() {
         let ctx = make_context();
         // Unclosed variable
-        let result = ctx.resolve_variables("test-${aws:PrincipalAccount");
-        assert_eq!(result, "test-${aws:PrincipalAccount");
+        let result = resolved(&ctx, "test-${aws:PrincipalAccount");
+        assert_eq!(result.as_deref(), Some("test-${aws:PrincipalAccount"));
 
         // Just dollar sign
-        let result = ctx.resolve_variables("test$value");
-        assert_eq!(result, "test$value");
+        let result = resolved(&ctx, "test$value");
+        assert_eq!(result.as_deref(), Some("test$value"));
     }
 
     #[test]
     fn test_case_insensitive() {
         let ctx = make_context();
         // Variables should be case-insensitive
-        let result = ctx.resolve_variables("${AWS:PRINCIPALACCOUNT}");
-        assert_eq!(result, "123456789012");
+        let result = resolved(&ctx, "${AWS:PRINCIPALACCOUNT}");
+        assert_eq!(result.as_deref(), Some("123456789012"));
     }
 
     #[test]
     fn test_empty_string() {
         let ctx = make_context();
-        let result = ctx.resolve_variables("");
-        assert_eq!(result, "");
+        let result = resolved(&ctx, "");
+        assert_eq!(result.as_deref(), Some(""));
     }
 
     #[test]
@@ -413,9 +375,9 @@ mod tests {
             .build()
             .unwrap();
 
-        let result = ctx.resolve_variables("${aws:username}");
-        // Username can't be extracted from role ARN, so variable is preserved
-        assert_eq!(result, "${aws:username}");
+        let result = resolved(&ctx, "${aws:username}");
+        // Username can't be extracted from role ARN, so the variable has no value
+        assert_eq!(result, None);
     }
 
     #[test]
@@ -428,8 +390,8 @@ mod tests {
             .build()
             .unwrap();
 
-        let result = ctx.resolve_variables("${aws:username}");
-        assert_eq!(result, "${aws:username}");
+        let result = resolved(&ctx, "${aws:username}");
+        assert_eq!(result, None);
     }
 
     #[test]
@@ -442,8 +404,8 @@ mod tests {
             .build()
             .unwrap();
 
-        let result = ctx.resolve_variables("${aws:username}");
-        assert_eq!(result, "${aws:username}");
+        let result = resolved(&ctx, "${aws:username}");
+        assert_eq!(result, None);
     }
 
     #[test]
@@ -455,8 +417,8 @@ mod tests {
             .build()
             .unwrap();
 
-        let result = ctx.resolve_variables("${aws:username}");
-        assert_eq!(result, "johndoe");
+        let result = resolved(&ctx, "${aws:username}");
+        assert_eq!(result.as_deref(), Some("johndoe"));
     }
 
     #[test]
@@ -468,8 +430,8 @@ mod tests {
             .build()
             .unwrap();
 
-        let result = ctx.resolve_variables("${aws:username}");
-        assert_eq!(result, "johndoe");
+        let result = resolved(&ctx, "${aws:username}");
+        assert_eq!(result.as_deref(), Some("johndoe"));
     }
 
     #[test]
@@ -481,8 +443,8 @@ mod tests {
             .build()
             .unwrap();
 
-        let result = ctx.resolve_variables("${aws:username}");
-        assert_eq!(result, "alice");
+        let result = resolved(&ctx, "${aws:username}");
+        assert_eq!(result.as_deref(), Some("alice"));
     }
 
     #[test]
@@ -490,24 +452,27 @@ mod tests {
         // AWS: "Key names are not case sensitive in policy conditions", so
         // aws:PrincipalTag/department matches a tag named Department.
         let ctx = make_context();
-        let result = ctx.resolve_variables("${aws:PrincipalTag/department}");
-        assert_eq!(result, "Engineering");
+        let result = resolved(&ctx, "${aws:PrincipalTag/department}");
+        assert_eq!(result.as_deref(), Some("Engineering"));
 
-        let result = ctx.resolve_variables("${AWS:PRINCIPALTAG/Department}");
-        assert_eq!(result, "Engineering");
+        let result = resolved(&ctx, "${AWS:PRINCIPALTAG/Department}");
+        assert_eq!(result.as_deref(), Some("Engineering"));
     }
 
     #[test]
     fn test_special_characters() {
         let ctx = make_context();
-        assert_eq!(ctx.resolve_variables("${*}"), "*");
-        assert_eq!(ctx.resolve_variables("${?}"), "?");
-        assert_eq!(ctx.resolve_variables("${$}"), "$");
-        assert_eq!(ctx.resolve_variables("a${*}b${?}c${$}d"), "a*b?c$d");
+        assert_eq!(resolved(&ctx, "${*}").as_deref(), Some("*"));
+        assert_eq!(resolved(&ctx, "${?}").as_deref(), Some("?"));
+        assert_eq!(resolved(&ctx, "${$}").as_deref(), Some("$"));
+        assert_eq!(
+            resolved(&ctx, "a${*}b${?}c${$}d").as_deref(),
+            Some("a*b?c$d")
+        );
         // ${$} followed by braces yields literal text, not a variable
         assert_eq!(
-            ctx.resolve_variables("${$}{aws:username}"),
-            "${aws:username}"
+            resolved(&ctx, "${$}{aws:username}").as_deref(),
+            Some("${aws:username}")
         );
     }
 
@@ -539,8 +504,8 @@ mod tests {
     fn test_default_used_when_unresolved() {
         let ctx = make_context();
         assert_eq!(
-            ctx.resolve_variables("bucket-${aws:PrincipalTag/team, 'company-wide'}"),
-            "bucket-company-wide"
+            resolved(&ctx, "bucket-${aws:PrincipalTag/team, 'company-wide'}").as_deref(),
+            Some("bucket-company-wide")
         );
     }
 
@@ -548,8 +513,8 @@ mod tests {
     fn test_default_ignored_when_resolved() {
         let ctx = make_context();
         assert_eq!(
-            ctx.resolve_variables("${aws:PrincipalTag/Department, 'none'}"),
-            "Engineering"
+            resolved(&ctx, "${aws:PrincipalTag/Department, 'none'}").as_deref(),
+            Some("Engineering")
         );
     }
 
@@ -557,14 +522,17 @@ mod tests {
     fn test_default_spacing_and_empty() {
         let ctx = make_context();
         // AWS documents ", " as the separator; other spacing is tolerated
-        assert_eq!(ctx.resolve_variables("${aws:PrincipalTag/team,'x'}"), "x");
         assert_eq!(
-            ctx.resolve_variables("${aws:PrincipalTag/team ,  'x'}"),
-            "x"
+            resolved(&ctx, "${aws:PrincipalTag/team,'x'}").as_deref(),
+            Some("x")
         );
         assert_eq!(
-            ctx.resolve_variables("a${aws:PrincipalTag/team, ''}b"),
-            "ab"
+            resolved(&ctx, "${aws:PrincipalTag/team ,  'x'}").as_deref(),
+            Some("x")
+        );
+        assert_eq!(
+            resolved(&ctx, "a${aws:PrincipalTag/team, ''}b").as_deref(),
+            Some("ab")
         );
     }
 
@@ -573,8 +541,8 @@ mod tests {
         let ctx = make_context();
         // A '}' or ',' inside the quoted default does not end the variable
         assert_eq!(
-            ctx.resolve_variables("${aws:PrincipalTag/team, 'a}b,c'}-end"),
-            "a}b,c-end"
+            resolved(&ctx, "${aws:PrincipalTag/team, 'a}b,c'}-end").as_deref(),
+            Some("a}b,c-end")
         );
     }
 
@@ -591,8 +559,8 @@ mod tests {
         let ctx = make_context();
         // Without quotes there is no default; the variable stays unresolved
         assert_eq!(
-            ctx.resolve_variables("${aws:PrincipalTag/team, company-wide}"),
-            "${aws:PrincipalTag/team, company-wide}"
+            resolved(&ctx, "${aws:PrincipalTag/team, company-wide}"),
+            None
         );
     }
 

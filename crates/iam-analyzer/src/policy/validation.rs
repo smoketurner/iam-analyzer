@@ -8,26 +8,28 @@ use std::net::IpAddr;
 
 use ipnet::IpNet;
 
-use super::ast::{BaseOperator, ConditionOperator, Policy, PrincipalBlock, Statement};
+use super::ast::{
+    BaseOperator, ConditionOperator, Policy, PrincipalBlock, PrincipalKind, Statement,
+};
 use crate::arn::Partition;
 use crate::error::{Error, Result};
-use crate::eval::ConditionEvaluator;
+use crate::eval::{Operand, Timestamp};
 use crate::service::{ActionName, ServiceLoader};
 
 /// A validation warning or error.
 #[derive(Debug, Clone)]
 pub struct ValidationIssue {
     /// The severity of the issue.
-    pub severity: Severity,
+    pub(crate) severity: Severity,
     /// The statement ID or index where the issue was found.
-    pub location: String,
+    pub(crate) location: String,
     /// Description of the issue.
     pub message: String,
 }
 
 /// Severity levels for validation issues.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Severity {
+pub(crate) enum Severity {
     /// An error that will prevent the policy from working correctly.
     Error,
     /// A warning about potential issues or deprecated features.
@@ -387,7 +389,7 @@ impl StatementContent<'_> {
             let name = name.split(',').next().unwrap_or(name).trim();
             if name.is_empty() {
                 self.error(format!("'{value}' has a policy variable with no name."));
-            } else if Self::is_unknown_global_key(name) {
+            } else if ConditionKey(name).is_unknown_global() {
                 self.warn(format!("'{value}' uses the unknown global key '{name}'."));
             }
             rest = after;
@@ -407,12 +409,14 @@ impl StatementContent<'_> {
             }
             PrincipalBlock::Map(map) => map,
         };
-        for (kind, values) in map {
-            if !["AWS", "Service", "Federated", "CanonicalUser"].contains(&kind.as_str()) {
-                self.warn(format!("Unknown principal type '{kind}'."));
+        for (name, values) in map {
+            // Only the exact spelling is one AWS documents.
+            let kind = PrincipalKind::parse(name).filter(|kind| kind.as_str() == name);
+            if kind.is_none() {
+                self.warn(format!("Unknown principal type '{name}'."));
             }
             for value in values.to_vec() {
-                if kind == "AWS" && value != "*" && value.contains('*') {
+                if kind == Some(PrincipalKind::Aws) && value != "*" && value.contains('*') {
                     self.warn(format!(
                         "Principal '{value}' has a wildcard in an ARN, which IAM Access Analyzer \
                          reports as an error. Use a condition on aws:PrincipalArn."
@@ -439,7 +443,7 @@ impl StatementContent<'_> {
             self.warn(format!(
                 "Condition key '{key}' has no service prefix, such as 'aws:'."
             ));
-        } else if Self::is_unknown_global_key(key) {
+        } else if ConditionKey(key).is_unknown_global() {
             self.warn(format!("Unknown global condition key '{key}'."));
         }
         if parsed.compares_single_value()
@@ -482,7 +486,7 @@ impl StatementContent<'_> {
                 | BaseOperator::DateLessThanEquals
                 | BaseOperator::DateGreaterThan
                 | BaseOperator::DateGreaterThanEquals
-                    if !ConditionEvaluator::is_date(value) =>
+                    if Timestamp::parse(value).is_err() =>
                 {
                     self.error(format!("'{value}' is not a date."));
                 }
@@ -500,113 +504,135 @@ impl StatementContent<'_> {
             }
         }
     }
-
-    /// True for a key that starts with `aws:` and is not one of the global keys.
-    fn is_unknown_global_key(key: &str) -> bool {
-        key.to_ascii_lowercase().starts_with("aws:")
-            && !ServiceValidator::is_global_condition_key(key)
-    }
 }
 
 // =============================================================================
 // Service-aware validation
 // =============================================================================
 
-/// Global condition keys that are valid for all actions. One that ends in `/` is
-/// followed by a name.
-/// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html>
-const GLOBAL_CONDITION_KEYS: &[&str] = &[
-    // Principal keys
-    "aws:PrincipalArn",
-    "aws:PrincipalAccount",
-    "aws:PrincipalOrgID",
-    "aws:PrincipalOrgPaths",
-    "aws:PrincipalTag/",
-    "aws:PrincipalType",
-    "aws:PrincipalIsAWSService",
-    "aws:PrincipalServiceName",
-    "aws:PrincipalServiceNamesList",
-    "aws:userid",
-    "aws:username",
-    // Resource keys
-    "aws:ResourceAccount",
-    "aws:ResourceOrgID",
-    "aws:ResourceOrgPaths",
-    "aws:ResourceTag/",
-    // Network keys
-    "aws:SourceIp",
-    "aws:SourceVpc",
-    "aws:SourceVpcArn",
-    "aws:SourceVpce",
-    "aws:VpcSourceIp",
-    "aws:VpceAccount",
-    "aws:VpceOrgID",
-    "aws:VpceOrgPaths",
-    // Session keys
-    "aws:MultiFactorAuthPresent",
-    "aws:MultiFactorAuthAge",
-    "aws:TokenIssueTime",
-    "aws:SourceIdentity",
-    "aws:FederatedProvider",
-    "aws:AssumedRoot",
-    "aws:ChatbotSourceArn",
-    "aws:Ec2InstanceSourceVpc",
-    "aws:Ec2InstanceSourcePrivateIPv4",
-    // Request keys
-    "aws:RequestTag/",
-    "aws:TagKeys",
-    "aws:CalledVia",
-    "aws:CalledViaFirst",
-    "aws:CalledViaLast",
-    "aws:ViaAWSService",
-    "aws:SourceArn",
-    "aws:SourceAccount",
-    "aws:SourceOrgID",
-    "aws:SourceOrgPaths",
-    "aws:RequestedRegion",
-    "aws:SecureTransport",
-    "aws:CurrentTime",
-    "aws:EpochTime",
-    "aws:referer",
-    "aws:UserAgent",
-    "aws:IsMcpServiceAction",
-    // Known to AWS, but a request context has no builder for them
-    "aws:BackgroundJobResource",
-    "aws:CalledViaAWSMCP",
-    "aws:CodaDelegationArn",
-    "aws:CodaOperator",
-    "aws:CodaOperatorDepartment",
-    "aws:CodaOperatorEntity",
-    "aws:CodaOperatorTeam",
-    "aws:CrossPartitionSourceRegion",
-    "aws:IdentityCenterInstanceArn",
-    "aws:IdentityStoreArn",
-    "aws:OriginIdentity/",
-    "aws:SignInSessionArn",
-    "aws:TransactionContext/",
-    "aws:ViaAWSMCPService",
-    "aws:ViaCustomerDomain",
-    "aws:WorkloadAttestation/",
-];
+/// The name of a condition key, compared without regard to case.
+#[derive(Debug, Clone, Copy)]
+struct ConditionKey<'a>(&'a str);
+
+impl ConditionKey<'_> {
+    /// Global condition keys that are valid for all actions. One that ends in `/` is
+    /// followed by a name.
+    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html>
+    const GLOBAL: &[&str] = &[
+        // Principal keys
+        "aws:PrincipalArn",
+        "aws:PrincipalAccount",
+        "aws:PrincipalOrgID",
+        "aws:PrincipalOrgPaths",
+        "aws:PrincipalTag/",
+        "aws:PrincipalType",
+        "aws:PrincipalIsAWSService",
+        "aws:PrincipalServiceName",
+        "aws:PrincipalServiceNamesList",
+        "aws:userid",
+        "aws:username",
+        // Resource keys
+        "aws:ResourceAccount",
+        "aws:ResourceOrgID",
+        "aws:ResourceOrgPaths",
+        "aws:ResourceTag/",
+        // Network keys
+        "aws:SourceIp",
+        "aws:SourceVpc",
+        "aws:SourceVpcArn",
+        "aws:SourceVpce",
+        "aws:VpcSourceIp",
+        "aws:VpceAccount",
+        "aws:VpceOrgID",
+        "aws:VpceOrgPaths",
+        // Session keys
+        "aws:MultiFactorAuthPresent",
+        "aws:MultiFactorAuthAge",
+        "aws:TokenIssueTime",
+        "aws:SourceIdentity",
+        "aws:FederatedProvider",
+        "aws:AssumedRoot",
+        "aws:ChatbotSourceArn",
+        "aws:Ec2InstanceSourceVpc",
+        "aws:Ec2InstanceSourcePrivateIPv4",
+        // Request keys
+        "aws:RequestTag/",
+        "aws:TagKeys",
+        "aws:CalledVia",
+        "aws:CalledViaFirst",
+        "aws:CalledViaLast",
+        "aws:ViaAWSService",
+        "aws:SourceArn",
+        "aws:SourceAccount",
+        "aws:SourceOrgID",
+        "aws:SourceOrgPaths",
+        "aws:RequestedRegion",
+        "aws:SecureTransport",
+        "aws:CurrentTime",
+        "aws:EpochTime",
+        "aws:referer",
+        "aws:UserAgent",
+        "aws:IsMcpServiceAction",
+        // Known to AWS, but a request context has no builder for them
+        "aws:BackgroundJobResource",
+        "aws:CalledViaAWSMCP",
+        "aws:CodaDelegationArn",
+        "aws:CodaOperator",
+        "aws:CodaOperatorDepartment",
+        "aws:CodaOperatorEntity",
+        "aws:CodaOperatorTeam",
+        "aws:CrossPartitionSourceRegion",
+        "aws:IdentityCenterInstanceArn",
+        "aws:IdentityStoreArn",
+        "aws:OriginIdentity/",
+        "aws:SignInSessionArn",
+        "aws:TransactionContext/",
+        "aws:ViaAWSMCPService",
+        "aws:ViaCustomerDomain",
+        "aws:WorkloadAttestation/",
+    ];
+
+    /// True for a global condition key that AWS documents.
+    fn is_global(self) -> bool {
+        Self::GLOBAL.iter().any(|global| {
+            if global.ends_with('/') {
+                self.starts_with(global)
+            } else {
+                self.0.eq_ignore_ascii_case(global)
+            }
+        })
+    }
+
+    /// True for a key that starts with `aws:` and is not one of the global keys.
+    fn is_unknown_global(self) -> bool {
+        self.starts_with("aws:") && !self.is_global()
+    }
+
+    fn starts_with(self, prefix: &str) -> bool {
+        self.0
+            .get(..prefix.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+    }
+}
 
 /// Result of validating an action against service definitions.
 #[derive(Debug)]
-pub struct ActionValidationResult {
+pub(crate) struct ActionValidationResult {
     /// Whether the action is valid.
-    pub valid: bool,
+    pub(crate) valid: bool,
     /// Error message if invalid.
-    pub error: Option<String>,
+    pub(crate) error: Option<String>,
     /// Suggestion for similar action name.
-    pub suggestion: Option<String>,
+    pub(crate) suggestion: Option<String>,
 }
 
 /// Result of validating a condition key against service definitions.
 #[derive(Debug)]
-pub struct ConditionKeyValidationResult {
+pub(crate) struct ConditionKeyValidationResult {
     /// Whether the condition key is valid.
-    pub valid: bool,
+    pub(crate) valid: bool,
     /// Error message if invalid.
-    pub error: Option<String>,
+    pub(crate) error: Option<String>,
 }
 
 impl ActionValidationResult {
@@ -659,7 +685,7 @@ impl<'a> ServiceValidator<'a> {
     /// Validate an action (e.g., "s3:GetObject") against service definitions.
     ///
     /// Returns `Err` if the service cannot be loaded (network error, etc.).
-    pub fn validate_action(&self, action: &str) -> Result<ActionValidationResult> {
+    pub(crate) fn validate_action(&self, action: &str) -> Result<ActionValidationResult> {
         let name = ActionName::new(action);
 
         // Skip wildcard actions - can't validate patterns like "s3:*"
@@ -692,7 +718,7 @@ impl<'a> ServiceValidator<'a> {
 
     /// Validate a condition key (e.g., "s3:x-amz-acl") against service
     /// definitions for a specific action (e.g., "s3:GetObject").
-    pub fn validate_condition_key(
+    pub(crate) fn validate_condition_key(
         &self,
         key: &str,
         action: &str,
@@ -700,7 +726,7 @@ impl<'a> ServiceValidator<'a> {
         let name = ActionName::new(action);
 
         // Global condition keys are always valid; wildcard actions can't be checked
-        if Self::is_global_condition_key(key) || name.has_wildcard() {
+        if ConditionKey(key).is_global() || name.has_wildcard() {
             return Ok(ConditionKeyValidationResult::valid());
         }
 
@@ -803,23 +829,6 @@ impl<'a> ServiceValidator<'a> {
         } else {
             Err(Error::ValidationFailed(errors))
         }
-    }
-
-    /// Check if a condition key is a global AWS condition key.
-    fn is_global_condition_key(key: &str) -> bool {
-        let key_lower = key.to_lowercase();
-        for global_key in GLOBAL_CONDITION_KEYS {
-            let global_lower = global_key.to_lowercase();
-            if global_lower.ends_with('/') {
-                // Prefix match for tag keys like aws:PrincipalTag/
-                if key_lower.starts_with(&global_lower) {
-                    return true;
-                }
-            } else if key_lower == global_lower {
-                return true;
-            }
-        }
-        false
     }
 
     /// Find a similar action name using simple string distance.

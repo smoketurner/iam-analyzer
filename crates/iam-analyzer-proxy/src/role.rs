@@ -1,7 +1,7 @@
 //! IAM roles a caller can assume.
 //!
 //! A role listed in the configuration is used as listed. Any other role is
-//! read from the upstream's IAM service (see [`crate::IamReader`]).
+//! read from the upstream's IAM service (see `IamReader`).
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -17,7 +17,7 @@ use crate::policy_files::{PolicyFiles, PrincipalFiles};
 
 /// A role: who may assume it and what its sessions may do.
 #[derive(Debug, Clone)]
-pub struct Role {
+pub(crate) struct Role {
     arn: String,
     name: String,
     id: String,
@@ -39,10 +39,10 @@ impl Role {
     /// > to 12 hours.
     ///
     /// <https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html>
-    pub const DEFAULT_SESSION_DURATION: u64 = 3600;
+    pub(crate) const DEFAULT_SESSION_DURATION: u64 = 3600;
 
     /// A role from its parts. `arn` must be an IAM role ARN.
-    pub fn new(
+    pub(crate) fn new(
         arn: &str,
         id: Option<String>,
         max_session_duration: Option<u64>,
@@ -65,7 +65,7 @@ impl Role {
     }
 
     /// Build a role from its configuration, loading its policy files.
-    pub fn load(config: &RoleConfig, base_dir: &Path) -> Result<Self, ProxyError> {
+    pub(crate) fn load(config: &RoleConfig, base_dir: &Path) -> Result<Self, ProxyError> {
         let files = PolicyFiles::new(base_dir);
         let policies = files.principal(PrincipalFiles {
             identity_policies: &config.identity_policies,
@@ -89,7 +89,7 @@ impl Role {
 
     /// The role name in a role ARN: the part after the path.
     /// `arn:aws:iam::123456789012:role/service/app` names the role `app`.
-    pub fn name_of(arn: &str) -> Option<&str> {
+    pub(crate) fn name_of(arn: &str) -> Option<&str> {
         let mut parts = arn.splitn(6, ':');
         let resource = match (parts.next(), parts.nth(1), parts.nth(2)) {
             (Some("arn"), Some("iam"), Some(resource)) => resource,
@@ -109,37 +109,32 @@ impl Role {
     }
 
     /// The role's ARN.
-    pub fn arn(&self) -> &str {
+    pub(crate) fn arn(&self) -> &str {
         &self.arn
     }
 
-    /// The role's name, without its path.
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-
     /// The role's unique ID, the first half of its sessions' `aws:userid`.
-    pub fn id(&self) -> &str {
+    pub(crate) fn id(&self) -> &str {
         &self.id
     }
 
     /// The role's partition and account.
-    pub fn caller(&self) -> &Caller {
+    pub(crate) fn caller(&self) -> &Caller {
         &self.caller
     }
 
     /// The longest session the role allows, in seconds.
-    pub fn max_session_duration(&self) -> u64 {
+    pub(crate) fn max_session_duration(&self) -> u64 {
         self.max_session_duration
     }
 
     /// The trust policy: the role's resource-based policy.
-    pub fn trust_policy(&self) -> &NamedPolicy {
+    pub(crate) fn trust_policy(&self) -> &NamedPolicy {
         &self.trust_policy
     }
 
     /// The policies that apply to the role's sessions.
-    pub fn policies(&self) -> &PolicySet {
+    pub(crate) fn policies(&self) -> &PolicySet {
         &self.policies
     }
 
@@ -151,7 +146,7 @@ impl Role {
     /// > `<Arn>arn:aws:sts::123456789012:assumed-role/demo/TestAR</Arn>`
     ///
     /// <https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html>
-    pub fn session_arn(&self, session_name: &str) -> String {
+    pub(crate) fn session_arn(&self, session_name: &str) -> String {
         format!(
             "arn:{}:sts::{}:assumed-role/{}/{session_name}",
             self.caller.partition(),
@@ -163,13 +158,13 @@ impl Role {
 
 /// The roles listed in the configuration, by ARN.
 #[derive(Debug, Default)]
-pub struct RoleStore {
+pub(crate) struct RoleStore {
     roles: HashMap<String, Arc<Role>>,
 }
 
 impl RoleStore {
     /// Load every role in the configuration.
-    pub fn load(config: &ProxyConfig) -> Result<Self, ProxyError> {
+    pub(crate) fn load(config: &ProxyConfig) -> Result<Self, ProxyError> {
         let mut roles = HashMap::new();
         for role in &config.roles {
             let loaded = Arc::new(Role::load(role, &config.base_dir)?);
@@ -184,18 +179,8 @@ impl RoleStore {
     }
 
     /// The configured role with this ARN.
-    pub fn get(&self, arn: &str) -> Option<Arc<Role>> {
+    pub(crate) fn get(&self, arn: &str) -> Option<Arc<Role>> {
         self.roles.get(arn).cloned()
-    }
-
-    /// Number of configured roles.
-    pub fn len(&self) -> usize {
-        self.roles.len()
-    }
-
-    /// True if no role is configured.
-    pub fn is_empty(&self) -> bool {
-        self.roles.is_empty()
     }
 }
 

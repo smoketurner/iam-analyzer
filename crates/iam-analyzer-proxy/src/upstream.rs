@@ -42,14 +42,9 @@ pub struct Upstream {
 }
 
 impl Upstream {
-    /// An upstream at `base_url`, such as `http://localhost:4566`.
-    pub fn new(base_url: &str) -> Result<Self, ProxyError> {
-        Self::with_ca_bundle(base_url, None)
-    }
-
     /// An upstream at `base_url` whose HTTPS certificate may be issued by a
     /// root in `ca_bundle`, a PEM file with one or more certificates.
-    pub fn with_ca_bundle(base_url: &str, ca_bundle: Option<&Path>) -> Result<Self, ProxyError> {
+    pub fn new(base_url: &str, ca_bundle: Option<&Path>) -> Result<Self, ProxyError> {
         let parsed = reqwest::Url::parse(base_url)
             .map_err(|e| ProxyError::Setup(format!("upstream '{base_url}': {e}")))?;
         if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
@@ -93,7 +88,7 @@ impl Upstream {
 
     /// Whether forwarded requests are signed again with the upstream's
     /// credentials.
-    pub fn signs_requests(&self) -> bool {
+    pub(crate) fn signs_requests(&self) -> bool {
         self.credentials.is_some()
     }
 
@@ -124,7 +119,7 @@ impl Upstream {
     /// carry a signature chained from the client's (`x-amz-content-sha256`
     /// of `STREAMING-AWS4-...`) cannot be forwarded: the chunk signatures
     /// would not match the new request signature.
-    pub fn check_forwardable(&self, request: &HttpRequest) -> Result<(), String> {
+    pub(crate) fn check_forwardable(&self, request: &HttpRequest) -> Result<(), String> {
         match request.header("x-amz-content-sha256") {
             Some(payload)
                 if self.credentials.is_some() && payload.starts_with("STREAMING-AWS4-") =>
@@ -271,7 +266,7 @@ impl Upstream {
     /// ASSUMPTION, not AWS behavior: an upstream without credentials of its
     /// own does not check signatures, but may still read the service from
     /// the credential scope, so the request carries a well-formed signature.
-    pub async fn call(
+    pub(crate) async fn call(
         &self,
         request: Request<Vec<u8>>,
         region: &str,
@@ -343,7 +338,7 @@ mod tests {
             session_token: None,
         });
         let credentials = UpstreamCredentials::load(&config, Path::new("")).unwrap();
-        Upstream::new("http://localhost:4566")
+        Upstream::new("http://localhost:4566", None)
             .unwrap()
             .with_credentials(credentials)
     }
@@ -377,7 +372,7 @@ mod tests {
 
     #[test]
     fn without_credentials_everything_is_forwarded_as_sent() {
-        let upstream = Upstream::new("http://localhost:4566").unwrap();
+        let upstream = Upstream::new("http://localhost:4566", None).unwrap();
         assert!(
             upstream
                 .check_forwardable(&upload("STREAMING-AWS4-HMAC-SHA256-PAYLOAD"))
@@ -387,7 +382,7 @@ mod tests {
 
     #[test]
     fn rejects_an_upstream_that_is_not_http() {
-        assert!(Upstream::new("ftp://localhost").is_err());
-        assert!(Upstream::new("not a url").is_err());
+        assert!(Upstream::new("ftp://localhost", None).is_err());
+        assert!(Upstream::new("not a url", None).is_err());
     }
 }

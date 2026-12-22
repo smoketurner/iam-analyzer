@@ -13,7 +13,7 @@ use crate::error::ProxyError;
 /// The policies and context of the resources matching a set of ARN
 /// patterns.
 #[derive(Debug)]
-pub struct ResourceEntry {
+pub(crate) struct ResourceEntry {
     patterns: Vec<ArnPattern>,
     policies: Vec<NamedPolicy>,
     context: Option<ResourceContextFile>,
@@ -22,7 +22,7 @@ pub struct ResourceEntry {
 impl ResourceEntry {
     /// Load the files an entry of the config names. Paths are relative to
     /// `base_dir`.
-    pub fn load(
+    pub(crate) fn load(
         config: &ResourceConfig,
         base_dir: &Path,
         loader: &PolicyLoader<'_>,
@@ -49,19 +49,19 @@ impl ResourceEntry {
     }
 
     /// True if one of the entry's ARN patterns matches `resource`.
-    pub fn matches(&self, resource: &str) -> bool {
+    pub(crate) fn matches(&self, resource: &str) -> bool {
         self.patterns
             .iter()
             .any(|pattern| pattern.matches_str(resource))
     }
 
     /// The resource-based policies attached to the resource.
-    pub fn policies(&self) -> &[NamedPolicy] {
+    pub(crate) fn policies(&self) -> &[NamedPolicy] {
         &self.policies
     }
 
     /// The resource's context file, if one is configured.
-    pub fn context(&self) -> Option<&ResourceContextFile> {
+    pub(crate) fn context(&self) -> Option<&ResourceContextFile> {
         self.context.as_ref()
     }
 }
@@ -69,14 +69,14 @@ impl ResourceEntry {
 /// Everything the proxy knows about resources and the endpoint requests
 /// arrive through.
 #[derive(Debug, Default)]
-pub struct ResourceStore {
+pub(crate) struct ResourceStore {
     entries: Vec<ResourceEntry>,
     vpc_endpoint_policies: Vec<NamedPolicy>,
 }
 
 impl ResourceStore {
     /// Load the resource entries and VPC endpoint policies of a config.
-    pub fn load(config: &ProxyConfig) -> Result<Self, ProxyError> {
+    pub(crate) fn load(config: &ProxyConfig) -> Result<Self, ProxyError> {
         let loader = PolicyLoader::new();
         let failed = |error: iam_analyzer::Error| ProxyError::Policy {
             path: config.base_dir.clone(),
@@ -96,20 +96,23 @@ impl ResourceStore {
     }
 
     /// The entries whose ARN patterns match `resource`, in config order.
-    pub fn matching<'a>(&'a self, resource: &'a str) -> impl Iterator<Item = &'a ResourceEntry> {
+    pub(crate) fn matching<'a>(
+        &'a self,
+        resource: &'a str,
+    ) -> impl Iterator<Item = &'a ResourceEntry> {
         self.entries
             .iter()
             .filter(move |entry| entry.matches(resource))
     }
 
     /// True if the config attaches a resource-based policy to `resource`.
-    pub fn has_policies(&self, resource: &str) -> bool {
+    pub(crate) fn has_policies(&self, resource: &str) -> bool {
         self.matching(resource)
             .any(|entry| !entry.policies().is_empty())
     }
 
     /// The policies of the VPC endpoint the proxy stands for.
-    pub fn vpc_endpoint_policies(&self) -> &[NamedPolicy] {
+    pub(crate) fn vpc_endpoint_policies(&self) -> &[NamedPolicy] {
         &self.vpc_endpoint_policies
     }
 }

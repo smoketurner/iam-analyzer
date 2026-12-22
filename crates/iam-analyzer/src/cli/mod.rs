@@ -8,10 +8,10 @@ use iam_analyzer::config::{
     ContextFile, HierarchyKind, LoadEvent, OrganizationConfig, PolicyLoader, PrincipalContextFile,
     RequestContextFile, ResourceContextFile,
 };
-use iam_analyzer::error::{Error, Result};
-use iam_analyzer::eval::{Decision, EvaluationEngine, EvaluationResult, PolicySet, RequestContext};
-use iam_analyzer::policy::{Effect, ServiceValidator};
-use iam_analyzer::service::{ActionName, ServiceLoader};
+use iam_analyzer::{
+    ActionName, Decision, Effect, Error, EvaluationEngine, EvaluationResult, PolicySet,
+    RequestContext, Result, ServiceLoader, ServiceValidator,
+};
 use std::io::IsTerminal;
 use std::path::Path;
 use std::process::ExitCode;

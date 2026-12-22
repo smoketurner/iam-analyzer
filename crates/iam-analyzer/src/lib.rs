@@ -44,22 +44,24 @@
 //! }
 //! ```
 
-pub mod arn;
+mod arn;
 pub mod config;
-pub mod error;
-pub mod eval;
-pub mod policy;
-pub mod service;
+mod error;
+mod eval;
+mod policy;
+mod service;
 
-// Re-export key types for convenience
+#[cfg(test)]
+mod property_tests;
+
 pub use arn::{Arn, ArnPattern, Partition};
-pub use error::Error;
+pub use error::{Error, Result};
 pub use eval::{
-    Decision, EvaluationEngine, EvaluationResult, NamedPolicy, OrganizationHierarchy, PolicySet,
-    RequestContext,
+    Decision, EvaluationEngine, EvaluationResult, NamedPolicy, OrganizationHierarchy, OuPolicySet,
+    PolicySet, PolicyType, PrincipalType, RequestContext, RequestContextBuilder,
 };
-pub use policy::{Effect, Policy, Statement};
-pub use service::{ServiceDefinition, ServiceFetcher, ServiceLoader};
+pub use policy::{Effect, Policy, ServiceValidator, ValidationIssue};
+pub use service::{ActionName, ServiceDefinition, ServiceFetcher, ServiceListEntry, ServiceLoader};
 
 /// Compiles and runs the README's example.
 #[cfg(doctest)]

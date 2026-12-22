@@ -97,40 +97,6 @@ impl Arn {
             Some(&self.account)
         }
     }
-
-    /// Check if this ARN is for a global service (no region).
-    pub fn is_global_service(&self) -> bool {
-        self.region.is_empty()
-            || matches!(
-                self.service.as_str(),
-                "iam" | "sts" | "s3" | "cloudfront" | "route53" | "organizations" | "waf"
-            )
-    }
-
-    /// Extract the resource type from the resource portion.
-    ///
-    /// For `user/johndoe`, returns `Some("user")`.
-    /// For `instance/i-12345`, returns `Some("instance")`.
-    /// For `my-bucket`, returns `None`.
-    pub fn resource_type(&self) -> Option<&str> {
-        self.split_resource().map(|(kind, _)| kind)
-    }
-
-    /// Extract the resource ID from the resource portion.
-    ///
-    /// For `user/johndoe`, returns `"johndoe"`.
-    /// For `instance/i-12345`, returns `"i-12345"`.
-    /// For `my-bucket`, returns `"my-bucket"`.
-    pub fn resource_id(&self) -> &str {
-        self.split_resource().map_or(&self.resource, |(_, id)| id)
-    }
-
-    /// Split the resource portion into type and ID, which `/` or `:` separates.
-    fn split_resource(&self) -> Option<(&str, &str)> {
-        self.resource
-            .split_once('/')
-            .or_else(|| self.resource.split_once(':'))
-    }
 }
 
 impl fmt::Display for Arn {
@@ -163,18 +129,13 @@ mod tests {
         assert_eq!(arn.region, "");
         assert_eq!(arn.account, "");
         assert_eq!(arn.resource, "my-bucket");
-        assert!(arn.is_global_service());
         assert_eq!(arn.account_id(), None);
-        assert_eq!(arn.resource_type(), None);
-        assert_eq!(arn.resource_id(), "my-bucket");
     }
 
     #[test]
     fn test_parse_s3_object_arn() {
         let arn = Arn::parse("arn:aws:s3:::my-bucket/path/to/object.txt").unwrap();
         assert_eq!(arn.resource, "my-bucket/path/to/object.txt");
-        assert_eq!(arn.resource_type(), Some("my-bucket"));
-        assert_eq!(arn.resource_id(), "path/to/object.txt");
     }
 
     #[test]
@@ -185,10 +146,7 @@ mod tests {
         assert_eq!(arn.region, "");
         assert_eq!(arn.account, "123456789012");
         assert_eq!(arn.resource, "user/johndoe");
-        assert!(arn.is_global_service());
         assert_eq!(arn.account_id(), Some("123456789012"));
-        assert_eq!(arn.resource_type(), Some("user"));
-        assert_eq!(arn.resource_id(), "johndoe");
     }
 
     #[test]
@@ -196,8 +154,6 @@ mod tests {
         let arn = Arn::parse("arn:aws:iam::123456789012:role/MyRole").unwrap();
         assert_eq!(arn.service, "iam");
         assert_eq!(arn.resource, "role/MyRole");
-        assert_eq!(arn.resource_type(), Some("role"));
-        assert_eq!(arn.resource_id(), "MyRole");
     }
 
     #[test]
@@ -209,9 +165,6 @@ mod tests {
         assert_eq!(arn.region, "us-east-1");
         assert_eq!(arn.account, "123456789012");
         assert_eq!(arn.resource, "instance/i-1234567890abcdef0");
-        assert!(!arn.is_global_service());
-        assert_eq!(arn.resource_type(), Some("instance"));
-        assert_eq!(arn.resource_id(), "i-1234567890abcdef0");
     }
 
     #[test]
@@ -221,8 +174,6 @@ mod tests {
         assert_eq!(arn.region, "us-west-2");
         assert_eq!(arn.resource, "function:my-function");
         // Resource uses colon separator
-        assert_eq!(arn.resource_type(), Some("function"));
-        assert_eq!(arn.resource_id(), "my-function");
     }
 
     #[test]
@@ -230,7 +181,6 @@ mod tests {
         let arn = Arn::parse("arn:aws:dynamodb:us-east-1:123456789012:table/GameScores").unwrap();
         assert_eq!(arn.service, "dynamodb");
         assert_eq!(arn.resource, "table/GameScores");
-        assert_eq!(arn.resource_type(), Some("table"));
     }
 
     #[test]
@@ -238,8 +188,6 @@ mod tests {
         let arn = Arn::parse("arn:aws:sns:us-east-1:123456789012:my-topic").unwrap();
         assert_eq!(arn.service, "sns");
         assert_eq!(arn.resource, "my-topic");
-        assert_eq!(arn.resource_type(), None);
-        assert_eq!(arn.resource_id(), "my-topic");
     }
 
     #[test]
@@ -322,7 +270,6 @@ mod tests {
         let arn =
             Arn::parse("arn:aws:lambda:us-west-2:123456789012:function:my-func:$LATEST").unwrap();
         assert_eq!(arn.resource, "function:my-func:$LATEST");
-        assert_eq!(arn.resource_type(), Some("function"));
     }
 
     #[test]
@@ -330,7 +277,6 @@ mod tests {
         // S3 object with deep path
         let arn = Arn::parse("arn:aws:s3:::bucket/a/b/c/d/file.txt").unwrap();
         assert_eq!(arn.resource, "bucket/a/b/c/d/file.txt");
-        assert_eq!(arn.resource_id(), "a/b/c/d/file.txt");
     }
 
     #[test]
@@ -338,6 +284,5 @@ mod tests {
         let arn = Arn::parse("arn:aws:sts::123456789012:assumed-role/MyRole/session-name").unwrap();
         assert_eq!(arn.service, "sts");
         assert_eq!(arn.resource, "assumed-role/MyRole/session-name");
-        assert_eq!(arn.resource_type(), Some("assumed-role"));
     }
 }

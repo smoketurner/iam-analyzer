@@ -35,7 +35,7 @@ pub enum Protocol {
 
 impl Protocol {
     /// True for the protocols that name the operation in `X-Amz-Target`.
-    pub fn is_json(self) -> bool {
+    pub(crate) fn is_json(self) -> bool {
         matches!(self, Self::AwsJson1_0 | Self::AwsJson1_1)
     }
 
@@ -51,7 +51,7 @@ impl Protocol {
     /// > Smithy-Protocol header with the value of rpc-v2-cbor.
     ///
     /// <https://smithy.io/2.0/additional-specs/protocols/smithy-rpc-v2-cbor.html>
-    pub fn is_rpc_v2_cbor(request: &HttpRequest) -> bool {
+    pub(crate) fn is_rpc_v2_cbor(request: &HttpRequest) -> bool {
         request.header("smithy-protocol") == Some("rpc-v2-cbor")
     }
 
@@ -98,14 +98,14 @@ impl Protocol {
 ///
 /// <https://smithy.io/2.0/aws/protocols/aws-json-1_0-protocol.html>
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AmzTarget<'a> {
+pub(crate) struct AmzTarget<'a> {
     service_shape: &'a str,
     operation: &'a str,
 }
 
 impl<'a> AmzTarget<'a> {
     /// Split a header value at its last `.`.
-    pub fn parse(value: &'a str) -> Option<Self> {
+    pub(crate) fn parse(value: &'a str) -> Option<Self> {
         let (service_shape, operation) = value.trim().rsplit_once('.')?;
         (!service_shape.is_empty() && !operation.is_empty()).then_some(Self {
             service_shape,
@@ -114,12 +114,12 @@ impl<'a> AmzTarget<'a> {
     }
 
     /// The service shape name, such as `DynamoDB_20120810`.
-    pub fn service_shape(self) -> &'a str {
+    pub(crate) fn service_shape(self) -> &'a str {
         self.service_shape
     }
 
     /// The operation shape name, such as `GetItem`.
-    pub fn operation(self) -> &'a str {
+    pub(crate) fn operation(self) -> &'a str {
         self.operation
     }
 }

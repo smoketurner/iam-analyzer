@@ -2,11 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use iam_analyzer::eval::PrincipalType;
-use iam_analyzer::policy::ValidationIssue;
 use iam_analyzer::{
-    Arn, Decision, EvaluationEngine, NamedPolicy, OrganizationHierarchy, Policy, PolicySet,
-    RequestContext, eval::OuPolicySet,
+    Arn, Decision, EvaluationEngine, NamedPolicy, OrganizationHierarchy, OuPolicySet, Policy,
+    PolicySet, PrincipalType, RequestContext, ValidationIssue,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

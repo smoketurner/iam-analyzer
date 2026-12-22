@@ -3,36 +3,22 @@
 //! IAM action format: `service:action_name`
 //! Supports wildcards: `*` (zero or more) and `?` (exactly one)
 
-use crate::arn::pattern::Glob;
+use crate::arn::Glob;
 use crate::error::{Error, Result};
 
 /// A parsed action pattern.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ActionPattern {
+pub(crate) struct ActionPattern {
     /// The service name pattern (e.g., "s3", "ec2", "*")
-    pub service: String,
+    pub(crate) service: String,
     /// The action name pattern (e.g., "GetObject", "*", "Describe*")
-    pub action: String,
+    pub(crate) action: String,
 }
 
 impl ActionPattern {
     /// Parse an action pattern string.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use iam_analyzer::policy::action::ActionPattern;
-    ///
-    /// let pattern = ActionPattern::parse("s3:GetObject").unwrap();
-    /// assert_eq!(pattern.service, "s3");
-    /// assert_eq!(pattern.action, "GetObject");
-    ///
-    /// let pattern = ActionPattern::parse("*").unwrap();
-    /// assert_eq!(pattern.service, "*");
-    /// assert_eq!(pattern.action, "*");
-    /// ```
     #[must_use = "parsing may fail, check the Result"]
-    pub fn parse(s: &str) -> Result<Self> {
+    pub(crate) fn parse(s: &str) -> Result<Self> {
         let s = s.trim();
 
         // Special case: "*" matches all services and actions
@@ -77,19 +63,7 @@ impl ActionPattern {
     }
 
     /// Check if this pattern matches an action string.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use iam_analyzer::policy::action::ActionPattern;
-    ///
-    /// let pattern = ActionPattern::parse("s3:Get*").unwrap();
-    /// assert!(pattern.matches("s3:GetObject"));
-    /// assert!(pattern.matches("s3:GetBucketLocation"));
-    /// assert!(!pattern.matches("s3:PutObject"));
-    /// assert!(!pattern.matches("ec2:GetObject"));
-    /// ```
-    pub fn matches(&self, action: &str) -> bool {
+    pub(crate) fn matches(&self, action: &str) -> bool {
         // Parse the target action
         let target = match Self::parse(action) {
             Ok(t) => t,
@@ -108,7 +82,7 @@ impl ActionPattern {
     }
 
     /// Check if this is a wildcard pattern that matches all actions.
-    pub fn is_wildcard(&self) -> bool {
+    pub(crate) fn is_wildcard(&self) -> bool {
         self.service == "*" && self.action == "*"
     }
 }
@@ -134,6 +108,24 @@ impl std::str::FromStr for ActionPattern {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lone_wildcard_covers_service_and_action() {
+        let pattern = ActionPattern::parse("*").unwrap();
+        assert_eq!(
+            (pattern.service.as_str(), pattern.action.as_str()),
+            ("*", "*")
+        );
+    }
+
+    #[test]
+    fn wildcard_stays_inside_the_service() {
+        let pattern = ActionPattern::parse("s3:Get*").unwrap();
+        assert!(pattern.matches("s3:GetObject"));
+        assert!(pattern.matches("s3:GetBucketLocation"));
+        assert!(!pattern.matches("s3:PutObject"));
+        assert!(!pattern.matches("ec2:GetObject"));
+    }
 
     // ===================
     // Parsing tests

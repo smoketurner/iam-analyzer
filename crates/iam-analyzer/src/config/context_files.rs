@@ -24,41 +24,41 @@ use crate::eval::RequestContextBuilder;
 #[serde(default)]
 pub struct PrincipalContextFile {
     /// Principal ARN (aws:PrincipalArn)
-    pub arn: Option<String>,
+    pub(crate) arn: Option<String>,
 
     /// Principal account ID (aws:PrincipalAccount)
-    pub account: Option<String>,
+    pub(crate) account: Option<String>,
 
     /// Organization ID (aws:PrincipalOrgID)
-    pub org_id: Option<String>,
+    pub(crate) org_id: Option<String>,
 
     /// Organization paths (aws:PrincipalOrgPaths)
-    pub org_paths: Option<Vec<String>>,
+    pub(crate) org_paths: Option<Vec<String>>,
 
     /// Principal's unique identifier (aws:userid)
     pub userid: Option<String>,
 
     /// Principal's username (aws:username)
-    pub username: Option<String>,
+    pub(crate) username: Option<String>,
 
     /// Principal type (aws:PrincipalType)
     /// Values: Account, User, FederatedUser, AssumedRole, Root, etc.
-    pub principal_type: Option<String>,
+    pub(crate) principal_type: Option<String>,
 
     /// Whether principal is an AWS service (aws:PrincipalIsAWSService)
-    pub is_aws_service: Option<bool>,
+    pub(crate) is_aws_service: Option<bool>,
 
     /// AWS service name if principal is a service (aws:PrincipalServiceName)
-    pub service_name: Option<String>,
+    pub(crate) service_name: Option<String>,
 
     /// List of AWS service names (aws:PrincipalServiceNamesList)
-    pub service_names_list: Option<Vec<String>>,
+    pub(crate) service_names_list: Option<Vec<String>>,
 
     /// Whether principal is from management account (bypasses SCPs)
-    pub is_management_account: Option<bool>,
+    pub(crate) is_management_account: Option<bool>,
 
     /// Principal tags (aws:PrincipalTag/*)
-    pub tags: Option<HashMap<String, String>>,
+    pub(crate) tags: Option<HashMap<String, String>>,
 }
 
 /// Resource context file format.
@@ -70,16 +70,16 @@ pub struct PrincipalContextFile {
 #[serde(default)]
 pub struct ResourceContextFile {
     /// Resource account ID (aws:ResourceAccount)
-    pub account: Option<String>,
+    pub(crate) account: Option<String>,
 
     /// Resource organization ID (aws:ResourceOrgID)
-    pub org_id: Option<String>,
+    pub(crate) org_id: Option<String>,
 
     /// Resource organization paths (aws:ResourceOrgPaths)
-    pub org_paths: Option<Vec<String>>,
+    pub(crate) org_paths: Option<Vec<String>>,
 
     /// Resource tags (aws:ResourceTag/*)
-    pub tags: Option<HashMap<String, String>>,
+    pub(crate) tags: Option<HashMap<String, String>>,
 }
 
 /// Request context file format.
@@ -90,17 +90,17 @@ pub struct ResourceContextFile {
 #[serde(default)]
 pub struct RequestContextFile {
     /// Network context
-    pub network: Option<NetworkContext>,
+    pub(crate) network: Option<NetworkContext>,
 
     /// Session context (role session properties)
-    pub session: Option<SessionContext>,
+    pub(crate) session: Option<SessionContext>,
 
     /// Request context (request properties)
-    pub request: Option<RequestContext>,
+    pub(crate) request: Option<RequestContext>,
 
     /// Custom/service-specific condition keys
     /// Use this for keys like `iam:PassedToService`, `sts:ExternalId`, etc.
-    pub custom: Option<HashMap<String, serde_json::Value>>,
+    pub(crate) custom: Option<HashMap<String, serde_json::Value>>,
 }
 
 /// Network context section.
@@ -110,31 +110,31 @@ pub struct RequestContextFile {
 /// - `aws:VpcSourceIp`, `aws:VpceAccount`, `aws:VpceOrgID`, `aws:VpceOrgPaths`
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
-pub struct NetworkContext {
+pub(crate) struct NetworkContext {
     /// Source IP address (aws:SourceIp)
-    pub source_ip: Option<String>,
+    pub(crate) source_ip: Option<String>,
 
     /// Source VPC ID (aws:SourceVpc)
-    pub source_vpc: Option<String>,
+    pub(crate) source_vpc: Option<String>,
 
     /// Source VPC ARN (aws:SourceVpcArn)
-    pub source_vpc_arn: Option<String>,
+    pub(crate) source_vpc_arn: Option<String>,
 
     /// Source VPC endpoint ID (aws:SourceVpce)
-    pub source_vpce: Option<String>,
+    pub(crate) source_vpce: Option<String>,
 
     /// VPC source IP (aws:VpcSourceIp)
     /// IP address when request comes from VPC endpoint
-    pub vpc_source_ip: Option<String>,
+    pub(crate) vpc_source_ip: Option<String>,
 
     /// VPC endpoint account (aws:VpceAccount)
-    pub vpce_account: Option<String>,
+    pub(crate) vpce_account: Option<String>,
 
     /// VPC endpoint organization ID (aws:VpceOrgID)
-    pub vpce_org_id: Option<String>,
+    pub(crate) vpce_org_id: Option<String>,
 
     /// VPC endpoint organization paths (aws:VpceOrgPaths)
-    pub vpce_org_paths: Option<Vec<String>>,
+    pub(crate) vpce_org_paths: Option<Vec<String>>,
 }
 
 /// Session context section.
@@ -146,33 +146,33 @@ pub struct NetworkContext {
 /// - `aws:Ec2InstanceSourceVpc`, `aws:Ec2InstanceSourcePrivateIPv4`
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
-pub struct SessionContext {
+pub(crate) struct SessionContext {
     /// Whether MFA was used (aws:MultiFactorAuthPresent)
-    pub mfa_present: Option<bool>,
+    pub(crate) mfa_present: Option<bool>,
 
     /// Age of MFA in seconds (aws:MultiFactorAuthAge)
-    pub mfa_auth_age: Option<i64>,
+    pub(crate) mfa_auth_age: Option<i64>,
 
     /// Token issue time in ISO 8601 format (aws:TokenIssueTime)
-    pub token_issue_time: Option<String>,
+    pub(crate) token_issue_time: Option<String>,
 
     /// Source identity (aws:SourceIdentity)
-    pub source_identity: Option<String>,
+    pub(crate) source_identity: Option<String>,
 
     /// Federated provider ARN (aws:FederatedProvider)
-    pub federated_provider: Option<String>,
+    pub(crate) federated_provider: Option<String>,
 
     /// Whether session is from an assumed root session (aws:AssumedRoot)
-    pub assumed_root: Option<bool>,
+    pub(crate) assumed_root: Option<bool>,
 
     /// Chatbot source ARN (aws:ChatbotSourceArn)
-    pub chatbot_source_arn: Option<String>,
+    pub(crate) chatbot_source_arn: Option<String>,
 
     /// EC2 instance source VPC (aws:Ec2InstanceSourceVpc)
-    pub ec2_instance_source_vpc: Option<String>,
+    pub(crate) ec2_instance_source_vpc: Option<String>,
 
     /// EC2 instance source private IPv4 (aws:Ec2InstanceSourcePrivateIPv4)
-    pub ec2_instance_source_private_ipv4: Option<String>,
+    pub(crate) ec2_instance_source_private_ipv4: Option<String>,
 }
 
 /// Request context section.
@@ -185,51 +185,51 @@ pub struct SessionContext {
 /// - `aws:RequestTag/*`, `aws:TagKeys`, `aws:IsMcpServiceAction`
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
-pub struct RequestContext {
+pub(crate) struct RequestContext {
     /// Requested region (aws:RequestedRegion)
-    pub region: Option<String>,
+    pub(crate) region: Option<String>,
 
     /// Whether request uses HTTPS (aws:SecureTransport)
-    pub secure_transport: Option<bool>,
+    pub(crate) secure_transport: Option<bool>,
 
     /// Whether request came via AWS service (aws:ViaAWSService)
-    pub via_aws_service: Option<bool>,
+    pub(crate) via_aws_service: Option<bool>,
 
     /// Services in CalledVia chain (aws:CalledVia)
-    pub called_via: Option<Vec<String>>,
+    pub(crate) called_via: Option<Vec<String>>,
 
     /// Source ARN for service-to-service (aws:SourceArn)
-    pub source_arn: Option<String>,
+    pub(crate) source_arn: Option<String>,
 
     /// Source account (aws:SourceAccount)
-    pub source_account: Option<String>,
+    pub(crate) source_account: Option<String>,
 
     /// Source organization ID (aws:SourceOrgID)
-    pub source_org_id: Option<String>,
+    pub(crate) source_org_id: Option<String>,
 
     /// Source organization paths (aws:SourceOrgPaths)
-    pub source_org_paths: Option<Vec<String>>,
+    pub(crate) source_org_paths: Option<Vec<String>>,
 
     /// Current time in ISO 8601 format (aws:CurrentTime)
-    pub current_time: Option<String>,
+    pub(crate) current_time: Option<String>,
 
     /// Epoch time in seconds (aws:EpochTime)
-    pub epoch_time: Option<i64>,
+    pub(crate) epoch_time: Option<i64>,
 
     /// HTTP referer header (aws:referer)
-    pub referer: Option<String>,
+    pub(crate) referer: Option<String>,
 
     /// User agent string (aws:UserAgent)
-    pub user_agent: Option<String>,
+    pub(crate) user_agent: Option<String>,
 
     /// Whether this is an MCP service action (aws:IsMcpServiceAction)
-    pub is_mcp_service_action: Option<bool>,
+    pub(crate) is_mcp_service_action: Option<bool>,
 
     /// Request tags (aws:RequestTag/*)
-    pub tags: Option<HashMap<String, String>>,
+    pub(crate) tags: Option<HashMap<String, String>>,
 
     /// Tag keys being set in the request (aws:TagKeys)
-    pub tag_keys: Option<Vec<String>>,
+    pub(crate) tag_keys: Option<Vec<String>>,
 }
 
 /// A JSON context file that can be loaded and applied to a request context.
@@ -431,7 +431,7 @@ impl ContextFile for RequestContextFile {
                 builder = builder.user_agent(ua);
             }
             if let Some(is_mcp) = request.is_mcp_service_action {
-                builder = builder.is_mcp_service_action(is_mcp);
+                builder = builder.mcp_service_action(is_mcp);
             }
             if let Some(tags) = &request.tags {
                 for (key, value) in tags {

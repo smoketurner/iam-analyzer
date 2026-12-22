@@ -6,10 +6,12 @@ use http::header::CONTENT_TYPE;
 use http::{HeaderValue, Response, StatusCode};
 use iam_analyzer_resolve::{Catalog, HttpRequest, Protocol};
 
+use crate::xml::XmlText;
+
 /// How an error is written on the wire, which follows the request's
 /// protocol.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ErrorFormat {
+pub(crate) enum ErrorFormat {
     /// restXml with `noErrorWrapping`, as Amazon S3 declares:
     ///
     /// > The noErrorWrapping setting of the restXml protocol trait disables
@@ -59,7 +61,7 @@ impl ErrorFormat {
     /// request and the protocols of the service it is signed for. A service
     /// the catalog does not know gets JSON if the request has
     /// `X-Amz-Target` and S3-style XML otherwise.
-    pub fn for_request(request: &HttpRequest, signing_name: Option<&str>) -> Self {
+    pub(crate) fn for_request(request: &HttpRequest, signing_name: Option<&str>) -> Self {
         let protocol = signing_name
             .and_then(|name| Protocol::of_request(Catalog::builtin().ok()?, request, name));
         match protocol {
@@ -105,7 +107,7 @@ impl ErrorFormat {
 
 /// Why a request was not forwarded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RejectionKind {
+pub(crate) enum RejectionKind {
     /// IAM policy evaluation denied the request.
     AccessDenied,
     /// The access key is not in the configuration.
@@ -190,7 +192,7 @@ impl RejectionKind {
 
 /// A request the proxy answers itself instead of forwarding.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Rejection {
+pub(crate) struct Rejection {
     kind: RejectionKind,
     format: ErrorFormat,
     message: String,
@@ -198,7 +200,11 @@ pub struct Rejection {
 
 impl Rejection {
     /// A rejection with a human-readable message.
-    pub fn new(kind: RejectionKind, format: ErrorFormat, message: impl Into<String>) -> Self {
+    pub(crate) fn new(
+        kind: RejectionKind,
+        format: ErrorFormat,
+        message: impl Into<String>,
+    ) -> Self {
         Self {
             kind,
             format,
@@ -206,18 +212,13 @@ impl Rejection {
         }
     }
 
-    /// Why the request was rejected.
-    pub fn kind(&self) -> RejectionKind {
-        self.kind
-    }
-
     /// The message sent to the client.
-    pub fn message(&self) -> &str {
+    pub(crate) fn message(&self) -> &str {
         &self.message
     }
 
     /// The error code sent to the client.
-    pub fn code(&self) -> &'static str {
+    pub(crate) fn code(&self) -> &'static str {
         self.kind.code_and_status(self.format).0
     }
 
@@ -230,19 +231,13 @@ impl Rejection {
         )
     }
 
-    fn xml_escape(text: &str) -> String {
-        text.replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
-    }
-
     /// The HTTP response for this rejection. Every response carries
     /// `x-iam-analyzer-proxy: rejected` so it can be told apart from an
     /// error returned by the upstream endpoint.
-    pub fn into_response(self) -> Response<Vec<u8>> {
+    pub(crate) fn into_response(self) -> Response<Vec<u8>> {
         let (code, status) = self.kind.code_and_status(self.format);
         let request_id = Self::request_id();
-        let message = Self::xml_escape(&self.message);
+        let message = XmlText(&self.message);
         let (content_type, body) = match self.format {
             ErrorFormat::S3Xml => (
                 "application/xml",

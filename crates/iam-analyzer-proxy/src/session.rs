@@ -19,7 +19,7 @@ use crate::role::Role;
 ///
 /// <https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html>
 #[derive(Debug)]
-pub struct RoleSession {
+pub(crate) struct RoleSession {
     access_key_id: String,
     secret_access_key: SecretString,
     session_token: SecretString,
@@ -40,7 +40,7 @@ impl RoleSession {
     /// Start a session of `role` that ends `duration` after `now`, with new
     /// random credentials. `inline_policy` and `policy_arns` are the
     /// session policies passed to `AssumeRole`.
-    pub fn start(
+    pub(crate) fn start(
         role: &Role,
         session_name: &str,
         duration: Duration,
@@ -88,7 +88,7 @@ impl RoleSession {
     }
 
     /// The temporary access key ID.
-    pub fn access_key_id(&self) -> &str {
+    pub(crate) fn access_key_id(&self) -> &str {
         &self.access_key_id
     }
 
@@ -103,7 +103,7 @@ impl RoleSession {
     }
 
     /// Whether `token` is this session's token.
-    pub fn has_token(&self, token: &str) -> bool {
+    pub(crate) fn has_token(&self, token: &str) -> bool {
         let (ours, theirs) = (self.session_token().as_bytes(), token.as_bytes());
         // Compared without stopping at the first difference.
         ours.len() == theirs.len()
@@ -115,48 +115,48 @@ impl RoleSession {
     }
 
     /// When the credentials stop working.
-    pub fn expiration(&self) -> SystemTime {
+    pub(crate) fn expiration(&self) -> SystemTime {
         self.expiration
     }
 
     /// Whether the credentials have stopped working at `now`.
-    pub fn is_expired(&self, now: SystemTime) -> bool {
+    pub(crate) fn is_expired(&self, now: SystemTime) -> bool {
         now >= self.expiration
     }
 
     /// The session's ARN: `arn:aws:sts::account:assumed-role/role/session`.
-    pub fn arn(&self) -> &str {
+    pub(crate) fn arn(&self) -> &str {
         &self.arn
     }
 
     /// The session's `aws:userid`: `role-id:session-name`.
-    pub fn user_id(&self) -> &str {
+    pub(crate) fn user_id(&self) -> &str {
         &self.user_id
     }
 
     /// The ARN of the role that was assumed.
-    pub fn role_arn(&self) -> &str {
+    pub(crate) fn role_arn(&self) -> &str {
         &self.role_arn
     }
 
     /// The role's partition and account.
-    pub fn caller(&self) -> &Caller {
+    pub(crate) fn caller(&self) -> &Caller {
         &self.caller
     }
 
     /// The inline session policy passed to `AssumeRole`, if any.
-    pub fn inline_policy(&self) -> Option<&NamedPolicy> {
+    pub(crate) fn inline_policy(&self) -> Option<&NamedPolicy> {
         self.inline_policy.as_ref()
     }
 
     /// The managed session policies passed to `AssumeRole`.
-    pub fn policy_arns(&self) -> &[String] {
+    pub(crate) fn policy_arns(&self) -> &[String] {
         &self.policy_arns
     }
 
     /// The session's keys as signing credentials, for calls the proxy
     /// makes on its behalf (see [`Upstream::call`](crate::Upstream::call)).
-    pub fn signing_credentials(&self) -> UpstreamCredentials {
+    pub(crate) fn signing_credentials(&self) -> UpstreamCredentials {
         UpstreamCredentials::from_keys(&self.access_key_id, self.secret_access_key.clone())
     }
 }
@@ -164,7 +164,7 @@ impl RoleSession {
 /// The sessions the proxy has issued credentials for, by access key ID.
 /// They live in memory: a restart of the proxy ends every session.
 #[derive(Debug, Default)]
-pub struct SessionStore {
+pub(crate) struct SessionStore {
     sessions: Mutex<HashMap<String, Arc<RoleSession>>>,
 }
 
@@ -174,7 +174,7 @@ impl SessionStore {
     const REMEMBER_EXPIRED: Duration = Duration::from_secs(3600);
 
     /// Remember a session, and forget those that expired long ago.
-    pub fn insert(&self, session: RoleSession, now: SystemTime) -> Arc<RoleSession> {
+    pub(crate) fn insert(&self, session: RoleSession, now: SystemTime) -> Arc<RoleSession> {
         let session = Arc::new(session);
         let mut sessions = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
         sessions.retain(|_, known| {
@@ -185,7 +185,7 @@ impl SessionStore {
     }
 
     /// The session that owns an access key.
-    pub fn get(&self, access_key_id: &str) -> Option<Arc<RoleSession>> {
+    pub(crate) fn get(&self, access_key_id: &str) -> Option<Arc<RoleSession>> {
         self.sessions
             .lock()
             .unwrap_or_else(|e| e.into_inner())

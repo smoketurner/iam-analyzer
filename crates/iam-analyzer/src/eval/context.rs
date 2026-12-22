@@ -46,7 +46,10 @@ use super::context_bags::{
 /// // Cross-account is auto-detected from different account IDs
 /// assert!(ctx.is_cross_account);
 /// // Principal account is auto-extracted from ARN
-/// assert_eq!(ctx.principal_account, Some("111111111111".to_string()));
+/// assert_eq!(
+///     ctx.get_condition_value("aws:PrincipalAccount"),
+///     Some(vec!["111111111111".to_string()])
+/// );
 /// ```
 #[derive(Debug, Clone)]
 pub struct RequestContext {
@@ -59,91 +62,37 @@ pub struct RequestContext {
     /// The principal ARN making the request
     pub principal_arn: Option<String>,
     /// The account ID of the principal
-    pub principal_account: Option<String>,
-    /// The account ID that owns the resource
-    pub resource_account: Option<String>,
+    pub(crate) principal_account: Option<String>,
     /// Whether this is a cross-account request
     pub is_cross_account: bool,
     /// Whether the principal is from the organization's management account.
     /// Management account principals are not affected by SCPs.
-    pub is_management_account: bool,
-    /// Organization ID of the principal (for aws:PrincipalOrgID condition)
-    pub principal_org_id: Option<String>,
-    /// Organization paths of the principal (for aws:PrincipalOrgPaths condition)
-    /// Format: o-xxxxx/r-xxxx/ou-xxxx-xxxxx/ou-yyyy-yyyyy/
-    pub principal_org_paths: Option<Vec<String>>,
-    /// Source ARN (for service-to-service calls, aws:SourceArn condition)
-    pub source_arn: Option<String>,
-    /// Source account (for service-to-service calls, aws:SourceAccount condition)
-    pub source_account: Option<String>,
-    /// Whether MFA was used for authentication (aws:MultiFactorAuthPresent condition)
-    pub mfa_present: Option<bool>,
-    /// The AWS region being requested (aws:RequestedRegion condition)
-    pub requested_region: Option<String>,
-    /// Whether the request came through an AWS service (aws:ViaAWSService condition)
-    pub via_aws_service: Option<bool>,
-    /// The unique identifier of the principal (aws:userid condition)
-    pub principal_userid: Option<String>,
+    pub(crate) is_management_account: bool,
     /// For a role session, the ARN of its role when the caller stated it
     /// (see [`RequestContextBuilder::session_role_arn`]).
-    pub session_role_arn: Option<String>,
-    /// Service chain for delegated requests (aws:CalledVia, aws:CalledViaFirst, aws:CalledViaLast)
-    pub called_via_chain: Vec<String>,
+    pub(crate) session_role_arn: Option<String>,
     /// Whether the principal is a service-linked role (bypasses SCPs)
-    pub is_service_linked_role: bool,
-
-    // =========================================================================
-    // Additional AWS Global Condition Keys (new fields)
-    // =========================================================================
-    /// Whether the call is made by an AWS service principal (aws:PrincipalIsAWSService)
-    pub principal_is_aws_service: Option<bool>,
-    /// Name of the AWS service principal making the request (aws:PrincipalServiceName)
-    pub principal_service_name: Option<String>,
-    /// When temporary security credentials were issued (aws:TokenIssueTime, ISO 8601)
-    pub token_issue_time: Option<String>,
-    /// Seconds since MFA was authenticated (aws:MultiFactorAuthAge)
-    pub mfa_auth_age: Option<u64>,
-    /// Source identity from AssumeRole (aws:SourceIdentity)
-    pub source_identity: Option<String>,
-    /// Identity provider for federated identity (aws:FederatedProvider)
-    pub federated_provider: Option<String>,
-    /// VPC ID for requests via VPC endpoint (aws:SourceVpc)
-    pub source_vpc: Option<String>,
-    /// VPC endpoint ID (aws:SourceVpce)
-    pub source_vpce: Option<String>,
-    /// Source IP inside VPC (aws:VpcSourceIp)
-    pub vpc_source_ip: Option<String>,
-    /// Organization ID of the resource owner (aws:ResourceOrgID)
-    pub resource_org_id: Option<String>,
-    /// Organization paths of the resource owner (aws:ResourceOrgPaths)
-    pub resource_org_paths: Option<Vec<String>>,
-    /// Source principal's organization ID (aws:SourceOrgID)
-    pub source_org_id: Option<String>,
-    /// Source principal's organization paths (aws:SourceOrgPaths)
-    pub source_org_paths: Option<Vec<String>>,
+    pub(crate) is_service_linked_role: bool,
 
     /// Condition context keys and values
-    pub context_keys: FxHashMap<String, Vec<String>>,
+    pub(crate) context_keys: FxHashMap<String, Vec<String>>,
     /// Principal tags
-    pub principal_tags: FxHashMap<String, String>,
+    pub(crate) principal_tags: FxHashMap<String, String>,
     /// Resource tags
-    pub resource_tags: FxHashMap<String, String>,
+    pub(crate) resource_tags: FxHashMap<String, String>,
     /// Request tags (for tag-on-create)
-    pub request_tags: FxHashMap<String, String>,
+    pub(crate) request_tags: FxHashMap<String, String>,
 
-    // =========================================================================
-    // Context Bags (new architecture - AWS-style)
-    // =========================================================================
     /// Principal context bag - who is making the request
-    pub principal_ctx: PrincipalContext,
+    pub(crate) principal_ctx: PrincipalContext,
     /// Resource context bag - what is being accessed
-    pub resource_ctx: ResourceContext,
+    pub(crate) resource_ctx: ResourceContext,
     /// Request context bag - properties of the request itself
-    pub request_ctx: RequestBag,
+    pub(crate) request_ctx: RequestBag,
     /// Network context bag - network properties of the request
-    pub network_ctx: NetworkContext,
+    pub(crate) network_ctx: NetworkContext,
     /// Session context bag - role session properties
-    pub session_ctx: SessionContext,
+    pub(crate) session_ctx: SessionContext,
 }
 
 impl RequestContext {
@@ -153,26 +102,11 @@ impl RequestContext {
     }
 
     /// Get a context key value.
-    pub fn get_context_key(&self, key: &str) -> Option<&Vec<String>> {
+    pub(crate) fn get_context_key(&self, key: &str) -> Option<&Vec<String>> {
         // Match the storage normalization used by `context_key`/`context_key_multi`
         // so tag keys (e.g. `aws:PrincipalTag/Department`) round-trip.
         let normalized = Self::normalize_context_key(key);
         self.context_keys.get(&normalized)
-    }
-
-    /// Get a principal tag value.
-    pub fn get_principal_tag(&self, key: &str) -> Option<&String> {
-        self.principal_tags.get(key)
-    }
-
-    /// Get a resource tag value.
-    pub fn get_resource_tag(&self, key: &str) -> Option<&String> {
-        self.resource_tags.get(key)
-    }
-
-    /// Get a request tag value.
-    pub fn get_request_tag(&self, key: &str) -> Option<&String> {
-        self.request_tags.get(key)
     }
 
     /// Get condition value from context bags (new unified lookup).
@@ -219,7 +153,7 @@ impl RequestContext {
     /// True if the request has a list of values for this key, even a list of one:
     /// a multivalued key such as `aws:TagKeys`, or one set with
     /// [`RequestContextBuilder::context_key_multi`].
-    pub fn is_multivalued(&self, key: &str) -> bool {
+    pub(crate) fn is_multivalued(&self, key: &str) -> bool {
         matches!(
             self.bag_value(&Self::normalize_context_key(key)),
             Some(ConditionValue::StringList(values)) if !values.is_empty()
@@ -294,7 +228,7 @@ impl RequestContext {
     }
 
     /// True if the caller is an account root user (`arn:...:iam::ACCOUNT:root`).
-    pub fn is_root_user(&self) -> bool {
+    pub(crate) fn is_root_user(&self) -> bool {
         self.principal_arn
             .as_deref()
             .is_some_and(|arn| PrincipalArn::new(arn).is_root_user())
@@ -317,14 +251,15 @@ impl RequestContext {
 ///     .principal_arn("arn:aws:iam::123456789012:user/alice")
 ///     .principal_org_id("o-myorg12345")
 ///     .resource_org_id("o-myorg12345")
-///     .source_vpc("vpc-12345678")
-///     .source_vpce("vpce-1a2b3c4d")
-///     .vpce_org_id("o-myorg12345")
+///     .context_key("aws:SourceVpc", "vpc-12345678")
+///     .context_key("aws:SourceVpce", "vpce-1a2b3c4d")
 ///     .build()
 ///     .unwrap();
 ///
-/// assert_eq!(ctx.principal_org_id, Some("o-myorg12345".to_string()));
-/// assert_eq!(ctx.source_vpc, Some("vpc-12345678".to_string()));
+/// assert_eq!(
+///     ctx.get_condition_value("aws:SourceVpc"),
+///     Some(vec!["vpc-12345678".to_string()])
+/// );
 /// ```
 ///
 /// Service-specific condition keys for S3 encryption:
@@ -355,37 +290,18 @@ pub struct RequestContextBuilder {
     resource_account: Option<String>,
     is_cross_account: bool,
     is_management_account: bool,
-    principal_org_id: Option<String>,
-    principal_org_paths: Option<Vec<String>>,
     source_arn: Option<String>,
     source_account: Option<String>,
-    mfa_present: Option<bool>,
     requested_region: Option<String>,
-    via_aws_service: Option<bool>,
-    principal_userid: Option<String>,
     session_role_arn: Option<String>,
     called_via_chain: Vec<String>,
     is_service_linked_role: bool,
-    // New AWS global condition key fields
-    principal_is_aws_service: Option<bool>,
-    principal_service_name: Option<String>,
-    token_issue_time: Option<String>,
-    mfa_auth_age: Option<u64>,
-    source_identity: Option<String>,
-    federated_provider: Option<String>,
-    source_vpc: Option<String>,
-    source_vpce: Option<String>,
-    vpc_source_ip: Option<String>,
-    resource_org_id: Option<String>,
-    resource_org_paths: Option<Vec<String>>,
-    source_org_id: Option<String>,
-    source_org_paths: Option<Vec<String>>,
     // Context keys and tags
     context_keys: FxHashMap<String, Vec<String>>,
     principal_tags: FxHashMap<String, String>,
     resource_tags: FxHashMap<String, String>,
     request_tags: FxHashMap<String, String>,
-    // Context bags (new architecture)
+    // Context bags
     principal_ctx: PrincipalContext,
     resource_ctx: ResourceContext,
     request_ctx: RequestBag,
@@ -484,7 +400,6 @@ impl RequestContextBuilder {
     /// Set the organization ID of the principal.
     pub fn principal_org_id(mut self, org_id: impl Into<String>) -> Self {
         let id = org_id.into();
-        self.principal_org_id = Some(id.clone());
         self.principal_ctx
             .set("aws:principalorgid", ConditionValue::String(id));
         self
@@ -492,14 +407,13 @@ impl RequestContextBuilder {
 
     /// Set the organization paths of the principal (aws:PrincipalOrgPaths).
     pub fn principal_org_paths(mut self, paths: Vec<String>) -> Self {
-        self.principal_org_paths = Some(paths.clone());
         self.principal_ctx
             .set("aws:principalorgpaths", ConditionValue::StringList(paths));
         self
     }
 
     /// Set the source ARN (for service-to-service calls).
-    pub fn source_arn(mut self, arn: impl Into<String>) -> Self {
+    pub(crate) fn source_arn(mut self, arn: impl Into<String>) -> Self {
         let a = arn.into();
         self.source_arn = Some(a.clone());
         self.request_ctx
@@ -508,7 +422,7 @@ impl RequestContextBuilder {
     }
 
     /// Set the source account (for service-to-service calls).
-    pub fn source_account(mut self, account: impl Into<String>) -> Self {
+    pub(crate) fn source_account(mut self, account: impl Into<String>) -> Self {
         let acct = account.into();
         self.source_account = Some(acct.clone());
         self.request_ctx
@@ -518,7 +432,6 @@ impl RequestContextBuilder {
 
     /// Set whether MFA was used for authentication.
     pub fn mfa_present(mut self, present: bool) -> Self {
-        self.mfa_present = Some(present);
         self.session_ctx
             .set("aws:multifactorauthpresent", ConditionValue::Bool(present));
         self
@@ -535,7 +448,6 @@ impl RequestContextBuilder {
 
     /// Set whether the request came through an AWS service (aws:ViaAWSService).
     pub fn via_aws_service(mut self, via_service: bool) -> Self {
-        self.via_aws_service = Some(via_service);
         self.request_ctx
             .set("aws:viaawsservice", ConditionValue::Bool(via_service));
         self
@@ -544,7 +456,6 @@ impl RequestContextBuilder {
     /// Set the unique identifier of the principal (aws:userid).
     pub fn principal_userid(mut self, userid: impl Into<String>) -> Self {
         let id = userid.into();
-        self.principal_userid = Some(id.clone());
         self.principal_ctx
             .set("aws:userid", ConditionValue::String(id));
         self
@@ -574,13 +485,8 @@ impl RequestContextBuilder {
         self
     }
 
-    // =========================================================================
-    // New AWS Global Condition Key Methods
-    // =========================================================================
-
     /// Set whether the principal is an AWS service (aws:PrincipalIsAWSService).
     pub fn principal_is_aws_service(mut self, is_service: bool) -> Self {
-        self.principal_is_aws_service = Some(is_service);
         self.principal_ctx.set(
             "aws:principalisawsservice",
             ConditionValue::Bool(is_service),
@@ -591,30 +497,26 @@ impl RequestContextBuilder {
     /// Set the AWS service principal name (aws:PrincipalServiceName).
     ///
     /// This also automatically sets `aws:PrincipalIsAWSService` to `true`.
-    pub fn principal_service_name(mut self, name: impl Into<String>) -> Self {
+    pub(crate) fn principal_service_name(mut self, name: impl Into<String>) -> Self {
         let n = name.into();
-        self.principal_service_name = Some(n.clone());
         self.principal_ctx
             .set("aws:principalservicename", ConditionValue::String(n));
         // Auto-set PrincipalIsAWSService when a service name is provided
-        self.principal_is_aws_service = Some(true);
         self.principal_ctx
             .set("aws:principalisawsservice", ConditionValue::Bool(true));
         self
     }
 
     /// Set when temporary credentials were issued (aws:TokenIssueTime, ISO 8601).
-    pub fn token_issue_time(mut self, time: impl Into<String>) -> Self {
+    pub(crate) fn token_issue_time(mut self, time: impl Into<String>) -> Self {
         let t = time.into();
-        self.token_issue_time = Some(t.clone());
         self.session_ctx
             .set("aws:tokenissuetime", ConditionValue::DateTime(t));
         self
     }
 
     /// Set seconds since MFA authentication (aws:MultiFactorAuthAge).
-    pub fn mfa_auth_age(mut self, age_seconds: u64) -> Self {
-        self.mfa_auth_age = Some(age_seconds);
+    pub(crate) fn mfa_auth_age(mut self, age_seconds: u64) -> Self {
         self.session_ctx.set(
             "aws:multifactorauthage",
             ConditionValue::Integer(age_seconds.cast_signed()),
@@ -623,45 +525,40 @@ impl RequestContextBuilder {
     }
 
     /// Set the source identity from AssumeRole (aws:SourceIdentity).
-    pub fn source_identity(mut self, identity: impl Into<String>) -> Self {
+    pub(crate) fn source_identity(mut self, identity: impl Into<String>) -> Self {
         let id = identity.into();
-        self.source_identity = Some(id.clone());
         self.session_ctx
             .set("aws:sourceidentity", ConditionValue::String(id));
         self
     }
 
     /// Set the federated identity provider (aws:FederatedProvider).
-    pub fn federated_provider(mut self, provider: impl Into<String>) -> Self {
+    pub(crate) fn federated_provider(mut self, provider: impl Into<String>) -> Self {
         let p = provider.into();
-        self.federated_provider = Some(p.clone());
         self.session_ctx
             .set("aws:federatedprovider", ConditionValue::String(p));
         self
     }
 
     /// Set the source VPC ID (aws:SourceVpc).
-    pub fn source_vpc(mut self, vpc_id: impl Into<String>) -> Self {
+    pub(crate) fn source_vpc(mut self, vpc_id: impl Into<String>) -> Self {
         let id = vpc_id.into();
-        self.source_vpc = Some(id.clone());
         self.network_ctx
             .set("aws:sourcevpc", ConditionValue::String(id));
         self
     }
 
     /// Set the source VPC endpoint ID (aws:SourceVpce).
-    pub fn source_vpce(mut self, vpce_id: impl Into<String>) -> Self {
+    pub(crate) fn source_vpce(mut self, vpce_id: impl Into<String>) -> Self {
         let id = vpce_id.into();
-        self.source_vpce = Some(id.clone());
         self.network_ctx
             .set("aws:sourcevpce", ConditionValue::String(id));
         self
     }
 
     /// Set the VPC source IP address (aws:VpcSourceIp).
-    pub fn vpc_source_ip(mut self, ip: impl Into<String>) -> Self {
+    pub(crate) fn vpc_source_ip(mut self, ip: impl Into<String>) -> Self {
         let addr = ip.into();
-        self.vpc_source_ip = Some(addr.clone());
         self.network_ctx
             .set("aws:vpcsourceip", ConditionValue::IpAddress(addr));
         self
@@ -670,34 +567,30 @@ impl RequestContextBuilder {
     /// Set the resource owner's organization ID (aws:ResourceOrgID).
     pub fn resource_org_id(mut self, org_id: impl Into<String>) -> Self {
         let id = org_id.into();
-        self.resource_org_id = Some(id.clone());
         self.resource_ctx
             .set("aws:resourceorgid", ConditionValue::String(id));
         self
     }
 
     /// Set the resource owner's organization paths (aws:ResourceOrgPaths).
-    pub fn resource_org_paths(mut self, paths: Vec<impl Into<String>>) -> Self {
+    pub(crate) fn resource_org_paths(mut self, paths: Vec<impl Into<String>>) -> Self {
         let p: Vec<String> = paths.into_iter().map(|p| p.into()).collect();
-        self.resource_org_paths = Some(p.clone());
         self.resource_ctx
             .set("aws:resourceorgpaths", ConditionValue::StringList(p));
         self
     }
 
     /// Set the source principal's organization ID (aws:SourceOrgID).
-    pub fn source_org_id(mut self, org_id: impl Into<String>) -> Self {
+    pub(crate) fn source_org_id(mut self, org_id: impl Into<String>) -> Self {
         let id = org_id.into();
-        self.source_org_id = Some(id.clone());
         self.request_ctx
             .set("aws:sourceorgid", ConditionValue::String(id));
         self
     }
 
     /// Set the source principal's organization paths (aws:SourceOrgPaths).
-    pub fn source_org_paths(mut self, paths: Vec<impl Into<String>>) -> Self {
+    pub(crate) fn source_org_paths(mut self, paths: Vec<impl Into<String>>) -> Self {
         let p: Vec<String> = paths.into_iter().map(|p| p.into()).collect();
-        self.source_org_paths = Some(p.clone());
         self.request_ctx
             .set("aws:sourceorgpaths", ConditionValue::StringList(p));
         self
@@ -711,11 +604,10 @@ impl RequestContextBuilder {
     /// Multi-valued version of PrincipalServiceName.
     ///
     /// This also automatically sets `aws:PrincipalIsAWSService` to `true` if the list is non-empty.
-    pub fn principal_service_names_list(mut self, names: Vec<impl Into<String>>) -> Self {
+    pub(crate) fn principal_service_names_list(mut self, names: Vec<impl Into<String>>) -> Self {
         let n: Vec<String> = names.into_iter().map(|s| s.into()).collect();
         // Auto-set PrincipalIsAWSService when service names are provided
         if !n.is_empty() {
-            self.principal_is_aws_service = Some(true);
             self.principal_ctx
                 .set("aws:principalisawsservice", ConditionValue::Bool(true));
         }
@@ -727,21 +619,21 @@ impl RequestContextBuilder {
     }
 
     /// Set whether this is an assumed root session (aws:AssumedRoot).
-    pub fn assumed_root(mut self, is_assumed_root: bool) -> Self {
+    pub(crate) fn assumed_root(mut self, is_assumed_root: bool) -> Self {
         self.session_ctx
             .set("aws:assumedroot", ConditionValue::Bool(is_assumed_root));
         self
     }
 
     /// Set the AWS Chatbot source ARN (aws:ChatbotSourceArn).
-    pub fn chatbot_source_arn(mut self, arn: impl Into<String>) -> Self {
+    pub(crate) fn chatbot_source_arn(mut self, arn: impl Into<String>) -> Self {
         self.session_ctx
             .set("aws:chatbotsourcearn", ConditionValue::String(arn.into()));
         self
     }
 
     /// Set the VPC where EC2 instance role credentials originated (aws:Ec2InstanceSourceVpc).
-    pub fn ec2_instance_source_vpc(mut self, vpc_id: impl Into<String>) -> Self {
+    pub(crate) fn ec2_instance_source_vpc(mut self, vpc_id: impl Into<String>) -> Self {
         self.session_ctx.set(
             "aws:ec2instancesourcevpc",
             ConditionValue::String(vpc_id.into()),
@@ -750,7 +642,7 @@ impl RequestContextBuilder {
     }
 
     /// Set the private IPv4 of the EC2 instance (aws:Ec2InstanceSourcePrivateIPv4).
-    pub fn ec2_instance_source_private_ipv4(mut self, ip: impl Into<String>) -> Self {
+    pub(crate) fn ec2_instance_source_private_ipv4(mut self, ip: impl Into<String>) -> Self {
         self.session_ctx.set(
             "aws:ec2instancesourceprivateipv4",
             ConditionValue::IpAddress(ip.into()),
@@ -766,28 +658,28 @@ impl RequestContextBuilder {
     }
 
     /// Set the source VPC ARN (aws:SourceVpcArn).
-    pub fn source_vpc_arn(mut self, arn: impl Into<String>) -> Self {
+    pub(crate) fn source_vpc_arn(mut self, arn: impl Into<String>) -> Self {
         self.network_ctx
             .set("aws:sourcevpcarn", ConditionValue::String(arn.into()));
         self
     }
 
     /// Set the VPC endpoint owner account (aws:VpceAccount).
-    pub fn vpce_account(mut self, account: impl Into<String>) -> Self {
+    pub(crate) fn vpce_account(mut self, account: impl Into<String>) -> Self {
         self.network_ctx
             .set("aws:vpceaccount", ConditionValue::String(account.into()));
         self
     }
 
     /// Set the VPC endpoint owner organization ID (aws:VpceOrgID).
-    pub fn vpce_org_id(mut self, org_id: impl Into<String>) -> Self {
+    pub(crate) fn vpce_org_id(mut self, org_id: impl Into<String>) -> Self {
         self.network_ctx
             .set("aws:vpceorgid", ConditionValue::String(org_id.into()));
         self
     }
 
     /// Set the VPC endpoint owner organization paths (aws:VpceOrgPaths).
-    pub fn vpce_org_paths(mut self, paths: Vec<impl Into<String>>) -> Self {
+    pub(crate) fn vpce_org_paths(mut self, paths: Vec<impl Into<String>>) -> Self {
         let p: Vec<String> = paths.into_iter().map(|s| s.into()).collect();
         self.network_ctx
             .set("aws:vpceorgpaths", ConditionValue::StringList(p));
@@ -809,7 +701,7 @@ impl RequestContextBuilder {
     }
 
     /// Set the epoch time (aws:EpochTime, seconds since epoch).
-    pub fn epoch_time(mut self, epoch: i64) -> Self {
+    pub(crate) fn epoch_time(mut self, epoch: i64) -> Self {
         self.request_ctx
             .set("aws:epochtime", ConditionValue::Integer(epoch));
         self
@@ -830,7 +722,7 @@ impl RequestContextBuilder {
     }
 
     /// Set whether this is an MCP service action (aws:IsMcpServiceAction).
-    pub fn is_mcp_service_action(mut self, is_mcp: bool) -> Self {
+    pub(crate) fn mcp_service_action(mut self, is_mcp: bool) -> Self {
         self.request_ctx
             .set("aws:ismcpserviceaction", ConditionValue::Bool(is_mcp));
         self
@@ -973,10 +865,6 @@ impl RequestContextBuilder {
 
     /// Build the RequestContext.
     #[must_use = "building may fail, check the Result"]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one flat list of the defaults derived for each field"
-    )]
     pub fn build(self) -> Result<RequestContext> {
         let action = self
             .action
@@ -1148,40 +1036,16 @@ impl RequestContextBuilder {
             resource,
             principal_arn: self.principal_arn,
             principal_account,
-            resource_account,
             is_cross_account,
             is_management_account: self.is_management_account,
-            principal_org_id: self.principal_org_id,
-            principal_org_paths: self.principal_org_paths,
-            source_arn: self.source_arn,
-            source_account,
-            mfa_present: self.mfa_present,
-            requested_region,
-            via_aws_service: self.via_aws_service,
-            principal_userid: self.principal_userid,
             session_role_arn: self.session_role_arn,
-            called_via_chain: self.called_via_chain,
             is_service_linked_role,
-            // New global condition key fields
-            principal_is_aws_service: self.principal_is_aws_service,
-            principal_service_name: self.principal_service_name,
-            token_issue_time: self.token_issue_time,
-            mfa_auth_age: self.mfa_auth_age,
-            source_identity: self.source_identity,
-            federated_provider: self.federated_provider,
-            source_vpc: self.source_vpc,
-            source_vpce: self.source_vpce,
-            vpc_source_ip: self.vpc_source_ip,
-            resource_org_id: self.resource_org_id,
-            resource_org_paths: self.resource_org_paths,
-            source_org_id: self.source_org_id,
-            source_org_paths: self.source_org_paths,
             // Context keys and tags
             context_keys: self.context_keys,
             principal_tags: self.principal_tags,
             resource_tags: self.resource_tags,
             request_tags: self.request_tags,
-            // Context bags (new architecture)
+            // Context bags
             principal_ctx,
             resource_ctx,
             request_ctx,
@@ -1262,7 +1126,10 @@ mod tests {
             .unwrap();
 
         // Should auto-detect resource account from ARN
-        assert_eq!(ctx.resource_account, Some("222222222222".to_string()));
+        assert_eq!(
+            ctx.get_condition_value("aws:ResourceAccount"),
+            Some(vec!["222222222222".to_string()])
+        );
         // Should auto-detect cross-account
         assert!(ctx.is_cross_account);
     }
@@ -1277,7 +1144,10 @@ mod tests {
             .build()
             .unwrap();
 
-        assert_eq!(ctx.resource_account, Some("123456789012".to_string()));
+        assert_eq!(
+            ctx.get_condition_value("aws:ResourceAccount"),
+            Some(vec!["123456789012".to_string()])
+        );
         assert!(!ctx.is_cross_account);
     }
 
@@ -1319,7 +1189,7 @@ mod tests {
             .unwrap();
 
         // No account in ARN, so resource_account stays None
-        assert_eq!(ctx.resource_account, None);
+        assert_eq!(ctx.get_condition_value("aws:ResourceAccount"), None);
         // Can't determine cross-account without resource account
         assert!(!ctx.is_cross_account);
     }
@@ -1336,7 +1206,10 @@ mod tests {
             .unwrap();
 
         // Explicit account takes precedence
-        assert_eq!(ctx.resource_account, Some("333333333333".to_string()));
+        assert_eq!(
+            ctx.get_condition_value("aws:ResourceAccount"),
+            Some(vec!["333333333333".to_string()])
+        );
         assert!(ctx.is_cross_account);
     }
 
@@ -1368,16 +1241,16 @@ mod tests {
             .unwrap();
 
         assert_eq!(
-            ctx.get_principal_tag("Department"),
-            Some(&"Engineering".to_string())
+            ctx.get_condition_value("aws:principalTag/Department"),
+            Some(vec!["Engineering".to_string()])
         );
         assert_eq!(
-            ctx.get_resource_tag("Environment"),
-            Some(&"Production".to_string())
+            ctx.get_condition_value("aws:resourceTag/Environment"),
+            Some(vec!["Production".to_string()])
         );
         assert_eq!(
-            ctx.get_request_tag("CostCenter"),
-            Some(&"12345".to_string())
+            ctx.get_condition_value("aws:requestTag/CostCenter"),
+            Some(vec!["12345".to_string()])
         );
     }
 
@@ -1522,7 +1395,7 @@ mod tests {
             .secure_transport(true)
             .referer("https://console.aws.amazon.com/")
             .user_agent("aws-cli/2.0")
-            .is_mcp_service_action(false)
+            .mcp_service_action(false)
             .current_time("2024-01-15T12:00:00Z")
             .epoch_time(1705320000)
             .build()
@@ -1652,7 +1525,10 @@ mod tests {
             .unwrap();
 
         // Region should be auto-detected from resource ARN
-        assert_eq!(ctx.requested_region, Some("us-west-2".to_string()));
+        assert_eq!(
+            ctx.get_condition_value("aws:RequestedRegion"),
+            Some(vec!["us-west-2".to_string()])
+        );
         // Should also be available as condition key
         assert_eq!(
             ctx.get_condition_value("aws:RequestedRegion"),
@@ -1669,7 +1545,7 @@ mod tests {
             .unwrap();
 
         // S3 bucket ARNs have no region
-        assert_eq!(ctx.requested_region, None);
+        assert_eq!(ctx.get_condition_value("aws:RequestedRegion"), None);
     }
 
     #[test]
@@ -1682,7 +1558,10 @@ mod tests {
             .unwrap();
 
         // Explicit region should take precedence
-        assert_eq!(ctx.requested_region, Some("eu-west-1".to_string()));
+        assert_eq!(
+            ctx.get_condition_value("aws:RequestedRegion"),
+            Some(vec!["eu-west-1".to_string()])
+        );
     }
 
     #[test]
@@ -1695,7 +1574,10 @@ mod tests {
             .unwrap();
 
         // Source account should be auto-detected from source ARN
-        assert_eq!(ctx.source_account, Some("111111111111".to_string()));
+        assert_eq!(
+            ctx.get_condition_value("aws:SourceAccount"),
+            Some(vec!["111111111111".to_string()])
+        );
         // Should also be available as condition key
         assert_eq!(
             ctx.get_condition_value("aws:SourceAccount"),
@@ -1714,7 +1596,10 @@ mod tests {
             .unwrap();
 
         // Explicit source account should take precedence
-        assert_eq!(ctx.source_account, Some("222222222222".to_string()));
+        assert_eq!(
+            ctx.get_condition_value("aws:SourceAccount"),
+            Some(vec!["222222222222".to_string()])
+        );
     }
 
     #[test]
@@ -1728,7 +1613,10 @@ mod tests {
 
         // Both accounts auto-detected, cross-account should be true
         assert_eq!(ctx.principal_account, Some("111111111111".to_string()));
-        assert_eq!(ctx.resource_account, Some("222222222222".to_string()));
+        assert_eq!(
+            ctx.get_condition_value("aws:ResourceAccount"),
+            Some(vec!["222222222222".to_string()])
+        );
         assert!(ctx.is_cross_account);
     }
 
@@ -1796,7 +1684,10 @@ mod tests {
 
         // Both accounts same, not cross-account
         assert_eq!(ctx.principal_account, Some("123456789012".to_string()));
-        assert_eq!(ctx.resource_account, Some("123456789012".to_string()));
+        assert_eq!(
+            ctx.get_condition_value("aws:ResourceAccount"),
+            Some(vec!["123456789012".to_string()])
+        );
         assert!(!ctx.is_cross_account);
     }
 

@@ -46,12 +46,12 @@ pub struct CredentialScope {
 
 impl CredentialScope {
     /// The SigV4 algorithm identifier.
-    pub const SIGV4: &'static str = "AWS4-HMAC-SHA256";
+    pub(crate) const SIGV4: &'static str = "AWS4-HMAC-SHA256";
 
     /// The SigV4a algorithm identifier. Its scope has no Region
     /// (`<your-access-key-id>/<date>/<aws-service>/aws4_request`), so it is
     /// not supported.
-    pub const SIGV4A: &'static str = "AWS4-ECDSA-P256-SHA256";
+    pub(crate) const SIGV4A: &'static str = "AWS4-ECDSA-P256-SHA256";
 
     /// Read the credential scope from the `Authorization` header, or from the
     /// presigned-URL query parameters if there is no such header.
@@ -107,11 +107,6 @@ impl CredentialScope {
         &self.access_key_id
     }
 
-    /// The scope date, `YYYYMMDD`.
-    pub fn date(&self) -> &str {
-        &self.date
-    }
-
     /// The Region the request was signed for.
     pub fn region(&self) -> &str {
         &self.region
@@ -124,7 +119,7 @@ impl CredentialScope {
 
     /// True for a query parameter that carries a presigned-URL signature
     /// rather than an operation input.
-    pub fn is_presign_parameter(name: &str) -> bool {
+    pub(crate) fn is_presign_parameter(name: &str) -> bool {
         matches!(
             name,
             "X-Amz-Algorithm"
@@ -141,7 +136,7 @@ impl CredentialScope {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::request::Method;
+    use http::Method;
 
     fn with_auth(value: &str) -> HttpRequest {
         HttpRequest::new(Method::GET, "example", "/")
@@ -158,7 +153,7 @@ mod tests {
         .unwrap();
         assert_eq!(scope.region(), "eu-west-1");
         assert_eq!(scope.service(), "sqs");
-        assert_eq!(scope.date(), "20260101");
+        assert_eq!(scope.date, "20260101");
     }
 
     #[test]

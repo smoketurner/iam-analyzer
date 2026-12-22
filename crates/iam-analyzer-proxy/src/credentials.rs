@@ -42,10 +42,10 @@ pub struct CredentialsFileConfig {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StaticCredentialsConfig {
-    pub access_key_id: String,
-    pub secret_access_key: SecretString,
+    pub(crate) access_key_id: String,
+    pub(crate) secret_access_key: SecretString,
     #[serde(default)]
-    pub session_token: Option<SecretString>,
+    pub(crate) session_token: Option<SecretString>,
 }
 
 /// The key pair upstream requests are signed with.
@@ -76,7 +76,7 @@ impl UpstreamCredentials {
     }
 
     /// Credentials made of an access key ID and its secret key.
-    pub fn from_keys(access_key_id: &str, secret_access_key: SecretString) -> Self {
+    pub(crate) fn from_keys(access_key_id: &str, secret_access_key: SecretString) -> Self {
         Self {
             access_key_id: access_key_id.to_string(),
             secret_access_key,
@@ -86,7 +86,7 @@ impl UpstreamCredentials {
 
     /// Read `profile` (`default` when `None`) from the shared credentials
     /// file at `path`.
-    pub fn from_file(path: &Path, profile: Option<&str>) -> Result<Self, ProxyError> {
+    pub(crate) fn from_file(path: &Path, profile: Option<&str>) -> Result<Self, ProxyError> {
         let text =
             Zeroizing::new(
                 std::fs::read_to_string(path).map_err(|source| ProxyError::Read {
@@ -139,11 +139,6 @@ impl UpstreamCredentials {
                 "profile '{profile}' has no aws_access_key_id and aws_secret_access_key"
             )),
         }
-    }
-
-    /// The access key ID.
-    pub fn access_key_id(&self) -> &str {
-        &self.access_key_id
     }
 
     /// The identity `aws-sigv4` signs with.

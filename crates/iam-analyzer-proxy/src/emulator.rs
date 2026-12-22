@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 ///
 /// <https://docs.aws.amazon.com/emulator/latest/userguide/getting-started-linux.html>
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EmulatorFiles {
+pub(crate) struct EmulatorFiles {
     dir: PathBuf,
 }
 
@@ -31,7 +31,7 @@ impl EmulatorFiles {
     /// The files of an emulator that `upstream` appears to be, under the
     /// current user's home directory, or `None` when it does not look like
     /// one.
-    pub fn detect(upstream: &str) -> Option<Self> {
+    pub(crate) fn detect(upstream: &str) -> Option<Self> {
         Self::detect_in(upstream, &std::env::home_dir()?)
     }
 
@@ -43,7 +43,7 @@ impl EmulatorFiles {
     /// directory. The emulator serves HTTPS and removes the directory when
     /// it stops (quoted on [`EmulatorFiles`]), so the directory is there
     /// while an emulator is on that port.
-    pub fn detect_in(upstream: &str, home: &Path) -> Option<Self> {
+    pub(crate) fn detect_in(upstream: &str, home: &Path) -> Option<Self> {
         let url = reqwest::Url::parse(upstream).ok()?;
         let loopback = match url.host()? {
             url::Host::Domain(name) => name.eq_ignore_ascii_case("localhost"),
@@ -63,14 +63,14 @@ impl EmulatorFiles {
     }
 
     /// The emulator's certificate authority, `ca.pem`.
-    pub fn ca_bundle(&self) -> PathBuf {
+    pub(crate) fn ca_bundle(&self) -> PathBuf {
         self.dir.join("ca.pem")
     }
 
     /// The emulator's shared credentials file, `emulator_credentials`, or
     /// `None` when the emulator did not write one: it runs with
     /// `--auth off` and checks no signatures.
-    pub fn credentials(&self) -> Option<PathBuf> {
+    pub(crate) fn credentials(&self) -> Option<PathBuf> {
         let path = self.dir.join("emulator_credentials");
         path.is_file().then_some(path)
     }

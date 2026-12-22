@@ -4,12 +4,10 @@
 
 use super::context::RequestContext;
 use super::decision::{Decision, EvaluationResult, PolicyType, ReasoningStep};
+use super::hierarchy::ExplicitDeny;
 use super::matchers::{PolicyUsage, PrincipalGrant, ResourceMatching};
 use crate::error::Result;
 use crate::policy::{Effect, Policy};
-
-/// Result type for checking explicit denies across policy types.
-type DenyCheckResult = Result<Option<(PolicyType, String, Option<String>, Vec<ReasoningStep>)>>;
 
 /// A named policy with its source file name.
 ///
@@ -294,14 +292,14 @@ impl EvaluationEngine {
         // Explicit deny in any policy type immediately denies the request
         // For anonymous requests, only check resource policies for explicit deny
         let deny_result = self.check_all_explicit_denies(context, policies, is_anonymous)?;
-        if let Some((policy_type, policy_name, statement_sid, reasoning)) = deny_result {
-            all_reasoning.extend(reasoning);
+        if let Some(deny) = deny_result {
+            all_reasoning.extend(deny.reasoning);
             return Ok(EvaluationResult::explicit_deny(
-                policy_type,
+                deny.policy_type,
                 Some(format!(
                     "{} - {}",
-                    policy_name,
-                    statement_sid.unwrap_or_else(|| "unnamed".to_string())
+                    deny.policy_name,
+                    deny.statement_sid.unwrap_or_else(|| "unnamed".to_string())
                 )),
                 all_reasoning,
             ));
@@ -390,14 +388,14 @@ impl EvaluationEngine {
 
         // Step 4: Check VPC endpoint policies (if present)
         if !policies.vpc_endpoint_policies.is_empty() {
-            let (has_allow, reasoning) = NamedPolicy::check_allows(
+            let check = NamedPolicy::check_allows(
                 &policies.vpc_endpoint_policies,
                 context,
                 PolicyType::VpcEndpoint,
             );
-            all_reasoning.extend(reasoning);
+            all_reasoning.extend(check.reasoning);
 
-            if !has_allow {
+            if !check.allowed {
                 return Ok(EvaluationResult::implicit_deny(
                     PolicyType::VpcEndpoint,
                     all_reasoning,
@@ -433,14 +431,14 @@ impl EvaluationEngine {
             && !direct_grant
             && !context.is_root_user()
         {
-            let (has_allow, reasoning) = NamedPolicy::check_allows(
+            let check = NamedPolicy::check_allows(
                 &policies.permission_boundaries,
                 context,
                 PolicyType::PermissionBoundary,
             );
-            all_reasoning.extend(reasoning);
+            all_reasoning.extend(check.reasoning);
 
-            if !has_allow {
+            if !check.allowed {
                 return Ok(EvaluationResult::implicit_deny(
                     PolicyType::PermissionBoundary,
                     all_reasoning,
@@ -451,14 +449,14 @@ impl EvaluationEngine {
         // Step 6: Check session policies (if present)
         // Anonymous requests bypass session policies (no session)
         if !policies.session_policies.is_empty() && !is_anonymous && !direct_grant {
-            let (has_allow, reasoning) = NamedPolicy::check_allows(
+            let check = NamedPolicy::check_allows(
                 &policies.session_policies,
                 context,
                 PolicyType::SessionPolicy,
             );
-            all_reasoning.extend(reasoning);
+            all_reasoning.extend(check.reasoning);
 
-            if !has_allow {
+            if !check.allowed {
                 return Ok(EvaluationResult::implicit_deny(
                     PolicyType::SessionPolicy,
                     all_reasoning,
@@ -577,7 +575,7 @@ impl EvaluationEngine {
         context: &RequestContext,
         policies: &PolicySet,
         is_anonymous: bool,
-    ) -> DenyCheckResult {
+    ) -> Result<Option<ExplicitDeny>> {
         // AWS: "SCPs don't affect users or roles in the management account" and
         // "SCPs do not affect any service-linked role".
         // https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html
@@ -639,9 +637,7 @@ impl EvaluationEngine {
                 principal_has_boundary,
             };
             match NamedPolicy::check_explicit_deny(named_policies, context, usage) {
-                Ok(Some((policy, sid, reasoning))) => {
-                    return Ok(Some((policy_type, policy, sid, reasoning)));
-                }
+                Ok(Some(deny)) => return Ok(Some(deny)),
                 Ok(None) => {}
                 Err(error) => first_error = first_error.or(Some(error)),
             }
@@ -657,13 +653,13 @@ impl EvaluationEngine {
         policies: &PolicySet,
         reasoning: &mut Vec<ReasoningStep>,
     ) -> bool {
-        let (has_allow, steps) = NamedPolicy::check_allows(
+        let check = NamedPolicy::check_allows(
             &policies.identity_policies,
             context,
             PolicyType::IdentityBased,
         );
-        reasoning.extend(steps);
-        has_allow
+        reasoning.extend(check.reasoning);
+        check.allowed
     }
 
     /// Check if resource-based policies allow the request, and how the

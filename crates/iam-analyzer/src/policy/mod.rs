@@ -6,12 +6,14 @@
 //! - [`Effect`] - Allow or Deny
 //! - [`validation`] - Policy validation utilities
 
-pub mod action;
+mod action;
 mod ast;
-pub mod validation;
+mod validation;
 
-pub use ast::{
-    ActionBlock, BaseOperator, Condition, ConditionBlock, ConditionOperator, Effect, Policy,
-    Principal, PrincipalBlock, ResourceBlock, Statement,
+pub(crate) use action::ActionPattern;
+pub(crate) use ast::{
+    ActionBlock, BaseOperator, Condition, ConditionBlock, ConditionOperator, Principal,
+    PrincipalBlock, PrincipalKind, ResourceBlock, SetOperator, Statement,
 };
-pub use validation::{ServiceValidator, Severity, ValidationIssue};
+pub use ast::{Effect, Policy};
+pub use validation::{ServiceValidator, ValidationIssue};

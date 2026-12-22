@@ -31,22 +31,22 @@ pub struct ProxyConfig {
 
     /// PEM file of extra root certificates to trust when the upstream is
     /// HTTPS. Defaults to the `ca.pem` of a detected AWS Emulator (see
-    /// [`EmulatorFiles`](crate::EmulatorFiles)).
+    /// `EmulatorFiles`).
     #[serde(default)]
-    pub upstream_ca_bundle: Option<PathBuf>,
+    pub(crate) upstream_ca_bundle: Option<PathBuf>,
 
     /// Credentials to sign forwarded requests with, for an upstream that
     /// checks signatures against its own keys. Defaults to the credentials
     /// of a detected AWS Emulator; otherwise the client's signature is
     /// forwarded unchanged.
     #[serde(default)]
-    pub upstream_credentials: Option<UpstreamCredentialsConfig>,
+    pub(crate) upstream_credentials: Option<UpstreamCredentialsConfig>,
 
     /// The host clients use for path-style S3 requests, if S3
     /// virtual-hosted-style addressing (`<bucket>.<host>`) should be
     /// recognised. When unset, every S3 request is read as path-style.
     #[serde(default)]
-    pub s3_endpoint_host: Option<String>,
+    pub(crate) s3_endpoint_host: Option<String>,
 
     /// The value of `aws:SecureTransport` for every request. Defaults to
     /// `true`.
@@ -55,80 +55,80 @@ pub struct ProxyConfig {
     /// stands in for an AWS endpoint that clients reach over TLS, so policies
     /// that require TLS are not tripped by the local hop.
     #[serde(default = "ProxyConfig::default_secure_transport")]
-    pub secure_transport: bool,
+    pub(crate) secure_transport: bool,
 
     /// Largest request body the proxy will buffer, in bytes.
     #[serde(default = "ProxyConfig::default_max_body_bytes")]
-    pub max_body_bytes: usize,
+    pub(crate) max_body_bytes: usize,
 
     /// The callers the proxy knows, one per access key.
-    pub identities: Vec<IdentityConfig>,
+    pub(crate) identities: Vec<IdentityConfig>,
 
     /// Roles a caller can assume with `sts:AssumeRole`. A role that is not
     /// listed is read from the upstream's IAM service (see `fetch_roles`).
     #[serde(default)]
-    pub roles: Vec<RoleConfig>,
+    pub(crate) roles: Vec<RoleConfig>,
 
     /// Read roles that are not listed under `roles`, and the managed
     /// session policies passed to `AssumeRole`, from the upstream's IAM
     /// service. On by default; turn it off for an upstream without IAM.
     #[serde(default = "ProxyConfig::default_fetch_roles")]
-    pub fetch_roles: bool,
+    pub(crate) fetch_roles: bool,
 
     /// Resource-based policies and resource context, by resource ARN.
     #[serde(default)]
-    pub resources: Vec<ResourceConfig>,
+    pub(crate) resources: Vec<ResourceConfig>,
 
     /// Read each resource's policy from the upstream before evaluating a
     /// request for it: the bucket policy of an S3 bucket, the `Policy`
     /// attribute of an SQS queue and the resource-based policy of a
     /// DynamoDB table or stream (see
-    /// [`PolicyFetcher`](crate::PolicyFetcher)). A resource whose `resources`
+    /// `PolicyFetcher`). A resource whose `resources`
     /// entry lists `resource_policies` uses those instead. Defaults to
     /// `true`; set it to `false` for an upstream that does not implement
     /// these operations, because a read that fails rejects the request.
     #[serde(default = "ProxyConfig::default_fetch_resource_policies")]
-    pub fetch_resource_policies: bool,
+    pub(crate) fetch_resource_policies: bool,
 
     /// Policies of the VPC endpoint the proxy stands for. When set, every
     /// request is evaluated as arriving through that endpoint.
     #[serde(default)]
-    pub vpc_endpoint_policies: Vec<PathBuf>,
+    pub(crate) vpc_endpoint_policies: Vec<PathBuf>,
 
     /// Directory that relative policy paths are resolved against.
     #[serde(skip)]
-    pub base_dir: PathBuf,
+    pub(crate) base_dir: PathBuf,
 }
 
 /// One access key and the principal and policies it stands for.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct IdentityConfig {
+pub(crate) struct IdentityConfig {
     /// The access key ID clients sign with.
-    pub access_key_id: String,
+    pub(crate) access_key_id: String,
     /// The matching secret access key. Use test values, never real ones.
     /// Held as a secret: redacted in debug output and zeroized when dropped.
-    pub secret_access_key: SecretString,
+    pub(crate) secret_access_key: SecretString,
     /// The IAM principal the key belongs to.
-    pub principal_arn: String,
+    pub(crate) principal_arn: String,
     /// Identity-based policy files.
     #[serde(default)]
-    pub identity_policies: Vec<PathBuf>,
+    pub(crate) identity_policies: Vec<PathBuf>,
     /// Permission boundary policy files.
     #[serde(default)]
-    pub permission_boundaries: Vec<PathBuf>,
+    pub(crate) permission_boundaries: Vec<PathBuf>,
     /// Session policy files.
     #[serde(default)]
-    pub session_policies: Vec<PathBuf>,
+    pub(crate) session_policies: Vec<PathBuf>,
     /// Organization config (SCP and RCP hierarchies) for the principal's
     /// account, in the format of the CLI's `--organization-config`.
     #[serde(default)]
-    pub organization_config: Option<PathBuf>,
+    pub(crate) organization_config: Option<PathBuf>,
     /// Principal context file (organization, tags and other principal
     /// condition keys), in the format of the CLI's `--principal-context`.
     /// `principal_arn` above takes precedence over the file's `arn`.
     #[serde(default)]
-    pub principal_context: Option<PathBuf>,
+    pub(crate) principal_context: Option<PathBuf>,
 }
 
 /// A role, who may assume it and what its sessions may do.
@@ -141,28 +141,28 @@ pub struct IdentityConfig {
 /// ```
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct RoleConfig {
+pub(crate) struct RoleConfig {
     /// The role's ARN.
-    pub arn: String,
+    pub(crate) arn: String,
     /// The role's trust policy file: who may assume it.
-    pub trust_policy: PathBuf,
+    pub(crate) trust_policy: PathBuf,
     /// Identity-based policy files of the role.
     #[serde(default)]
-    pub identity_policies: Vec<PathBuf>,
+    pub(crate) identity_policies: Vec<PathBuf>,
     /// Permission boundary policy files of the role.
     #[serde(default)]
-    pub permission_boundaries: Vec<PathBuf>,
+    pub(crate) permission_boundaries: Vec<PathBuf>,
     /// Organization config (SCP and RCP hierarchies) for the role's
     /// account, in the format of the CLI's `--organization-config`.
     #[serde(default)]
-    pub organization_config: Option<PathBuf>,
+    pub(crate) organization_config: Option<PathBuf>,
     /// The role's unique ID (`AROA...`), the first half of its sessions'
     /// `aws:userid`. A made-up one is used when it is left out.
     #[serde(default)]
-    pub role_id: Option<String>,
+    pub(crate) role_id: Option<String>,
     /// The longest session the role allows, in seconds. 3600 when left out.
     #[serde(default)]
-    pub max_session_duration: Option<u64>,
+    pub(crate) max_session_duration: Option<u64>,
 }
 
 /// What is attached to the resources matching some ARN patterns.
@@ -175,17 +175,17 @@ pub struct RoleConfig {
 /// ```
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ResourceConfig {
+pub(crate) struct ResourceConfig {
     /// ARNs or ARN patterns (`*` and `?` wildcards) of the resources. A
     /// request's resource has to match one of them.
-    pub arns: Vec<String>,
+    pub(crate) arns: Vec<String>,
     /// Resource-based policies attached to those resources.
     #[serde(default)]
-    pub resource_policies: Vec<PathBuf>,
+    pub(crate) resource_policies: Vec<PathBuf>,
     /// Resource context file (account, organization, tags), in the format
     /// of the CLI's `--resource-context`.
     #[serde(default)]
-    pub resource_context: Option<PathBuf>,
+    pub(crate) resource_context: Option<PathBuf>,
 }
 
 impl ProxyConfig {

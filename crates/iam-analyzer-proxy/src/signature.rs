@@ -77,13 +77,8 @@ impl SignedRequest {
         })
     }
 
-    /// The credential scope the request was signed with.
-    pub fn scope(&self) -> &CredentialScope {
-        &self.scope
-    }
-
     /// Give back the credential scope.
-    pub fn into_scope(self) -> CredentialScope {
+    pub(crate) fn into_scope(self) -> CredentialScope {
         self.scope
     }
 
