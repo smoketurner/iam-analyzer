@@ -60,3 +60,8 @@ pub use eval::{
 };
 pub use policy::{Effect, Policy, Statement};
 pub use service::{ServiceDefinition, ServiceFetcher, ServiceLoader};
+
+/// Compiles and runs the README's example.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;
