@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
           components: rustfmt
       - run: cargo fmt --all -- --check
 
@@ -48,7 +48,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
           components: clippy
       - uses: Swatinem/rust-cache@v2.9.3
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
@@ -66,7 +66,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
       - uses: Swatinem/rust-cache@v2.9.3
       - run: cargo test --workspace --all-features
 
@@ -84,7 +84,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
       - uses: Swatinem/rust-cache@v2.9.3
       - run: cargo build --release
       - name: Upload binary
@@ -106,7 +106,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
       - uses: Swatinem/rust-cache@v2.9.3
       - run: cargo build --release
       - run: chmod +x examples/demo.sh && ./examples/demo.sh
@@ -124,7 +124,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
       - uses: Swatinem/rust-cache@v2.9.3
       - name: Install AWS Emulator
         run: |
