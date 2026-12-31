@@ -8,6 +8,8 @@ Checks that `iam-analyzer` decides what AWS decides.
   AWS access and runs with the workspace tests.
 - `validation/`: policies, and what IAM Access Analyzer finds wrong with them.
 - `live/`: questions for real requests in a throwaway account.
+- `tests/proxy_tests.rs`: sends the `live/` requests through `iam-analyzer-proxy` and
+  compares what it does with AWS's recorded answers. It needs no AWS access either.
 
 A request with no recording is not checked, and the test does not fail for it.
 `compare` shows how many there are:
@@ -132,7 +134,7 @@ cargo run -p iam-analyzer-conformance -- live --account <throwaway account ID>
 ```
 
 **Use an account that holds nothing else.** For each case in `live/cases.json` this
-creates an IAM user or role, and a queue or KMS key, sends real requests until the
+creates an IAM user or role, and a queue, KMS key or second role, sends real requests until the
 answer settles, and deletes them again. It stops if the credentials are for another
 account. The names all start with `iam-analyzer-conformance-`; `--clean-up` deletes
 what an interrupted run left, except keys. A key is scheduled for deletion after 7
@@ -140,9 +142,28 @@ days. A case takes about half a minute, and eight run at once (`--jobs`). Answer
 tests replay.
 
 It covers what the simulator cannot answer or is suspected to get wrong: wildcards in a
-`Deny`, boundaries, `NotPrincipal`, key policies, and role sessions with a session
-policy. RCPs and VPC endpoint policies are not covered; they need an organization and a
+`Deny`, boundaries, `NotPrincipal`, key policies, role trust policies, and role sessions
+with a session policy. RCPs and VPC endpoint policies are not covered; they need an organization and a
 VPC.
+
+### The proxy against real answers
+
+`tests/proxy_tests.rs` sets up a proxy with each case's policies and sends it the request
+that was sent to AWS, with the same SDK call. That also checks what replaying against the
+engine does not: the signature, the resolver, role sessions and the error response.
+
+| Real answers | Count |
+|---|---|
+| The proxy did the same | 73 of 74 |
+| Known difference (`condition-deny-bool-not-a-bool`) | 1 of 74 |
+
+Not counted are 3 cases whose identity policy IAM refused to store, so no request was
+possible, and the 6 `trust-names-*` cases, which are not recorded yet. For those the test
+only checks that the proxy does what the engine says. To see the current numbers:
+
+```bash
+cargo test -p iam-analyzer-conformance --test proxy_tests -- --nocapture
+```
 
 ## Adding a case
 

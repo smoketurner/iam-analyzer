@@ -1984,5 +1984,189 @@
         ]
       }
     }
+  },
+  "trust-names-user-identity-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"IAM role trust policies and KMS key policies are exceptions to this logic, because they must explicitly allow access for principals.\"",
+    "question": {
+      "caller": "user",
+      "target": "role",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:ListQueues",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/conformance/caller"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      }
+    }
+  },
+  "trust-names-user-boundary-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_update-role-trust-policy.html \"If a user is listed as the principal in a role's trust policy but cannot assume the role, check the user's permissions boundary.\"",
+    "question": {
+      "caller": "user",
+      "target": "role",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sts:AssumeRole",
+            "Resource": "*"
+          }
+        ]
+      },
+      "boundary": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:ListQueues",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:user/conformance/caller"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      }
+    }
+  },
+  "trust-names-account-identity-allows": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html Naming the account in Principal \"delegates authority to the account.\"",
+    "question": {
+      "caller": "user",
+      "target": "role",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sts:AssumeRole",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      }
+    }
+  },
+  "trust-names-account-identity-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html Naming the account in Principal \"delegates authority to the account.\"",
+    "question": {
+      "caller": "user",
+      "target": "role",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:ListQueues",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:root"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      }
+    }
+  },
+  "trust-names-another-role-identity-allows": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"IAM role trust policies and KMS key policies are exceptions to this logic, because they must explicitly allow access for principals.\"",
+    "question": {
+      "caller": "user",
+      "target": "role",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sts:AssumeRole",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:role/conformance/target"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      }
+    }
+  },
+  "trust-names-role-identity-silent": {
+    "source": "https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic_policy-eval-denyallow.html \"IAM role trust policies and KMS key policies are exceptions to this logic, because they must explicitly allow access for principals.\"",
+    "question": {
+      "caller": "session",
+      "target": "role",
+      "identity": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "sqs:ListQueues",
+            "Resource": "*"
+          }
+        ]
+      },
+      "resource_policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": {
+              "AWS": "arn:aws:iam::111122223333:role/conformance/caller"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      }
+    }
   }
 }

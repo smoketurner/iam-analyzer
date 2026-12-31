@@ -1,6 +1,6 @@
 //! Real requests in a throwaway AWS account.
 //!
-//! Each case gets its own IAM user or role, and a queue or key, all named after
+//! Each case gets its own IAM user or role, and a queue, key or second role, all named after
 //! the run. They are deleted when the case ends, whatever its outcome.
 
 use std::collections::BTreeMap;
@@ -37,11 +37,126 @@ pub enum Target {
     /// `lambda:GetFunction` on a function, whose name follows a sixth colon. There
     /// is no such function: Lambda says so only to a caller who may ask.
     Function,
+    /// `sts:AssumeRole` on a role, whose trust policy is the resource policy.
+    Role,
+}
+
+/// AWS's reply to one request, or that of an endpoint which answers like AWS.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reply {
+    /// What it decided.
+    pub decision: SimulatedDecision,
+    /// The error message, when it denied the request.
+    pub message: Option<String>,
+}
+
+impl Target {
+    /// The action the request needs.
+    pub fn action(self) -> &'static str {
+        match self {
+            Self::Queue => "sqs:GetQueueAttributes",
+            Self::Key => "kms:DescribeKey",
+            Self::Function => "lambda:GetFunction",
+            Self::Role => "sts:AssumeRole",
+        }
+    }
+
+    /// The target's ARN in a policy.
+    pub fn arn(self) -> &'static str {
+        match self {
+            Self::Queue => LiveCase::QUEUE,
+            Self::Key => LiveCase::KEY,
+            Self::Function => LiveCase::FUNCTION,
+            Self::Role => LiveCase::TARGET_ROLE,
+        }
+    }
+
+    /// Send the request once. `id` is the queue's URL, the key's ID, the function's
+    /// name or the role's ARN. `None` if the caller is not known yet.
+    pub async fn ask(self, config: &SdkConfig, id: &str) -> Result<Option<Reply>, Error> {
+        match self {
+            Self::Queue => Self::reply(
+                aws_sdk_sqs::Client::new(config)
+                    .get_queue_attributes()
+                    .queue_url(id)
+                    .attribute_names(QueueAttributeName::QueueArn)
+                    .send()
+                    .await,
+            ),
+            Self::Key => Self::reply(
+                aws_sdk_kms::Client::new(config)
+                    .describe_key()
+                    .key_id(id)
+                    .send()
+                    .await,
+            ),
+            Self::Function => Self::reply(
+                aws_sdk_lambda::Client::new(config)
+                    .get_function()
+                    .function_name(id)
+                    .send()
+                    .await,
+            ),
+            Self::Role => Self::reply(
+                aws_sdk_sts::Client::new(config)
+                    .assume_role()
+                    .role_arn(id)
+                    .role_session_name("probe")
+                    .send()
+                    .await,
+            ),
+        }
+    }
+
+    /// The decision a response shows; `None` if the caller is not known yet.
+    ///
+    /// AWS: "If a policy explicitly denies access because the policy contains a
+    /// Deny statement, then AWS includes the phrase "with an explicit deny" in the
+    /// access denied error message."
+    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html>
+    fn reply<T, E, R>(result: Result<T, SdkError<E, R>>) -> Result<Option<Reply>, Error>
+    where
+        SdkError<E, R>: std::error::Error + ProvideErrorMetadata,
+    {
+        let allowed = Reply {
+            decision: SimulatedDecision::Allowed,
+            message: None,
+        };
+        let error = match result {
+            Ok(_) => return Ok(Some(allowed)),
+            Err(error) => error,
+        };
+        let code = error.code().unwrap_or_default();
+        if code.contains("InvalidClientTokenId") || code.contains("UnrecognizedClient") {
+            return Ok(None);
+        }
+        if code == "ResourceNotFoundException" {
+            return Ok(Some(allowed));
+        }
+        if !code.contains("AccessDenied") {
+            return Err(Error::Aws(DisplayErrorContext(error).to_string()));
+        }
+        let message = error.message().unwrap_or_default();
+        // The account's own policies are not part of the question.
+        if message.contains("service control policy") || message.contains("resource control policy")
+        {
+            return Err(Error::Aws(format!(
+                "an organization policy of this account decided: {message}"
+            )));
+        }
+        Ok(Some(Reply {
+            decision: if message.contains("explicit deny") {
+                SimulatedDecision::ExplicitDeny
+            } else {
+                SimulatedDecision::ImplicitDeny
+            },
+            message: Some(message.to_string()),
+        }))
+    }
 }
 
 /// The policies of a case, and who asks for what. The names in the policies are
-/// those in [`LiveCase::USER`], [`LiveCase::ROLE`], [`LiveCase::QUEUE`] and
-/// [`LiveCase::KEY`].
+/// those in [`LiveCase::USER`], [`LiveCase::ROLE`] and [`Target::arn`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LiveQuestion {
@@ -58,7 +173,7 @@ pub struct LiveQuestion {
     /// The session policy, for a session.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<Value>,
-    /// The queue's or key's policy.
+    /// The queue's or key's policy, or the target role's trust policy.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource_policy: Option<Value>,
 }
@@ -78,25 +193,30 @@ pub struct LiveCase {
 impl LiveCase {
     /// Compare the engine with the recording of this case.
     pub fn compare(&self, recording: Option<&LiveRecording>) -> Result<Comparison, String> {
+        Ok(self.compare_decision(recording, self.question.evaluate()?))
+    }
+
+    /// Compare a decision made for this case with its recording.
+    pub fn compare_decision(
+        &self,
+        recording: Option<&LiveRecording>,
+        decision: Decision,
+    ) -> Comparison {
         let Some(recording) = recording else {
-            return Ok(Comparison::NotRecorded);
+            return Comparison::NotRecorded;
         };
         if recording.question != self.question {
-            return Ok(Comparison::Stale);
+            return Comparison::Stale;
         }
         let aws = match &recording.answer {
             LiveAnswer::Decided(decision) => Decision::from(*decision),
             LiveAnswer::Rejected(code) => {
-                return Ok(Comparison::Rejected {
+                return Comparison::Rejected {
                     message: code.clone(),
-                });
+                };
             }
         };
-        Ok(Comparison::of(
-            aws,
-            self.question.evaluate()?,
-            self.known_difference.is_some(),
-        ))
+        Comparison::of(aws, decision, self.known_difference.is_some())
     }
 }
 
@@ -136,21 +256,18 @@ impl LiveCase {
     /// The function's ARN in a policy.
     pub const FUNCTION: &str =
         "arn:aws:lambda:us-east-1:111122223333:function:conformance-function";
+    /// The ARN in a policy of the role that is the target.
+    pub const TARGET_ROLE: &str = "arn:aws:iam::111122223333:role/conformance/target";
     const SESSION: &str = "arn:aws:sts::111122223333:assumed-role/caller/session";
 }
 
 impl LiveQuestion {
     /// The engine's decision.
     pub fn evaluate(&self) -> Result<Decision, String> {
-        let (action, resource) = match self.target {
-            Target::Queue => ("sqs:GetQueueAttributes", LiveCase::QUEUE),
-            Target::Key => ("kms:DescribeKey", LiveCase::KEY),
-            Target::Function => ("lambda:GetFunction", LiveCase::FUNCTION),
-        };
         // The account must be in an organization, whatever its path.
         let builder = RequestContext::builder()
-            .action(action)
-            .resource(resource)
+            .action(self.target.action())
+            .resource(self.target.arn())
             .secure_transport(true)
             .principal_org_paths(vec!["o-example/r-example/".to_string()]);
         let context = match self.caller {
@@ -189,6 +306,7 @@ struct Created {
     boundary: Option<String>,
     queue: Option<String>,
     key: Option<String>,
+    target_role: Option<String>,
 }
 
 /// Creates what a case needs in an account, asks, and deletes it again.
@@ -328,6 +446,12 @@ impl LiveAccount {
                 id.unwrap_or_default()
             }
             Target::Function => name.to_string(),
+            Target::Role => {
+                let target = format!("{name}-target");
+                let arn = self.create_target_role(&target).await?;
+                created.target_role = Some(target);
+                arn
+            }
         };
         let write = |document: &Value| {
             document
@@ -336,6 +460,10 @@ impl LiveAccount {
                 .replace("conformance-queue", name)
                 .replace("conformance-function", name)
                 .replace("assumed-role/caller", &format!("assumed-role/{name}"))
+                .replace(
+                    "conformance/target",
+                    &format!("{}{name}-target", Self::PATH.trim_start_matches('/')),
+                )
                 .replace(
                     "conformance/caller",
                     &format!("{}{name}", Self::PATH.trim_start_matches('/')),
@@ -359,10 +487,34 @@ impl LiveAccount {
             Caller::Session => self.create_role(question, name, created, &write).await?,
         };
         if let Some(policy) = &question.resource_policy {
-            self.attach_to_target(question.target, &target, policy, &write)
+            let id = created.target_role.as_deref().unwrap_or(&target);
+            self.attach_to_target(question.target, id, policy, &write)
                 .await?;
         }
         self.probe(question.target, &target, credentials).await
+    }
+
+    /// Create the role a caller asks to assume, and return its ARN. A role cannot
+    /// be without a trust policy, so until the case's own is attached it trusts a
+    /// service, which is nobody a case has as its caller.
+    async fn create_target_role(&self, name: &str) -> Result<String, Stop> {
+        let trust = json!({
+            "Version": "2012-10-17",
+            "Statement": [{
+                "Effect": "Allow",
+                "Principal": {"Service": "ec2.amazonaws.com"},
+                "Action": "sts:AssumeRole",
+            }],
+        });
+        let role = self
+            .iam
+            .create_role()
+            .path(Self::PATH)
+            .role_name(name)
+            .assume_role_policy_document(trust.to_string())
+            .send()
+            .await?;
+        Ok(role.role().map_or_default(|r| r.arn().to_string()))
     }
 
     async fn create_user(
@@ -475,7 +627,7 @@ impl LiveAccount {
         }
     }
 
-    /// Attach the queue's or key's policy. AWS refuses one that names a caller it
+    /// Attach the queue's, key's or target role's policy. AWS refuses one that names a caller it
     /// does not know yet, so a refusal counts only once the caller has settled.
     async fn attach_to_target(
         &self,
@@ -518,6 +670,15 @@ impl LiveAccount {
                     .await
                     .map(|_| ())
                     .map_err(Stop::from),
+                Target::Role => self
+                    .iam
+                    .update_assume_role_policy()
+                    .role_name(id)
+                    .policy_document(&document)
+                    .send()
+                    .await
+                    .map(|_| ())
+                    .map_err(Stop::from),
                 Target::Function => Err(Stop::Failed(Error::Aws(
                     "a function that does not exist cannot have a policy".into(),
                 ))),
@@ -545,28 +706,13 @@ impl LiveAccount {
                 credentials,
             ))
             .build();
-        let sqs = aws_sdk_sqs::Client::new(&config);
-        let kms = aws_sdk_kms::Client::new(&config);
-        let lambda = aws_sdk_lambda::Client::new(&config);
         let started = Instant::now();
         let mut last = None;
         let mut repeats = 0_usize;
         while started.elapsed() < self.pace.limit {
             tokio::time::sleep(self.pace.interval).await;
-            let outcome = match target {
-                Target::Queue => Self::decision(
-                    sqs.get_queue_attributes()
-                        .queue_url(id)
-                        .attribute_names(QueueAttributeName::QueueArn)
-                        .send()
-                        .await,
-                ),
-                Target::Key => Self::decision(kms.describe_key().key_id(id).send().await),
-                Target::Function => {
-                    Self::decision(lambda.get_function().function_name(id).send().await)
-                }
-            };
-            let Some(decision) = outcome? else {
+            let reply = target.ask(&config, id).await.map_err(Stop::Failed)?;
+            let Some(Reply { decision, .. }) = reply else {
                 continue;
             };
             if started.elapsed() < self.pace.settle {
@@ -587,49 +733,6 @@ impl LiveAccount {
         )))
     }
 
-    /// The decision a response shows; `None` if the caller is not known yet.
-    ///
-    /// AWS: "If a policy explicitly denies access because the policy contains a
-    /// Deny statement, then AWS includes the phrase "with an explicit deny" in the
-    /// access denied error message."
-    /// <https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied.html>
-    fn decision<T, E, R>(
-        result: Result<T, SdkError<E, R>>,
-    ) -> Result<Option<SimulatedDecision>, Stop>
-    where
-        SdkError<E, R>: std::error::Error + ProvideErrorMetadata,
-    {
-        let error = match result {
-            Ok(_) => return Ok(Some(SimulatedDecision::Allowed)),
-            Err(error) => error,
-        };
-        let code = error.code().unwrap_or_default();
-        if code.contains("InvalidClientTokenId") || code.contains("UnrecognizedClient") {
-            return Ok(None);
-        }
-        if code == "ResourceNotFoundException" {
-            return Ok(Some(SimulatedDecision::Allowed));
-        }
-        if !code.contains("AccessDenied") {
-            return Err(Stop::Failed(Error::Aws(
-                DisplayErrorContext(error).to_string(),
-            )));
-        }
-        let message = error.message().unwrap_or_default();
-        // The account's own policies are not part of the question.
-        if message.contains("service control policy") || message.contains("resource control policy")
-        {
-            return Err(Stop::Failed(Error::Aws(format!(
-                "an organization policy of this account decided: {message}"
-            ))));
-        }
-        Ok(Some(if message.contains("explicit deny") {
-            SimulatedDecision::ExplicitDeny
-        } else {
-            SimulatedDecision::ImplicitDeny
-        }))
-    }
-
     /// Delete everything a case created, and report the first failure.
     async fn delete(&self, name: &str, created: &Created) -> Result<(), Error> {
         let mut failed = Vec::new();
@@ -638,6 +741,9 @@ impl LiveAccount {
         }
         if created.role {
             failed.extend(self.delete_role(name).await.err());
+        }
+        if let Some(target) = &created.target_role {
+            failed.extend(self.delete_role(target).await.err());
         }
         if let Some(arn) = &created.boundary {
             let deleted = self.iam.delete_policy().policy_arn(arn).send().await;

@@ -281,6 +281,10 @@ when dropped.
 `cargo test` runs the unit tests and `tests/e2e_tests.rs`, which use a fake
 upstream and need nothing installed.
 
+The proxy is also compared with AWS: it does the same as AWS did for 73 of the 74 real
+requests recorded in `iam-analyzer-conformance`, and the other is a known difference. See
+that crate's [README](../iam-analyzer-conformance/README.md#the-proxy-against-real-answers).
+
 `tests/emulator_tests.rs` runs the same SDK clients through the proxy to a
 real AWS Emulator and checks the emulator's state afterwards: an allowed
 write is stored, a denied one is not. These tests are ignored by default.

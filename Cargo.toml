@@ -35,6 +35,7 @@ http-body-util = { version = "0.1.5", default-features = false }
 hyper = { version = "1.13.1", default-features = false }
 hyper-util = { version = "0.1.23", default-features = false }
 iam-analyzer = { path = "crates/iam-analyzer", default-features = false }
+iam-analyzer-proxy = { path = "crates/iam-analyzer-proxy", default-features = false }
 iam-analyzer-resolve = { path = "crates/iam-analyzer-resolve", default-features = false }
 indexmap = { version = "2.15.0", default-features = false }
 ipnet = { version = "2.12.3", default-features = false }
