@@ -57,7 +57,7 @@ The [GitHub releases](https://github.com/smoketurner/iam-analyzer/releases) have
 
 ### From source
 
-Needs Rust 1.100.1 or later. The crates are not on crates.io; install from the repository:
+Needs Rust 1.101.0 or later. The crates are not on crates.io; install from the repository:
 
 ```bash
 cargo install --git https://github.com/smoketurner/iam-analyzer iam-analyzer

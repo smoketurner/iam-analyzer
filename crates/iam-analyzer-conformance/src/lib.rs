@@ -21,7 +21,7 @@ pub use error::Error;
 pub use fuzz::{Disagreement, Findings, Fuzzer};
 pub use live::{
     Caller, LiveAccount, LiveAnswer, LiveCase, LiveQuestion, LiveRecording, LiveRecordings, Pace,
-    Target,
+    Reply, Target,
 };
 pub use recording::{Answer, Comparison, Recording, Recordings, SimulatedDecision};
 pub use simulation::{ContextEntry, ContextType, Simulation};

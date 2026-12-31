@@ -68,6 +68,23 @@ The Service Reference is fetched from AWS; `--reference <dir>` reads saved files
 
 `overrides.json` has entries today for S3 (`ListObjects`, `ListObjectsV2`, `GetObject`, `HeadObject`, `PutObject`, `DeleteObject`, `CreateBucket`), DynamoDB (`Query`, `Scan`) and SQS (the queue binding, `CreateQueue`).
 
+### What the Smithy models say about IAM
+
+The public models carry IAM traits for some services only (S3, DynamoDB and SQS have none), so they cannot be the source of
+actions and resources on their own. Counted on 2026-12-31 in all 458 models (20,872
+operations), at commit `88ab1a9`:
+
+| Trait | Where it is |
+|---|---|
+| `aws.iam#iamAction` | 1,859 operations (9%), in 63 models |
+| `aws.api#arn` | 434 resources, in 96 models |
+| `aws.iam#conditionKeys` | 482 operations and 193 resources, in 62 models |
+| `aws.iam#requiredActions` | 76 operations, in 9 models |
+
+That is why the action, resource types and ARN formats come from the Service Reference,
+and the models supply the wire format; `iamAction` is used where a model has it. What
+neither says is written by hand in `overrides.json`.
+
 ## Known gaps
 
 Refused:
